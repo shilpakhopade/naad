@@ -1,0 +1,56 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+
+@Database(
+    entities = [
+        AbgmvLevelEntity::class,
+        CurriculumItemEntity::class,
+        StudentProfileEntity::class,
+        RiyaazRoutineEntity::class,
+        RiyaazLogEntity::class,
+        HomeworkEntity::class,
+        AssessmentEntity::class,
+        QuizAttemptEntity::class,
+        AudioRecordingEntity::class,
+        RoleDraftEntity::class,
+        PublicSubmissionEntity::class
+    ],
+    version = 2,
+    exportSchema = false
+)
+abstract class NaadDatabase : RoomDatabase() {
+    abstract fun naadDao(): NaadDao
+
+    companion object {
+        @Volatile
+        private var INSTANCE: NaadDatabase? = null
+
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE curriculum_items ADD COLUMN contentSource TEXT NOT NULL DEFAULT 'SEED'")
+                db.execSQL("ALTER TABLE curriculum_items ADD COLUMN contentVersion INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE curriculum_items ADD COLUMN contentStatus TEXT NOT NULL DEFAULT 'ACTIVE'")
+                db.execSQL("ALTER TABLE curriculum_items ADD COLUMN updatedAtMs INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        fun getInstance(context: Context): NaadDatabase {
+            return INSTANCE ?: synchronized(this) {
+                INSTANCE ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    NaadDatabase::class.java,
+                    "naad_gurukul.db"
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
+            }
+        }
+    }
+}

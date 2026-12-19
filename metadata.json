@@ -1,0 +1,6 @@
+{
+  "name": "Naad",
+  "description": "A modern digital Gurukul for Hindustani classical vocal music education and ABGMV examination preparation.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

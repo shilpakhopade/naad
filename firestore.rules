@@ -1,0 +1,245 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+             ('email_verified' in request.auth.token) &&
+             ('email' in request.auth.token) &&
+             request.auth.token.email_verified == true &&
+             request.auth.token.email == 'naadaguru@gmail.com';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidUserBackupProfile(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.displayName is string &&
+             data.displayName.size() >= 1 &&
+             data.displayName.size() <= 80 &&
+             data.activeRole in ['STUDENT', 'TEACHER', 'PARENT', 'ADMIN'] &&
+             data.theme in ['ROYAL_PURPLE_GOLD', 'ARCHIVAL_SINDOOR', 'RAGA_DAWN', 'INDIGO_BRASS'] &&
+             data.language in ['EN', 'HI', 'MR'] &&
+             data.showRoman is bool &&
+             data.saTonic in ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] &&
+             data.approvedLevelOrder is int &&
+             data.approvedLevelOrder >= 1 &&
+             data.approvedLevelOrder <= 7 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidBackupRecord(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.recordType in ['RIYAAZ_LOG', 'QUIZ_ATTEMPT', 'HOMEWORK', 'ASSESSMENT', 'NOTE', 'CUSTOM_CONTENT', 'ROLE_DRAFT'] &&
+             data.recordKey is string &&
+             data.recordKey.size() >= 1 &&
+             data.recordKey.size() <= 128 &&
+             data.roleScope in ['STUDENT', 'TEACHER', 'PARENT', 'ADMIN'] &&
+             data.title is string &&
+             data.title.size() <= 200 &&
+             data.summary is string &&
+             data.summary.size() <= 1000 &&
+             data.status is string &&
+             data.status.size() <= 40 &&
+             data.numericValue is int &&
+             data.numericValue >= 0 &&
+             data.numericValue <= 1000000 &&
+             isOptionalString(data, 'secondaryText', 2000) &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidSharedCurriculumItem(data) {
+      return data.createdByUid is string &&
+             data.createdByUid.size() >= 1 &&
+             data.createdByUid.size() <= 128 &&
+             data.levelOrder is int &&
+             data.levelOrder >= 1 &&
+             data.levelOrder <= 7 &&
+             data.pillar in ['RAAG', 'THEORY', 'TAALS', 'CHARTS', 'QUIZZES'] &&
+             data.subType is string &&
+             data.subType.size() >= 1 &&
+             data.subType.size() <= 40 &&
+             data.raagOrTopic is string &&
+             data.raagOrTopic.size() >= 1 &&
+             data.raagOrTopic.size() <= 120 &&
+             data.thaatOrGroup is string &&
+             data.thaatOrGroup.size() <= 120 &&
+             data.sourceId is string &&
+             data.sourceId.size() <= 120 &&
+             data.sourceCitation is string &&
+             data.sourceCitation.size() <= 300 &&
+             data.titleEn is string &&
+             data.titleEn.size() >= 1 &&
+             data.titleEn.size() <= 200 &&
+             data.titleMr is string &&
+             data.titleMr.size() <= 200 &&
+             data.bodyEn is string &&
+             data.bodyEn.size() >= 1 &&
+             data.bodyEn.size() <= 6000 &&
+             data.bodyMr is string &&
+             data.bodyMr.size() <= 6000 &&
+             isOptionalString(data, 'arohTokens', 500) &&
+             isOptionalString(data, 'avrohTokens', 500) &&
+             isOptionalString(data, 'pakadTokens', 500) &&
+             isOptionalString(data, 'palteTokens', 1500) &&
+             isOptionalString(data, 'bandishTitle', 200) &&
+             isOptionalString(data, 'bandishTaal', 80) &&
+             isOptionalString(data, 'bandishLyricsDevanagari', 3000) &&
+             isOptionalString(data, 'bandishLyricsRoman', 3000) &&
+             isOptionalString(data, 'taalBolGrid', 1500) &&
+             (!('taalBeatsPerCycle' in data) || (data.taalBeatsPerCycle is int && data.taalBeatsPerCycle >= 0 && data.taalBeatsPerCycle <= 64)) &&
+              data.sharingTier in ['OFFICIAL', 'GROUP', 'PUBLIC_APPROVED'] &&
+              data.createdByRole in ['ADMIN', 'TEACHER'] &&
+              (!('contentVersion' in data) || (data.contentVersion is int && data.contentVersion >= 1 && data.contentVersion <= 1000000)) &&
+              (!('contentStatus' in data) || (data.contentStatus in ['ACTIVE', 'HIDDEN', 'DELETED'])) &&
+              data.createdAt is timestamp &&
+              data.createdAt <= request.time &&
+              data.updatedAt is timestamp &&
+              data.updatedAt <= request.time;
+    }
+
+    function isValidAppConfig(data) {
+      return data.updatedByUid is string &&
+             data.updatedByUid.size() >= 1 &&
+             data.updatedByUid.size() <= 128 &&
+             data.curriculumVersion is int &&
+             data.curriculumVersion >= 1 &&
+             data.curriculumVersion <= 1000000 &&
+             data.featuredRaagId is string &&
+             data.featuredRaagId.size() <= 120 &&
+             data.announcement is string &&
+             data.announcement.size() <= 500 &&
+             data.activeExamTerm is string &&
+             data.activeExamTerm.size() <= 120 &&
+             data.defaultSaTonic in ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'activeRole', 'theme', 'language', 'showRoman', 'saTonic', 'approvedLevelOrder', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'activeRole', 'theme', 'language', 'showRoman', 'saTonic', 'approvedLevelOrder', 'createdAt', 'updatedAt']) &&
+                       isValidUserBackupProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserBackupProfile(incoming(), userId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeRole', 'theme', 'language', 'showRoman', 'saTonic', 'approvedLevelOrder', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /backupRecords/{recordId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(recordId) &&
+                         incoming().keys().hasAll(['userId', 'recordType', 'recordKey', 'roleScope', 'title', 'summary', 'status', 'numericValue', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'recordType', 'recordKey', 'roleScope', 'title', 'summary', 'status', 'numericValue', 'secondaryText', 'createdAt', 'updatedAt']) &&
+                         isValidBackupRecord(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(recordId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().recordKey == existing().recordKey &&
+                         incoming().roleScope == existing().roleScope &&
+                         isValidBackupRecord(incoming(), userId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['recordType', 'title', 'summary', 'status', 'numericValue', 'secondaryText', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
+      }
+    }
+
+    match /sharedCurriculum/{itemId} {
+      allow get: if isSignedIn() && isValidId(itemId);
+      allow list: if isSignedIn();
+
+      allow create: if isSignedIn() &&
+                       isValidId(itemId) &&
+                       incoming().createdByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['createdByUid', 'levelOrder', 'pillar', 'subType', 'raagOrTopic', 'thaatOrGroup', 'sourceId', 'sourceCitation', 'titleEn', 'titleMr', 'bodyEn', 'bodyMr', 'sharingTier', 'createdByRole', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['createdByUid', 'levelOrder', 'pillar', 'subType', 'raagOrTopic', 'thaatOrGroup', 'sourceId', 'sourceCitation', 'titleEn', 'titleMr', 'bodyEn', 'bodyMr', 'arohTokens', 'avrohTokens', 'pakadTokens', 'palteTokens', 'bandishTitle', 'bandishTaal', 'bandishLyricsDevanagari', 'bandishLyricsRoman', 'taalBolGrid', 'taalBeatsPerCycle', 'sharingTier', 'createdByRole', 'contentVersion', 'contentStatus', 'createdAt', 'updatedAt']) &&
+                       isValidSharedCurriculumItem(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(itemId) &&
+                       (isOwner(existing().createdByUid) || isAdmin()) &&
+                       incoming().createdByUid == existing().createdByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidSharedCurriculumItem(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['levelOrder', 'pillar', 'subType', 'raagOrTopic', 'thaatOrGroup', 'sourceId', 'sourceCitation', 'titleEn', 'titleMr', 'bodyEn', 'bodyMr', 'arohTokens', 'avrohTokens', 'pakadTokens', 'palteTokens', 'bandishTitle', 'bandishTaal', 'bandishLyricsDevanagari', 'bandishLyricsRoman', 'taalBolGrid', 'taalBeatsPerCycle', 'sharingTier', 'createdByRole', 'contentVersion', 'contentStatus', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(itemId) && (isOwner(existing().createdByUid) || isAdmin());
+    }
+
+    match /appConfig/{configId} {
+      allow get: if isSignedIn() && configId == 'global';
+      allow list: if false;
+
+      allow create: if isAdmin() &&
+                       configId == 'global' &&
+                       incoming().updatedByUid == request.auth.uid &&
+                       incoming().keys().hasAll(['updatedByUid', 'curriculumVersion', 'featuredRaagId', 'announcement', 'activeExamTerm', 'defaultSaTonic', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['updatedByUid', 'curriculumVersion', 'featuredRaagId', 'announcement', 'activeExamTerm', 'defaultSaTonic', 'createdAt', 'updatedAt']) &&
+                       isValidAppConfig(incoming());
+
+      allow update: if isAdmin() &&
+                       configId == 'global' &&
+                       incoming().updatedByUid == request.auth.uid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidAppConfig(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['updatedByUid', 'curriculumVersion', 'featuredRaagId', 'announcement', 'activeExamTerm', 'defaultSaTonic', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}

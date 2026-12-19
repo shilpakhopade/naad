@@ -1,0 +1,899 @@
+package com.example.ui
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.audio.NaadAudioEngine
+import com.example.audio.PlaybackState
+import com.example.audio.RecordingState
+import com.example.audio.SwaraToken
+import com.example.audio.TaalMatra
+import com.example.data.NaadRepository
+import com.example.data.ai.GroundedQuizQuestion
+import com.example.data.ai.NaadQuizAiService
+import com.example.data.local.AbgmvLevelEntity
+import com.example.data.local.AssessmentEntity
+import com.example.data.local.AudioRecordingEntity
+import com.example.data.local.CurriculumItemEntity
+import com.example.data.local.HomeworkEntity
+import com.example.data.local.NaadDatabase
+import com.example.data.local.NaadPreferencesStore
+import com.example.data.local.NaadUserPreferences
+import com.example.data.local.PublicSubmissionEntity
+import com.example.data.local.QuizAttemptEntity
+import com.example.data.local.RiyaazLogEntity
+import com.example.data.local.RiyaazRoutineEntity
+import com.example.data.local.RoleDraftEntity
+import com.example.data.local.ServerAppConfig
+import com.example.data.local.StudentProfileEntity
+import com.example.data.remote.NaadAppConfigRepository
+import com.example.data.remote.NaadCloudBackupRepository
+import com.example.data.remote.NaadSharedCurriculumRepository
+import com.example.model.NaadLanguage
+import com.example.model.NaadThemePalette
+import com.example.model.QuizCategory
+import com.example.model.QuizDifficulty
+import com.example.model.SaTonic
+import com.example.model.UserRole
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestoreException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+sealed interface QuizGenState {
+    data object Idle : QuizGenState
+    data object Loading : QuizGenState
+    data class Ready(val questions: List<GroundedQuizQuestion>) : QuizGenState
+    data class Error(val message: String) : QuizGenState
+}
+
+sealed interface CloudSyncState {
+    data object Idle : CloudSyncState
+    data object Working : CloudSyncState
+    data class Message(val text: String, val isError: Boolean = false) : CloudSyncState
+}
+
+data class SharedCloudStatus(
+    val signedInEmail: String? = null,
+    val isLiveConnected: Boolean = false,
+    val syncedCount: Int = 0,
+    val errorMessage: String? = null
+)
+
+data class RiyaazTimerState(
+    val isRunning: Boolean = false,
+    val elapsedSeconds: Int = 0
+)
+
+data class NaadAppState(
+    val prefs: NaadUserPreferences = NaadUserPreferences(),
+    val levels: List<AbgmvLevelEntity> = emptyList(),
+    val allCurriculum: List<CurriculumItemEntity> = emptyList(),
+    val students: List<StudentProfileEntity> = emptyList(),
+    val routines: List<RiyaazRoutineEntity> = emptyList(),
+    val riyaazLogs: List<RiyaazLogEntity> = emptyList(),
+    val homework: List<HomeworkEntity> = emptyList(),
+    val assessments: List<AssessmentEntity> = emptyList(),
+    val quizAttempts: List<QuizAttemptEntity> = emptyList(),
+    val recordings: List<AudioRecordingEntity> = emptyList(),
+    val publicSubmissions: List<PublicSubmissionEntity> = emptyList()
+) {
+    val currentStudent: StudentProfileEntity?
+        get() = students.firstOrNull { it.id == prefs.activeStudentId } ?: students.firstOrNull()
+
+    val currentParentChild: StudentProfileEntity?
+        get() = students.firstOrNull { it.id == prefs.activeParentChildId } ?: students.firstOrNull()
+
+    val studentApprovedCurriculum: List<CurriculumItemEntity>
+        get() {
+            val maxLvl = currentStudent?.approvedLevelOrder ?: 3
+            return allCurriculum.filter {
+                it.levelOrder <= maxLvl &&
+                    it.contentStatus == "ACTIVE" &&
+                    (it.sharingTier == "OFFICIAL" || it.sharingTier == "GROUP" || it.sharingTier == "PUBLIC_APPROVED")
+            }
+        }
+}
+
+class NaadViewModel(application: Application) : AndroidViewModel(application) {
+    private val db = NaadDatabase.getInstance(application)
+    private val prefsStore = NaadPreferencesStore(application)
+    private val quizAiService = NaadQuizAiService()
+    private val cloudBackupRepo = NaadCloudBackupRepository(application)
+    private val sharedCurriculumRepo = NaadSharedCurriculumRepository(application)
+    private val appConfigRepo = NaadAppConfigRepository(application)
+    private val repository = NaadRepository(
+        db.naadDao(),
+        prefsStore,
+        quizAiService,
+        cloudBackupRepo,
+        sharedCurriculumRepo,
+        appConfigRepo
+    )
+    val audioEngine = NaadAudioEngine(application)
+
+    val playbackState: StateFlow<PlaybackState> = audioEngine.playbackState
+    val recordingState: StateFlow<RecordingState> = audioEngine.recordingState
+
+    private val _quizGenState = MutableStateFlow<QuizGenState>(QuizGenState.Idle)
+    val quizGenState: StateFlow<QuizGenState> = _quizGenState.asStateFlow()
+
+    private val _teacherQuizDraftState = MutableStateFlow<QuizGenState>(QuizGenState.Idle)
+    val teacherQuizDraftState: StateFlow<QuizGenState> = _teacherQuizDraftState.asStateFlow()
+
+    private val _cloudSyncState = MutableStateFlow<CloudSyncState>(CloudSyncState.Idle)
+    val cloudSyncState: StateFlow<CloudSyncState> = _cloudSyncState.asStateFlow()
+
+    private val _sharedCloudStatus = MutableStateFlow(SharedCloudStatus())
+    val sharedCloudStatus: StateFlow<SharedCloudStatus> = _sharedCloudStatus.asStateFlow()
+
+    private var sharedSyncJob: Job? = null
+    private var appConfigSyncJob: Job? = null
+    private val authStateListener = FirebaseAuth.AuthStateListener { auth ->
+        val user = auth.currentUser
+        if (user != null && user.uid.isNotBlank()) {
+            startSharedCurriculumSync(user.email ?: user.displayName ?: "Signed-in account")
+        } else {
+            stopSharedCurriculumSync()
+        }
+    }
+
+    private val _riyaazTimer = MutableStateFlow(RiyaazTimerState())
+    val riyaazTimer: StateFlow<RiyaazTimerState> = _riyaazTimer.asStateFlow()
+    private var timerJob: Job? = null
+
+    private val _statusBanner = MutableStateFlow<String?>(null)
+    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    val appState: StateFlow<NaadAppState> = combine(
+        repository.preferences,
+        repository.levels,
+        repository.allCurriculum,
+        repository.students,
+        repository.routines
+    ) { prefs, levels, curriculum, students, routines ->
+        NaadAppState(
+            prefs = prefs,
+            levels = levels,
+            allCurriculum = curriculum,
+            students = students,
+            routines = routines
+        )
+    }.combine(
+        combine(
+            repository.riyaazLogs,
+            repository.homework,
+            repository.assessments,
+            repository.quizAttempts,
+            repository.recordings
+        ) { logs, hw, asmt, quizzes, recs ->
+            listOf(logs, hw, asmt, quizzes, recs)
+        }
+    ) { base, lists ->
+        @Suppress("UNCHECKED_CAST")
+        base.copy(
+            riyaazLogs = lists[0] as List<RiyaazLogEntity>,
+            homework = lists[1] as List<HomeworkEntity>,
+            assessments = lists[2] as List<AssessmentEntity>,
+            quizAttempts = lists[3] as List<QuizAttemptEntity>,
+            recordings = lists[4] as List<AudioRecordingEntity>
+        )
+    }.combine(repository.publicSubmissions) { state, pubs ->
+        state.copy(publicSubmissions = pubs)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000L),
+        initialValue = NaadAppState()
+    )
+
+    val teacherDrafts: StateFlow<List<RoleDraftEntity>> = repository.draftsForRole(UserRole.TEACHER)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
+
+    init {
+        viewModelScope.launch {
+            repository.ensureSeeded()
+        }
+        Firebase.auth.addAuthStateListener(authStateListener)
+    }
+
+    private fun startSharedCurriculumSync(accountLabel: String) {
+        if (sharedSyncJob?.isActive == true && _sharedCloudStatus.value.signedInEmail == accountLabel) {
+            return
+        }
+        sharedSyncJob?.cancel()
+        _sharedCloudStatus.value = SharedCloudStatus(
+            signedInEmail = accountLabel,
+            isLiveConnected = false,
+            syncedCount = _sharedCloudStatus.value.syncedCount,
+            errorMessage = null
+        )
+        sharedSyncJob = viewModelScope.launch {
+            repository.observeSharedCurriculum()
+                .catch { throwable ->
+                    if (throwable is CancellationException) {
+                        val cause = throwable.cause
+                        if (cause is FirebaseFirestoreException) {
+                            _sharedCloudStatus.value = _sharedCloudStatus.value.copy(
+                                isLiveConnected = false,
+                                errorMessage = cause.localizedMessage ?: "Live cloud sync paused."
+                            )
+                            return@catch
+                        }
+                        throw throwable
+                    }
+                    _sharedCloudStatus.value = _sharedCloudStatus.value.copy(
+                        isLiveConnected = false,
+                        errorMessage = throwable.localizedMessage ?: "Live cloud sync paused."
+                    )
+                }
+                .collect { cloudItems ->
+                    repository.mergeSharedCurriculumItems(cloudItems)
+                    _sharedCloudStatus.value = SharedCloudStatus(
+                        signedInEmail = accountLabel,
+                        isLiveConnected = true,
+                        syncedCount = cloudItems.size,
+                        errorMessage = null
+                    )
+                }
+        }
+        appConfigSyncJob?.cancel()
+        appConfigSyncJob = viewModelScope.launch {
+            repository.observeServerAppConfig()
+                .catch { throwable ->
+                    if (throwable is CancellationException) {
+                        if (throwable.cause is FirebaseFirestoreException) return@catch
+                        throw throwable
+                    }
+                }
+                .collect { config ->
+                    if (config != null) {
+                        repository.cacheServerAppConfig(config)
+                    }
+                }
+        }
+    }
+
+    private fun stopSharedCurriculumSync() {
+        sharedSyncJob?.cancel()
+        sharedSyncJob = null
+        appConfigSyncJob?.cancel()
+        appConfigSyncJob = null
+        _sharedCloudStatus.value = SharedCloudStatus()
+    }
+
+    fun clearStatusBanner() {
+        _statusBanner.value = null
+    }
+
+    // AC-1: Multi-Role Isolation — pause active audio cleanly, preserve drafts per role
+    fun switchWorkspace(newRole: UserRole) {
+        audioEngine.stopAll()
+        if (_riyaazTimer.value.isRunning) {
+            pauseRiyaazTimer()
+        }
+        viewModelScope.launch {
+            repository.setActiveRole(newRole)
+        }
+    }
+
+    fun setThemePalette(palette: NaadThemePalette) {
+        viewModelScope.launch { repository.setThemePalette(palette) }
+    }
+
+    fun setLanguage(language: NaadLanguage) {
+        viewModelScope.launch { repository.setLanguage(language) }
+    }
+
+    fun setShowRoman(show: Boolean) {
+        viewModelScope.launch { repository.setShowRoman(show) }
+    }
+
+    fun setSaTonic(tonic: SaTonic) {
+        viewModelScope.launch { repository.setSaTonic(tonic) }
+        if (audioEngine.playbackState.value.isTanpuraPlaying) {
+            audioEngine.startTanpura(tonic)
+        }
+    }
+
+    fun selectParentChild(studentId: String) {
+        audioEngine.stopAll()
+        viewModelScope.launch { repository.setActiveParentChildId(studentId) }
+    }
+
+    // Audio playback
+    fun playSwaraSequence(streamId: String, tokens: List<SwaraToken>, isPianoRef: Boolean = true) {
+        audioEngine.playSwaraSequence(streamId, tokens, appState.value.prefs.saTonic, isPianoRef)
+    }
+
+    fun playSingleSwara(token: SwaraToken, streamId: String) {
+        audioEngine.playSingleSwara(token, appState.value.prefs.saTonic, streamId)
+    }
+
+    fun toggleTanpura() {
+        audioEngine.toggleTanpura(appState.value.prefs.saTonic)
+    }
+
+    fun playTaalGrid(streamId: String, matras: List<TaalMatra>, tempoMsPerBeat: Int = 520) {
+        audioEngine.playTaalCycle(streamId, matras, tempoMsPerBeat = tempoMsPerBeat, saTonic = appState.value.prefs.saTonic)
+    }
+
+    fun playSingleBol(accent: com.example.audio.TaalAccent, streamId: String = "single_bol") {
+        audioEngine.playSingleTablaBol(accent, appState.value.prefs.saTonic, streamId)
+    }
+
+    fun playAudioFile(streamId: String, pathOrUri: String) {
+        audioEngine.playAudioFileOrUri(streamId, pathOrUri) { err ->
+            _statusBanner.value = err
+        }
+    }
+
+    fun stopAudio() {
+        audioEngine.stopPlaybackOnly()
+    }
+
+    fun startMicRecording() {
+        audioEngine.startRecording()
+    }
+
+    fun stopAndSaveMicRecording(title: String, category: String, raagTag: String, onSaved: (AudioRecordingEntity) -> Unit = {}) {
+        val result = audioEngine.stopRecording()
+        if (result != null) {
+            val (path, durationMs) = result
+            val studentId = appState.value.currentStudent?.id ?: "stu_ananya"
+            val rec = AudioRecordingEntity(
+                id = "rec_${System.currentTimeMillis()}",
+                studentId = studentId,
+                title = title.ifBlank { "Vocal Take" },
+                category = category,
+                raagTag = raagTag,
+                filePath = path,
+                durationMs = durationMs,
+                createdAtMs = System.currentTimeMillis()
+            )
+            viewModelScope.launch {
+                repository.saveRecording(rec)
+                onSaved(rec)
+                _statusBanner.value = "Saved recording: ${rec.title}"
+            }
+        }
+    }
+
+    fun saveImportedAudioRecord(title: String, category: String, raagTag: String, uriString: String, onSaved: (AudioRecordingEntity) -> Unit = {}) {
+        val studentId = appState.value.currentStudent?.id ?: "stu_ananya"
+        val rec = AudioRecordingEntity(
+            id = "rec_${System.currentTimeMillis()}",
+            studentId = studentId,
+            title = title.ifBlank { "Attached Audio" },
+            category = category,
+            raagTag = raagTag,
+            filePath = uriString,
+            durationMs = 0L,
+            createdAtMs = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            repository.saveRecording(rec)
+            onSaved(rec)
+        }
+    }
+
+    fun deleteRecording(recording: AudioRecordingEntity) {
+        if (playbackState.value.activeStreamId == "rec_${recording.id}") {
+            audioEngine.stopPlaybackOnly()
+        }
+        viewModelScope.launch {
+            repository.deleteRecording(recording)
+            _statusBanner.value = "Recording deleted."
+        }
+    }
+
+    // Student notes
+    fun saveStudentNote(itemId: String, note: String) {
+        viewModelScope.launch {
+            repository.updateStudentNote(itemId, note)
+            _statusBanner.value = "Personal note saved."
+        }
+    }
+
+    // Riyaaz Timer & Logging
+    fun startRiyaazTimer() {
+        if (_riyaazTimer.value.isRunning) return
+        _riyaazTimer.value = _riyaazTimer.value.copy(isRunning = true)
+        timerJob?.cancel()
+        timerJob = viewModelScope.launch {
+            while (isActive) {
+                delay(1000L)
+                _riyaazTimer.value = _riyaazTimer.value.copy(
+                    elapsedSeconds = _riyaazTimer.value.elapsedSeconds + 1
+                )
+            }
+        }
+    }
+
+    fun pauseRiyaazTimer() {
+        timerJob?.cancel()
+        timerJob = null
+        _riyaazTimer.value = _riyaazTimer.value.copy(isRunning = false)
+    }
+
+    fun adjustRiyaazSeconds(deltaSeconds: Int) {
+        val next = (_riyaazTimer.value.elapsedSeconds + deltaSeconds).coerceAtLeast(0)
+        _riyaazTimer.value = _riyaazTimer.value.copy(elapsedSeconds = next)
+    }
+
+    fun logRiyaazSession(
+        routineTitle: String,
+        targetMinutes: Int,
+        dayOfWeek: Int,
+        notes: String,
+        recordingId: String?
+    ) {
+        pauseRiyaazTimer()
+        val seconds = _riyaazTimer.value.elapsedSeconds.coerceAtLeast(60)
+        val studentId = appState.value.currentStudent?.id ?: "stu_ananya"
+        val log = RiyaazLogEntity(
+            id = "log_${System.currentTimeMillis()}",
+            studentId = studentId,
+            dateIso = "2026-12-18",
+            dayOfWeek = dayOfWeek,
+            routineTitle = routineTitle,
+            loggedSeconds = seconds,
+            targetMinutes = targetMinutes,
+            recordingId = recordingId,
+            notes = notes,
+            flaggedForAttention = false,
+            teacherFeedback = "",
+            createdAtMs = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            repository.saveRiyaazLog(log)
+            _riyaazTimer.value = RiyaazTimerState()
+            _statusBanner.value = "Riyaaz logged (${seconds / 60}m)."
+        }
+    }
+
+    // Homework (Strictly Assigned -> Submitted -> Reviewed)
+    fun attachDraftToHomework(hw: HomeworkEntity, path: String, title: String) {
+        viewModelScope.launch {
+            repository.attachHomeworkDraft(hw, path, title)
+            _statusBanner.value = "Draft attached. You can swap it anytime before Final Submit."
+        }
+    }
+
+    fun submitHomeworkFinal(hw: HomeworkEntity, studentNote: String) {
+        viewModelScope.launch {
+            repository.submitHomeworkFinal(hw, studentNote)
+            _statusBanner.value = "Homework submitted for Guru review."
+        }
+    }
+
+    // Quizzes (Firebase AI Logic, Grounded)
+    fun generateStudentQuiz(category: QuizCategory, difficulty: QuizDifficulty, count: Int) {
+        val state = appState.value
+        val maxLvl = state.currentStudent?.approvedLevelOrder ?: 3
+        val sources = state.studentApprovedCurriculum
+        viewModelScope.launch {
+            _quizGenState.value = QuizGenState.Loading
+            try {
+                val res = repository.generateGroundedQuiz(
+                    category = category,
+                    difficulty = difficulty,
+                    questionCount = count,
+                    approvedLevelOrder = maxLvl,
+                    language = state.prefs.language,
+                    authorizedSources = sources
+                )
+                _quizGenState.value = res.fold(
+                    onSuccess = { QuizGenState.Ready(it) },
+                    onFailure = { QuizGenState.Error(it.localizedMessage ?: "Failed to generate grounded quiz.") }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            }
+        }
+    }
+
+    fun resetStudentQuiz() {
+        _quizGenState.value = QuizGenState.Idle
+    }
+
+    fun submitStudentQuiz(
+        category: QuizCategory,
+        difficulty: QuizDifficulty,
+        questions: List<GroundedQuizQuestion>,
+        selectedIndices: Map<Int, Int>
+    ) {
+        val score = questions.indices.count { idx -> selectedIndices[idx] == questions[idx].correctIndex }
+        val studentId = appState.value.currentStudent?.id ?: "stu_ananya"
+        viewModelScope.launch {
+            repository.saveQuizAttempt(
+                studentId = studentId,
+                category = category,
+                difficulty = difficulty,
+                questions = questions,
+                score = score,
+                assignedByTeacher = false,
+                isTeacherApproved = false
+            )
+            // Practice Quiz recorded with PRACTICE_QUIZ badge; formal marks unaffected (AC-5)
+            repository.addAssessment(
+                AssessmentEntity(
+                    id = "pq_${System.currentTimeMillis()}",
+                    studentId = studentId,
+                    title = "${category.labelEn} (${difficulty.labelEn})",
+                    origin = "PRACTICE_QUIZ",
+                    score = score,
+                    maxScore = questions.size,
+                    levelOrder = appState.value.currentStudent?.approvedLevelOrder ?: 3,
+                    remarks = "Self-practice quiz (formal marks unaffected).",
+                    dateIso = "2026-12-18"
+                )
+            )
+        }
+    }
+
+    // Teacher Actions
+    fun resolveLevelRequest(student: StudentProfileEntity, approve: Boolean) {
+        viewModelScope.launch {
+            repository.resolveLevelRequest(student, approve)
+            _statusBanner.value = if (approve) "Approved level upgrade for ${student.name}." else "Declined level upgrade."
+        }
+    }
+
+    fun updateStudentTeacherNote(student: StudentProfileEntity, note: String) {
+        viewModelScope.launch {
+            repository.updateStudentTeacherNote(student, note)
+            _statusBanner.value = "Student note updated."
+        }
+    }
+
+    fun saveTeacherRiyaazPlan(
+        scope: String,
+        targetId: String,
+        dayOfWeek: Int,
+        title: String,
+        focusSummary: String,
+        targetMinutes: Int,
+        isTemporaryOverride: Boolean,
+        isDraft: Boolean,
+        teacherNote: String
+    ) {
+        val id = "rt_${scope}_${targetId}_$dayOfWeek".replace(" ", "_")
+        val routine = RiyaazRoutineEntity(
+            id = id,
+            scope = scope,
+            targetId = targetId,
+            dayOfWeek = dayOfWeek,
+            title = title,
+            focusSummary = focusSummary,
+            targetMinutes = targetMinutes.coerceIn(5, 180),
+            isTemporaryOverride = isTemporaryOverride,
+            isDraft = isDraft,
+            teacherNote = teacherNote
+        )
+        viewModelScope.launch {
+            repository.saveRiyaazRoutine(routine)
+            if (isDraft) {
+                repository.saveRoleDraft(
+                    RoleDraftEntity(
+                        roleKey = "TEACHER:riyaaz_$targetId",
+                        roleName = UserRole.TEACHER.name,
+                        draftTitle = title,
+                        draftBody = focusSummary,
+                        draftTargetId = targetId,
+                        updatedAtMs = System.currentTimeMillis()
+                    )
+                )
+            }
+            _statusBanner.value = if (isDraft) "Saved hidden Teacher Riyaaz draft." else "Published Riyaaz plan ($scope)."
+        }
+    }
+
+    fun restoreDefaultRiyaazFor(scope: String, targetId: String, dayOfWeek: Int) {
+        val id = "rt_${scope}_${targetId}_$dayOfWeek".replace(" ", "_")
+        viewModelScope.launch {
+            repository.deleteRiyaazRoutine(id)
+            _statusBanner.value = "Restored default Riyaaz routine for day $dayOfWeek."
+        }
+    }
+
+    fun saveRiyaazFeedback(log: RiyaazLogEntity, feedback: String) {
+        viewModelScope.launch {
+            repository.saveRiyaazFeedback(log, feedback)
+            _statusBanner.value = "Riyaaz feedback sent."
+        }
+    }
+
+    fun createTeacherHomework(studentId: String, title: String, instructions: String, dueDateIso: String, sharingTier: String) {
+        val hw = HomeworkEntity(
+            id = "hw_${System.currentTimeMillis()}",
+            studentId = studentId,
+            title = title,
+            instructions = instructions,
+            dueDateIso = dueDateIso.ifBlank { "2026-12-25" },
+            status = "ASSIGNED",
+            draftRecordingPath = null,
+            draftRecordingTitle = null,
+            submittedRecordingPath = null,
+            submittedRecordingTitle = null,
+            studentNote = "",
+            teacherFeedback = "",
+            sharingTier = sharingTier,
+            createdAtMs = System.currentTimeMillis()
+        )
+        viewModelScope.launch {
+            repository.createHomework(hw)
+            _statusBanner.value = "Homework assigned."
+        }
+    }
+
+    fun markHomeworkReviewed(hw: HomeworkEntity, feedback: String) {
+        viewModelScope.launch {
+            repository.markHomeworkReviewed(hw, feedback)
+            _statusBanner.value = "Homework marked Reviewed."
+        }
+    }
+
+    fun recordTeacherAssessment(studentId: String, title: String, score: Int, maxScore: Int, levelOrder: Int, remarks: String) {
+        val assessment = AssessmentEntity(
+            id = "asmt_${System.currentTimeMillis()}",
+            studentId = studentId,
+            title = title,
+            origin = "TEACHER_ASSESSMENT",
+            score = score.coerceAtLeast(0),
+            maxScore = maxScore.coerceAtLeast(1),
+            levelOrder = levelOrder.coerceIn(1, 7),
+            remarks = remarks,
+            dateIso = "2026-12-18"
+        )
+        viewModelScope.launch {
+            repository.addAssessment(assessment)
+            _statusBanner.value = "Teacher assessment recorded."
+        }
+    }
+
+    fun generateTeacherQuiz(category: QuizCategory, difficulty: QuizDifficulty, count: Int, levelOrder: Int) {
+        val sources = appState.value.allCurriculum.filter { it.levelOrder <= levelOrder }
+        viewModelScope.launch {
+            _teacherQuizDraftState.value = QuizGenState.Loading
+            try {
+                val res = repository.generateGroundedQuiz(
+                    category = category,
+                    difficulty = difficulty,
+                    questionCount = count,
+                    approvedLevelOrder = levelOrder,
+                    language = appState.value.prefs.language,
+                    authorizedSources = sources
+                )
+                _teacherQuizDraftState.value = res.fold(
+                    onSuccess = { QuizGenState.Ready(it) },
+                    onFailure = { QuizGenState.Error(it.localizedMessage ?: "Failed to generate teacher quiz.") }
+                )
+            } catch (e: CancellationException) {
+                throw e
+            }
+        }
+    }
+
+    fun approveAndAssignTeacherQuiz(studentId: String, category: QuizCategory, difficulty: QuizDifficulty, questions: List<GroundedQuizQuestion>) {
+        viewModelScope.launch {
+            repository.saveQuizAttempt(
+                studentId = studentId,
+                category = category,
+                difficulty = difficulty,
+                questions = questions,
+                score = 0,
+                assignedByTeacher = true,
+                isTeacherApproved = true
+            )
+            _teacherQuizDraftState.value = QuizGenState.Idle
+            _statusBanner.value = "Approved AI quiz assigned to student."
+        }
+    }
+
+    fun publishTeacherSupplementaryMaterial(
+        title: String,
+        pillar: String,
+        levelOrder: Int,
+        body: String,
+        sharingTier: String,
+        sourceCitation: String
+    ) {
+        viewModelScope.launch {
+            if (sharingTier == "PUBLIC_PENDING") {
+                // Only Tier 3 (Public Naad Library) enters Admin Review Queue
+                repository.submitToPublicReview(
+                    PublicSubmissionEntity(
+                        id = "pub_${System.currentTimeMillis()}",
+                        teacherName = "Pt. Arvind Deshmukh",
+                        title = title,
+                        pillar = pillar,
+                        levelOrder = levelOrder,
+                        contentSummary = body,
+                        sourceCitation = sourceCitation.ifBlank { "ABGMV-TEACHER-CONTRIB" },
+                        status = "PENDING",
+                        reviewerNote = "",
+                        createdAtMs = System.currentTimeMillis()
+                    )
+                )
+                _statusBanner.value = "Submitted to Public Naad Library Admin Review Queue."
+            } else {
+                // Tier 1 (Only me) & Tier 2 (My students / groups) bypass admin review
+                repository.upsertCurriculumItem(
+                    CurriculumItemEntity(
+                        id = "custom_${System.currentTimeMillis()}",
+                        levelOrder = levelOrder,
+                        pillar = pillar,
+                        subType = "CONCEPT",
+                        raagOrTopic = title,
+                        thaatOrGroup = if (sharingTier == "ONLY_ME") "Private Teacher Note" else "Assigned Group Material",
+                        sourceId = "TEACHER-${System.currentTimeMillis()}",
+                        sourceCitation = sourceCitation.ifBlank { "Teacher Supplementary Note" },
+                        titleEn = title,
+                        titleHi = title,
+                        titleMr = title,
+                        bodyEn = body,
+                        bodyHi = body,
+                        bodyMr = body,
+                        sharingTier = sharingTier,
+                        createdByRole = "TEACHER"
+                    )
+                )
+                _statusBanner.value = if (sharingTier == "ONLY_ME") "Saved private note (bypasses admin review)." else "Published to your students (bypasses admin review)."
+            }
+        }
+    }
+
+    // Curriculum Admin Actions
+    fun saveAdminCurriculumItem(item: CurriculumItemEntity) {
+        viewModelScope.launch {
+            val nowMs = System.currentTimeMillis()
+            val isSignedIn = Firebase.auth.currentUser != null
+            val versioned = item.copy(
+                contentSource = if (isSignedIn) "CLOUD" else "LOCAL_ADMIN",
+                contentVersion = item.contentVersion.coerceAtLeast(1),
+                updatedAtMs = nowMs
+            )
+            repository.upsertCurriculumItem(versioned)
+            if (isSignedIn) {
+                val res = repository.publishSharedCurriculumItem(versioned)
+                _statusBanner.value = res.fold(
+                    onSuccess = { "Published v${versioned.contentVersion} live to shared library." },
+                    onFailure = { err ->
+                        repository.upsertCurriculumItem(versioned.copy(contentSource = "LOCAL_ADMIN"))
+                        "Saved locally. Cloud publish failed: ${err.localizedMessage ?: "Unknown error"}"
+                    }
+                )
+            } else {
+                _statusBanner.value = "Saved on this device. Sign in with Google to sync live across phones."
+            }
+        }
+    }
+
+    fun setCurriculumItemStatus(item: CurriculumItemEntity, newStatus: String) {
+        val safeStatus = newStatus.takeIf { it in setOf("ACTIVE", "HIDDEN", "DELETED") } ?: return
+        val updated = item.copy(
+            contentStatus = safeStatus,
+            contentVersion = item.contentVersion + 1,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        saveAdminCurriculumItem(updated)
+    }
+
+    fun saveServerAppConfig(
+        announcement: String,
+        featuredRaagId: String,
+        activeExamTerm: String,
+        defaultSaTonic: String
+    ) {
+        viewModelScope.launch {
+            val current = appState.value.prefs.serverConfig
+            val next = current.copy(
+                curriculumVersion = current.curriculumVersion + 1,
+                announcement = announcement.trim(),
+                featuredRaagId = featuredRaagId.trim(),
+                activeExamTerm = activeExamTerm.trim(),
+                defaultSaTonic = defaultSaTonic,
+                lastSyncedMs = System.currentTimeMillis()
+            )
+            repository.cacheServerAppConfig(next)
+            if (Firebase.auth.currentUser != null) {
+                val res = repository.saveServerAppConfig(next)
+                _statusBanner.value = res.fold(
+                    onSuccess = { "Server variables published (v${it.curriculumVersion})." },
+                    onFailure = { err ->
+                        "Cached locally. Cloud update failed: ${err.localizedMessage ?: "Admin account required."}"
+                    }
+                )
+            } else {
+                _statusBanner.value = "Server variables saved locally. Sign in as admin to publish live."
+            }
+        }
+    }
+
+    fun reviewPublicSubmission(submission: PublicSubmissionEntity, approve: Boolean, reviewerNote: String) {
+        viewModelScope.launch {
+            repository.reviewPublicSubmission(submission, approve, reviewerNote)
+            if (approve) {
+                repository.upsertCurriculumItem(
+                    CurriculumItemEntity(
+                        id = "pub_curr_${submission.id}",
+                        levelOrder = submission.levelOrder,
+                        pillar = submission.pillar,
+                        subType = "CONCEPT",
+                        raagOrTopic = submission.title,
+                        thaatOrGroup = "Public Naad Library",
+                        sourceId = submission.sourceCitation,
+                        sourceCitation = "${submission.sourceCitation} · Contributed by ${submission.teacherName}",
+                        titleEn = submission.title,
+                        titleHi = submission.title,
+                        titleMr = submission.title,
+                        bodyEn = submission.contentSummary,
+                        bodyHi = submission.contentSummary,
+                        bodyMr = submission.contentSummary,
+                        sharingTier = "PUBLIC_APPROVED",
+                        createdByRole = "TEACHER"
+                    )
+                )
+            }
+            _statusBanner.value = if (approve) "Approved and published to Public Naad Library." else "Returned submission for changes."
+        }
+    }
+
+    // Cloud Backup (Optional Google Sign-In)
+    fun backUpToCloud() {
+        val s = appState.value
+        val studentId = s.currentStudent?.id ?: "stu_ananya"
+        viewModelScope.launch {
+            _cloudSyncState.value = CloudSyncState.Working
+            val res = repository.backupToCloud(
+                prefs = s.prefs,
+                approvedLevelOrder = s.currentStudent?.approvedLevelOrder ?: 3,
+                riyaazLogs = s.riyaazLogs.filter { it.studentId == studentId },
+                homeworkList = s.homework.filter { it.studentId == studentId },
+                quizAttempts = s.quizAttempts.filter { it.studentId == studentId }
+            )
+            _cloudSyncState.value = res.fold(
+                onSuccess = { count -> CloudSyncState.Message("Backed up $count records safely to your Google account.") },
+                onFailure = { e -> CloudSyncState.Message(e.localizedMessage ?: "Cloud backup failed.", isError = true) }
+            )
+        }
+    }
+
+    fun restoreFromCloud() {
+        viewModelScope.launch {
+            _cloudSyncState.value = CloudSyncState.Working
+            val res = repository.restoreFromCloud()
+            _cloudSyncState.value = res.fold(
+                onSuccess = { data ->
+                    CloudSyncState.Message("Restored preferences (${data.syncedRecordCount} records found in cloud).")
+                },
+                onFailure = { e -> CloudSyncState.Message(e.localizedMessage ?: "Cloud restore failed.", isError = true) }
+            )
+        }
+    }
+
+    fun clearCloudSyncMessage() {
+        _cloudSyncState.value = CloudSyncState.Idle
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        Firebase.auth.removeAuthStateListener(authStateListener)
+        sharedSyncJob?.cancel()
+        appConfigSyncJob?.cancel()
+        timerJob?.cancel()
+        audioEngine.stopAll()
+    }
+}
