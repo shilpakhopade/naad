@@ -190,7 +190,7 @@ fun StudentQuizzesScreen(
                                         .testTag("quiz_retry_button")
                                 ) {
                                     Text(
-                                        if (isMr) "पुन्हा प्रयत्न" else "Retry",
+                                        if (isMr) "पुन्हा प्रयत्न" else "Retake",
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -681,7 +681,7 @@ private fun QuizListRow(
                         .testTag("quiz_retry_${quiz.id}")
                 ) {
                     Text(
-                        text = if (isMr) "पुन्हा प्रयत्न" else "Retry",
+                        text = if (isMr) "पुन्हा प्रयत्न" else "Retake",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )
