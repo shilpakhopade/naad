@@ -54,7 +54,7 @@ fun ParentReadOnlyWorkspaceScreen(
     val level = state.levels.firstOrNull { it.levelOrder == (activeChild?.approvedLevelOrder ?: 3) }
     val childLogs = state.riyaazLogs.filter { it.studentId == childId }
     val childHw = state.homework.filter { it.studentId == childId }
-    val childAssessments = state.assessments.filter { it.studentId == childId }
+    val childQuizzes = state.quizAttempts.filter { it.studentId == childId }
     val totalPracticeMins = childLogs.sumOf { it.loggedSeconds } / 60
 
     LazyColumn(
@@ -191,31 +191,39 @@ fun ParentReadOnlyWorkspaceScreen(
             }
         }
 
-        // Assessments with Origin Badges
+        // Practice Quizzes (no official ABGMV exam records stored for privacy)
         item {
             Text(
-                text = if (isMr) "मूल्यमापन आणि परीक्षा नोंदी" else "Assessments & Exam Records",
+                text = if (isMr) "सराव प्रश्नमंजुषा" else "Practice Quizzes",
                 style = MaterialTheme.typography.titleMedium,
                 color = ext.onCanvas
             )
         }
-        items(childAssessments, key = { it.id }) { asmt ->
-            ManuscriptCard {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        StatusBadge(
-                            label = when (asmt.origin) {
-                                "OFFICIAL_ABGMV_RECORD" -> "Official ABGMV Record"
-                                "TEACHER_ASSESSMENT" -> "Teacher Assessment"
-                                else -> "Practice Quiz"
-                            },
-                            containerColor = if (asmt.origin == "OFFICIAL_ABGMV_RECORD") MaterialTheme.colorScheme.primaryContainer else ext.sageContainer,
-                            contentColor = if (asmt.origin == "OFFICIAL_ABGMV_RECORD") MaterialTheme.colorScheme.onPrimaryContainer else ext.sageLogged
-                        )
-                        Text("${asmt.score}/${asmt.maxScore}", style = MaterialTheme.typography.titleMedium, color = ext.ink)
+        if (childQuizzes.isEmpty()) {
+            item {
+                ManuscriptCard {
+                    Text(
+                        text = if (isMr) "अद्याप कोणतीही प्रश्नमंजुषा सोडवलेली नाही." else "No practice quizzes completed yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.secondaryInk,
+                        modifier = Modifier.padding(14.dp)
+                    )
+                }
+            }
+        } else {
+            items(childQuizzes, key = { it.id }) { attempt ->
+                ManuscriptCard {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            StatusBadge(
+                                label = if (isMr) "सराव प्रश्नमंजुषा" else "Practice Quiz",
+                                containerColor = ext.sageContainer,
+                                contentColor = ext.sageLogged
+                            )
+                            Text("${attempt.score}/${attempt.questionCount}", style = MaterialTheme.typography.titleMedium, color = ext.ink)
+                        }
+                        Text(attempt.category.replace('_', ' '), style = MaterialTheme.typography.titleSmall, color = ext.ink)
                     }
-                    Text(asmt.title, style = MaterialTheme.typography.titleSmall, color = ext.ink)
-                    Text("${asmt.dateIso} · ${asmt.remarks}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
                 }
             }
         }

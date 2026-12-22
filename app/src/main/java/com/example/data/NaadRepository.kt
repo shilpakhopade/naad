@@ -104,6 +104,8 @@ class NaadRepository(
                 }
                 prefsStore.markMigratedAnanyaToVisharadPoorna()
             }
+            // Privacy cleanup: never retain official ABGMV exam records locally
+            dao.deleteOfficialAbgmvAssessments()
         }
     }
 
@@ -138,12 +140,12 @@ class NaadRepository(
     }
 
     suspend fun attachHomeworkDraft(hw: HomeworkEntity, filePath: String, fileTitle: String) {
-        if (hw.status != "ASSIGNED") return
+        if (hw.status == "REVIEWED") return
         dao.upsertHomework(hw.copy(draftRecordingPath = filePath, draftRecordingTitle = fileTitle))
     }
 
     suspend fun submitHomeworkFinal(hw: HomeworkEntity, studentNote: String) {
-        if (hw.status != "ASSIGNED") return
+        if (hw.status == "REVIEWED") return
         dao.upsertHomework(
             hw.copy(
                 status = "SUBMITTED",
@@ -198,6 +200,29 @@ class NaadRepository(
 
     suspend fun addAssessment(assessment: AssessmentEntity) {
         dao.upsertAssessment(assessment)
+    }
+
+    suspend fun savePreloadedQuizAttempt(
+        studentId: String,
+        quizId: String,
+        score: Int,
+        questionCount: Int,
+        answersJson: String = ""
+    ) {
+        dao.upsertQuizAttempt(
+            QuizAttemptEntity(
+                id = "pq_${quizId}_${System.currentTimeMillis()}",
+                studentId = studentId,
+                category = quizId,
+                difficulty = "PRELOADED",
+                questionCount = questionCount,
+                score = score,
+                questionsJson = answersJson,
+                isTeacherApproved = false,
+                assignedByTeacher = false,
+                createdAtMs = System.currentTimeMillis()
+            )
+        )
     }
 
     suspend fun upsertCurriculumItem(item: CurriculumItemEntity) {

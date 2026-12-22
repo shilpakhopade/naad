@@ -473,8 +473,13 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
 
     fun submitHomeworkFinal(hw: HomeworkEntity, studentNote: String) {
         viewModelScope.launch {
+            val isUpdate = hw.status == "SUBMITTED"
             repository.submitHomeworkFinal(hw, studentNote)
-            _statusBanner.value = "Homework submitted for Guru review."
+            _statusBanner.value = if (isUpdate) {
+                "Homework updated for Guru review."
+            } else {
+                "Homework submitted for Guru review."
+            }
         }
     }
 
@@ -543,6 +548,25 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun savePreloadedQuizAttempt(
+        quizId: String,
+        score: Int,
+        questionCount: Int,
+        answersJson: String = ""
+    ) {
+        val studentId = appState.value.currentStudent?.id ?: "stu_ananya"
+        viewModelScope.launch {
+            repository.savePreloadedQuizAttempt(
+                studentId = studentId,
+                quizId = quizId,
+                score = score,
+                questionCount = questionCount,
+                answersJson = answersJson
+            )
+            _statusBanner.value = "Quiz saved: $score / $questionCount"
+        }
+    }
+
     // Teacher Actions
     fun resolveLevelRequest(student: StudentProfileEntity, approve: Boolean) {
         viewModelScope.launch {
@@ -567,7 +591,9 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         targetMinutes: Int,
         isTemporaryOverride: Boolean,
         isDraft: Boolean,
-        teacherNote: String
+        teacherNote: String,
+        guideAudioPath: String? = null,
+        guideAudioTitle: String? = null
     ) {
         val id = "rt_${scope}_${targetId}_$dayOfWeek".replace(" ", "_")
         val routine = RiyaazRoutineEntity(
@@ -580,7 +606,9 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
             targetMinutes = targetMinutes.coerceIn(5, 180),
             isTemporaryOverride = isTemporaryOverride,
             isDraft = isDraft,
-            teacherNote = teacherNote
+            teacherNote = teacherNote,
+            guideAudioPath = guideAudioPath?.takeIf { it.isNotBlank() },
+            guideAudioTitle = guideAudioTitle?.takeIf { it.isNotBlank() }
         )
         viewModelScope.launch {
             repository.saveRiyaazRoutine(routine)

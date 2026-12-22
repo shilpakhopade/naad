@@ -23,16 +23,20 @@ import androidx.compose.material.icons.filled.AddCircleOutline
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LibraryAdd
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,8 +48,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.audio.PlaybackState
+import com.example.audio.RecordingState
+import com.example.data.local.AudioRecordingEntity
 import com.example.data.local.HomeworkEntity
 import com.example.data.local.RiyaazLogEntity
 import com.example.data.local.RoleDraftEntity
@@ -53,6 +61,7 @@ import com.example.data.local.StudentProfileEntity
 import com.example.ui.NaadAppState
 import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.ManuscriptCard
+import com.example.ui.components.MicRecorderControls
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.naadCanvasFilterChipBorder
 import com.example.ui.components.naadCanvasFilterChipColors
@@ -344,8 +353,16 @@ fun TeacherStudentsScreen(
 @Composable
 fun TeacherRiyaazMgmtScreen(
     state: NaadAppState,
+    strings: NaadStrings,
     teacherDrafts: List<RoleDraftEntity>,
-    onSavePlan: (String, String, Int, String, String, Int, Boolean, Boolean, String) -> Unit,
+    recordingState: RecordingState,
+    playbackState: PlaybackState,
+    onStartMic: () -> Unit,
+    onStopMicAndSave: (String, String, String, (AudioRecordingEntity) -> Unit) -> Unit,
+    onAttachAudioUri: (String, String, String, String, (AudioRecordingEntity) -> Unit) -> Unit,
+    onPlayAudio: (String, String) -> Unit,
+    onStopAudio: () -> Unit,
+    onSavePlan: (String, String, Int, String, String, Int, Boolean, Boolean, String, String?, String?) -> Unit,
     onRestoreDefault: (String, String, Int) -> Unit,
     onSaveLogFeedback: (RiyaazLogEntity, String) -> Unit,
     modifier: Modifier = Modifier
@@ -365,6 +382,15 @@ fun TeacherRiyaazMgmtScreen(
         "STUDENT" -> selectedStudent
         "GROUP" -> state.students.firstOrNull { it.id == selectedStudent }?.groupName ?: "Praveshika Evening Batch"
         else -> "default"
+    }
+    val existingRoutine = state.routines.firstOrNull {
+        it.scope == scope && it.targetId == targetId && it.dayOfWeek == dayOfWeek
+    }
+    var guideAudioPath by remember(scope, targetId, dayOfWeek, existingRoutine?.guideAudioPath) {
+        mutableStateOf(existingRoutine?.guideAudioPath)
+    }
+    var guideAudioTitle by remember(scope, targetId, dayOfWeek, existingRoutine?.guideAudioTitle) {
+        mutableStateOf(existingRoutine?.guideAudioTitle)
     }
 
     var editorExpanded by remember { mutableStateOf(false) }
@@ -430,10 +456,109 @@ fun TeacherRiyaazMgmtScreen(
                     }
                     OutlinedTextField(value = teacherNote, onValueChange = { teacherNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Guidance Note") })
 
+                    HorizontalDivider(color = ext.hairline)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "Reference Audio (Optional)",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = ext.ink
+                        )
+                        Text(
+                            text = "Record a short demo or attach an audio file for the student to follow.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
+                        )
+                        MicRecorderControls(
+                            recordingState = recordingState,
+                            strings = strings,
+                            onStartRecording = onStartMic,
+                            onStopRecording = {
+                                onStopMicAndSave(
+                                    "${title.take(24).ifBlank { "Riyaaz" }} Guide",
+                                    "RIYAAZ_GUIDE",
+                                    title.ifBlank { "Riyaaz" }
+                                ) { saved ->
+                                    guideAudioPath = saved.filePath
+                                    guideAudioTitle = saved.title
+                                }
+                            },
+                            onAttachAudioUri = { uri, pickedTitle ->
+                                onAttachAudioUri(
+                                    pickedTitle,
+                                    "RIYAAZ_GUIDE",
+                                    title.ifBlank { "Riyaaz" },
+                                    uri
+                                ) { saved ->
+                                    guideAudioPath = saved.filePath
+                                    guideAudioTitle = saved.title
+                                }
+                            }
+                        )
+                        guideAudioPath?.takeIf { it.isNotBlank() }?.let { path ->
+                            val streamId = "t_riyaaz_guide_${scope}_${targetId}_$dayOfWeek"
+                            val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == streamId
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ext.card,
+                                border = BorderStroke(1.dp, ext.hairline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    IconButton(
+                                        onClick = {
+                                            if (isPlaying) onStopAudio() else onPlayAudio(streamId, path)
+                                        },
+                                        modifier = Modifier.testTag("preview_teacher_riyaaz_guide")
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                            contentDescription = if (isPlaying) "Stop guide audio" else "Play guide audio",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Icon(
+                                        imageVector = Icons.Filled.GraphicEq,
+                                        contentDescription = null,
+                                        tint = ext.secondaryInk,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(
+                                        text = guideAudioTitle ?: "Guide Audio",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ext.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            if (isPlaying) onStopAudio()
+                                            guideAudioPath = null
+                                            guideAudioTitle = null
+                                        },
+                                        modifier = Modifier.testTag("remove_teacher_riyaaz_guide")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Close,
+                                            contentDescription = "Remove guide audio",
+                                            tint = ext.secondaryInk
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(
                             onClick = {
-                                onSavePlan(scope, targetId, dayOfWeek, title, focusSummary, targetMins.toIntOrNull() ?: 30, tempOverride, true, teacherNote)
+                                onSavePlan(scope, targetId, dayOfWeek, title, focusSummary, targetMins.toIntOrNull() ?: 30, tempOverride, true, teacherNote, guideAudioPath, guideAudioTitle)
                             },
                             modifier = Modifier
                                 .weight(1f)
@@ -444,7 +569,7 @@ fun TeacherRiyaazMgmtScreen(
                         }
                         Button(
                             onClick = {
-                                onSavePlan(scope, targetId, dayOfWeek, title, focusSummary, targetMins.toIntOrNull() ?: 30, tempOverride, false, teacherNote)
+                                onSavePlan(scope, targetId, dayOfWeek, title, focusSummary, targetMins.toIntOrNull() ?: 30, tempOverride, false, teacherNote, guideAudioPath, guideAudioTitle)
                             },
                             modifier = Modifier
                                 .weight(1f)

@@ -315,7 +315,9 @@ object NaadSeedData {
             bodyEn = "• Naad: Musical sound with regular, stable vibrations (Ahat & Anahat).\n• Swara: The 7 fundamental musical pitches (Sa, Re, Ga, Ma, Pa, Dha, Ni); Sa & Pa are Achal (fixed).\n• Saptak: A register of 7 swaras — Mandra (lower), Madhya (middle), and Taar (upper).\n• Alankar / Palta: Structured, symmetrical melodic patterns for voice culture.",
             bodyHi = "• नाद: नियमित एवं स्थिर कंपनों से उत्पन्न संगीतोपयोगी ध्वनि (आहत व अनाहत)।\n• स्वर: सात मूल स्वर (सा, रे, ग, म, प, ध, नि); सा और प अचल स्वर हैं।\n• सप्तक: सात स्वरों का समूह — मंद्र, मध्य और तार सप्तक।\n• अलंकार / पलटा: स्वर साधना के लिए क्रमबद्ध स्वर-समूह।",
             bodyMr = "• नाद: नियमित आणि स्थिर कंपनांपासून निर्माण होणारा संगीतोपयोगी ध्वनी (आहत व अनाहत).\n• स्वर: सात मूळ स्वर (सा, रे, ग, म, प, ध, नि); सा आणि प हे अचल स्वर आहेत.\n• सप्तक: सात स्वरांचा संच — मंद्र, मध्य आणि तार सप्तक.\n• अलंकार / पलटा: स्वरसाधनेसाठी केलेली नियमबद्ध स्वररचना.",
-            sharingTier = "OFFICIAL"
+            sharingTier = "OFFICIAL",
+            contentStatus = "HIDDEN",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "theory_thaat_concepts_l3",
@@ -332,7 +334,9 @@ object NaadSeedData {
             bodyEn = "Pt. Vishnu Narayan Bhatkhande organized Hindustani ragas into 10 parent Thaats: Bilawal, Kalyan, Khamaj, Bhairav, Poorvi, Marwa, Kafi, Asavari, Bhairavi, and Todi.\n\nEssential rules of a Raag:\n1. Must belong to one of the 10 Thaats.\n2. At least 5 swaras (Audav); Ma and Pa are never omitted simultaneously.\n3. Vadi (king note) & Samvadi (minister note) maintain a 4th or 5th consonance (Sa–Ma or Sa–Pa).\n4. Distinct Aroh, Avroh, and Pakad defining its chalan.",
             bodyHi = "पं. विष्णु नारायण भातखंडे ने हिंदुस्तानी रागों को १० थाटों में वर्गीकृत किया: बिलावल, कल्याण, खमाज, भैरव, पूर्वी, मारवा, काफ़ी, आसावरी, भैरवी और तोड़ी।\n\nराग के मुख्य नियम:\n१. कम से कम ५ स्वर (औडव जाति) आवश्यक।\n२. म और प एक साथ वर्ज्य नहीं होते।\n३. वादी और संवादी में षड्ज-मध्यम या षड्ज-पंचम भाव होता है।",
             bodyMr = "पं. विष्णू नारायण भातखंडे यांनी हिंदुस्थानी रागांचे १० थाटांत वर्गीकरण केले: बिलावल, कल्याण, खमाज, भैरव, पूर्वी, मारवा, काफी, आसावरी, भैरवी व तोडी.\n\nरागाचे मुख्य नियम:\n१. किमान ५ स्वर (औडव जाती) आवश्यक.\n२. म आणि प एकाच वेळी वर्ज्य नसतात.\n३. वादी आणि संवादीमध्ये षड्ज-मध्यम किंवा षड्ज-पंचम भाव असतो.",
-            sharingTier = "OFFICIAL"
+            sharingTier = "OFFICIAL",
+            contentStatus = "HIDDEN",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "theory_history_l3",
@@ -349,7 +353,9 @@ object NaadSeedData {
             bodyEn = "In 1901, Pandit Vishnu Digambar Paluskar founded the first Gandharva Mahavidyalaya in Lahore, democratizing classical music education beyond royal courts and introducing an accessible swaralipi notation alongside Pt. Bhatkhande's notation system. Today, ABGMV examinations span 7 structured levels from Prarambhik to Visharad Poorna.",
             bodyHi = "१९०१ में पं. विष्णु दिगंबर पलुस्कर ने लाहौर में प्रथम गंधर्व महाविद्यालय की स्थापना की, जिससे शास्त्रीय संगीत जन-सामान्य तक पहुँचा। वर्तमान में ABGMV की ७ क्रमिक परीक्षाएँ (प्रारंभिक से विशारद पूर्ण) संचालित होती हैं।",
             bodyMr = "१९०१ मध्ये पं. विष्णू दिगंबर पलुस्कर यांनी लाहोर येथे पहिले गंधर्व महाविद्यालय स्थापन केले. आज ABGMV च्या प्रारंभिक ते विशारद पूर्ण अशा ७ टप्प्यांच्या परीक्षा घेतल्या जातात.",
-            sharingTier = "OFFICIAL"
+            sharingTier = "OFFICIAL",
+            contentStatus = "HIDDEN",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "theory_taal_info_l3",
@@ -366,7 +372,9 @@ object NaadSeedData {
             bodyEn = "• Matra: Fundamental unit of musical time.\n• Vibhag: Equal or unequal rhythmic divisions of a taal cycle (Avartan).\n• Sam (X): First and most accented beat where melody and rhythm converge.\n• Taali (2, 3, 4): Clapped accent beats marking vibhag starts.\n• Khaali (0): Wave of the hand indicating an unaccented counter-balance.",
             bodyHi = "• मात्रा: काल मापने की सबसे छोटी इकाई।\n• विभाग: आवर्तन के खंड।\n• सम (X): ताल की पहली एवं प्रमुख ताली जहाँ बंदिश और ताल मिलते हैं।\n• खाली (0): बिना ताली का सूचक, हाथ हिलाकर दर्शाया जाता है।",
             bodyMr = "• मात्रा: काल मोजण्याचे मूलभूत एकक.\n• विभाग: आवर्तनाचे उपविभाग.\n• सम (X): तालाची पहिली मुख्य मात्रा.\n• खाली (0): हाताने दर्शवलेली विरामाची खूण.",
-            sharingTier = "OFFICIAL"
+            sharingTier = "OFFICIAL",
+            contentStatus = "HIDDEN",
+            contentVersion = 2
         ),
 
         // === PILLAR 3: TAALS ===
@@ -486,7 +494,11 @@ object NaadSeedData {
     ) + NaadSyllabusRaags.extraRaagItems +
         NaadSyllabusAdvancedRaags.advancedRaagItems +
         NaadSyllabusTaals.extraTaalItems +
-        NaadSyllabusTheory.thaatAndTheoryItems
+        NaadSyllabusTheory.thaatAndTheoryItems +
+        NaadSyllabusDefinitions.definitionItems +
+        NaadSyllabusConcepts.conceptItems +
+        NaadSyllabusRhythmHistory.rhythmItems +
+        NaadSyllabusRhythmHistory.historyItems
 
     val students = listOf(
         StudentProfileEntity(
@@ -653,28 +665,6 @@ object NaadSeedData {
 
     val assessments = listOf(
         AssessmentEntity(
-            id = "asmt_1",
-            studentId = "stu_ananya",
-            title = "Praveshika Pratham Practical & Viva",
-            origin = "OFFICIAL_ABGMV_RECORD",
-            score = 88,
-            maxScore = 100,
-            levelOrder = 2,
-            remarks = "Distinction — Clear swara sthana & confident Teental bandish.",
-            dateIso = "2026-06-14"
-        ),
-        AssessmentEntity(
-            id = "asmt_2",
-            studentId = "stu_ananya",
-            title = "Mid-Term Raag Bhairav & Ektal Evaluation",
-            origin = "TEACHER_ASSESSMENT",
-            score = 44,
-            maxScore = 50,
-            levelOrder = 3,
-            remarks = "Strong Komal Re andolan; continue refining Ektal vilambit sam.",
-            dateIso = "2026-12-08"
-        ),
-        AssessmentEntity(
             id = "asmt_3",
             studentId = "stu_ananya",
             title = "10-Thaat Classification Self-Practice",
@@ -684,17 +674,6 @@ object NaadSeedData {
             levelOrder = 3,
             remarks = "Self-practice quiz (formal marks unaffected).",
             dateIso = "2026-12-15"
-        ),
-        AssessmentEntity(
-            id = "asmt_4",
-            studentId = "stu_aarav",
-            title = "Prarambhik Annual Exam",
-            origin = "OFFICIAL_ABGMV_RECORD",
-            score = 81,
-            maxScore = 100,
-            levelOrder = 1,
-            remarks = "First Class — Good sense of rhythm.",
-            dateIso = "2026-06-14"
         )
     )
 

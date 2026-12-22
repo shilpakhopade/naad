@@ -204,7 +204,7 @@ fun ProfileWorkspaceSheet(
                                     text = when (role) {
                                         UserRole.STUDENT -> "5 Pillars · Riyaaz · Homework · Quizzes"
                                         UserRole.TEACHER -> "Students · Riyaaz Plans · Reviews · Marks"
-                                        UserRole.PARENT -> "Read-Only Child Progress · Assessments"
+                                        UserRole.PARENT -> "Read-Only Child Progress · Practice Quizzes"
                                         UserRole.ADMIN -> "7 ABGMV Levels · 5-Pillar Editor · Review"
                                     },
                                     style = MaterialTheme.typography.bodySmall,

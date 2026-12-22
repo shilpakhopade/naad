@@ -87,7 +87,7 @@ fun stringsFor(language: NaadLanguage): NaadStrings = when (language) {
         navStudy = "Study",
         navRiyaaz = "Riyaaz",
         navHomework = "Homework",
-        navProgress = "Progress",
+        navProgress = "Quizzes",
         welcomeStudent = "Suprabhat, Ananya",
         approvedLevel = "Approved Level",
         nextStudyItem = "Continue Studying",
@@ -151,7 +151,7 @@ fun stringsFor(language: NaadLanguage): NaadStrings = when (language) {
         backToTopics = "All Topics",
         configureQuizLabel = "Edit Setup",
         hideConfigureLabel = "Hide Setup",
-        cardAssessment = "Assessment"
+        cardAssessment = "Quizzes"
     )
 
     NaadLanguage.MR -> NaadStrings(
@@ -161,7 +161,7 @@ fun stringsFor(language: NaadLanguage): NaadStrings = when (language) {
         navStudy = "अभ्यास",
         navRiyaaz = "रियाझ",
         navHomework = "गृहपाठ",
-        navProgress = "प्रगती",
+        navProgress = "प्रश्नमंजुषा",
         welcomeStudent = "सुप्रभात, अनन्या",
         approvedLevel = "मान्यताप्राप्त स्तर",
         nextStudyItem = "पुढील अभ्यास",
@@ -225,7 +225,7 @@ fun stringsFor(language: NaadLanguage): NaadStrings = when (language) {
         backToTopics = "सर्व विषय",
         configureQuizLabel = "रचना बदला",
         hideConfigureLabel = "रचना लपवा",
-        cardAssessment = "मूल्यमापन"
+        cardAssessment = "प्रश्नमंजुषा"
     )
 }
 

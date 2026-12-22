@@ -27,7 +27,7 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -77,7 +77,7 @@ import com.example.ui.localization.stringsFor
 import com.example.ui.parent.ParentReadOnlyWorkspaceScreen
 import com.example.ui.student.StudentDashboardScreen
 import com.example.ui.student.StudentHomeworkScreen
-import com.example.ui.student.StudentProgressScreen
+import com.example.ui.student.StudentQuizzesScreen
 import com.example.ui.student.StudentRiyaazScreen
 import com.example.ui.student.StudentStudyHubScreen
 import com.example.ui.teacher.TeacherAssessmentsAndQuizScreen
@@ -149,7 +149,7 @@ fun NaadAppShell(viewModel: NaadViewModel) {
             NavDestination(StudentTab.HOME, strings.navHome, Icons.Filled.Home, "nav_student_home"),
             NavDestination(StudentTab.RIYAAZ, strings.navRiyaaz, Icons.Filled.Timer, "nav_student_riyaaz"),
             NavDestination(StudentTab.HOMEWORK, strings.navHomework, Icons.Filled.Assignment, "nav_student_homework"),
-            NavDestination(StudentTab.PROGRESS, strings.navProgress, Icons.Filled.Insights, "nav_student_progress")
+            NavDestination(StudentTab.PROGRESS, strings.navProgress, Icons.Filled.Quiz, "nav_student_quizzes")
         )
     }
 
@@ -461,7 +461,6 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                         playbackState = playbackState,
                                         onStartTimer = { viewModel.startRiyaazTimer() },
                                         onPauseTimer = { viewModel.pauseRiyaazTimer() },
-                                        onAdjustSeconds = { viewModel.adjustRiyaazSeconds(it) },
                                         onLogSession = { routineTitle, targetMins, day, notes, recId ->
                                             viewModel.logRiyaazSession(routineTitle, targetMins, day, notes, recId)
                                         },
@@ -470,9 +469,7 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                             viewModel.stopAndSaveMicRecording(title, cat, raag, onSaved)
                                         },
                                         onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
-                                        onStopAudio = { viewModel.stopAudio() },
-                                        onToggleTanpura = { viewModel.toggleTanpura() },
-                                        onSelectTonic = { viewModel.setSaTonic(it) }
+                                        onStopAudio = { viewModel.stopAudio() }
                                     )
                                 }
                                 StudentTab.HOMEWORK -> {
@@ -509,9 +506,16 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                     )
                                 }
                                 StudentTab.PROGRESS -> {
-                                    StudentProgressScreen(
+                                    StudentQuizzesScreen(
                                         state = appState,
-                                        strings = strings
+                                        onQuizCompleted = { quiz, score, answersJson ->
+                                            viewModel.savePreloadedQuizAttempt(
+                                                quizId = quiz.id,
+                                                score = score,
+                                                questionCount = quiz.questions.size,
+                                                answersJson = answersJson
+                                            )
+                                        }
                                     )
                                 }
                             }
@@ -545,8 +549,20 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                 TeacherTab.RIYAAZ -> {
                                     TeacherRiyaazMgmtScreen(
                                         state = appState,
+                                        strings = strings,
                                         teacherDrafts = teacherDrafts,
-                                        onSavePlan = { scope, targetId, day, title, focus, mins, temp, isDraft, note ->
+                                        recordingState = recordingState,
+                                        playbackState = playbackState,
+                                        onStartMic = { viewModel.startMicRecording() },
+                                        onStopMicAndSave = { title, cat, raag, onSaved ->
+                                            viewModel.stopAndSaveMicRecording(title, cat, raag, onSaved)
+                                        },
+                                        onAttachAudioUri = { title, cat, raag, uri, onSaved ->
+                                            viewModel.saveImportedAudioRecord(title, cat, raag, uri, onSaved)
+                                        },
+                                        onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        onSavePlan = { scope, targetId, day, title, focus, mins, temp, isDraft, note, guidePath, guideTitle ->
                                             viewModel.saveTeacherRiyaazPlan(
                                                 scope = scope,
                                                 targetId = targetId,
@@ -556,7 +572,9 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                                 targetMinutes = mins,
                                                 isTemporaryOverride = temp,
                                                 isDraft = isDraft,
-                                                teacherNote = note
+                                                teacherNote = note,
+                                                guideAudioPath = guidePath,
+                                                guideAudioTitle = guideTitle
                                             )
                                         },
                                         onRestoreDefault = { scope, targetId, day ->

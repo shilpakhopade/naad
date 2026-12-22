@@ -1,5 +1,14 @@
 package com.example.ui.student
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,6 +23,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -25,8 +35,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -52,19 +66,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.example.audio.PlaybackState
 import com.example.audio.RecordingState
 import com.example.data.local.AudioRecordingEntity
 import com.example.data.local.HomeworkEntity
-import com.example.model.SaTonic
 import com.example.ui.NaadAppState
 import com.example.ui.RiyaazTimerState
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.MicRecorderControls
-import com.example.ui.components.SaTonicSelectorChip
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.localizedName
 import com.example.ui.components.naadCanvasFilterChipBorder
@@ -81,16 +101,14 @@ fun StudentRiyaazScreen(
     playbackState: PlaybackState,
     onStartTimer: () -> Unit,
     onPauseTimer: () -> Unit,
-    onAdjustSeconds: (Int) -> Unit,
     onLogSession: (String, Int, Int, String, String?) -> Unit,
     onStartMic: () -> Unit,
     onStopMicAndSave: (String, String, String, (AudioRecordingEntity) -> Unit) -> Unit,
     onPlayAudio: (String, String) -> Unit,
     onStopAudio: () -> Unit,
-    onToggleTanpura: () -> Unit = {},
-    onSelectTonic: (SaTonic) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val ext = NaadTheme.colors
     val lang = state.prefs.language
     val isMr = lang == com.example.model.NaadLanguage.MR
@@ -99,417 +117,549 @@ fun StudentRiyaazScreen(
     val studentGroup = student?.groupName ?: ""
     val todayDay = 5 // Friday
     var selectedDay by remember { mutableIntStateOf(todayDay) }
-    var notes by remember { mutableStateOf("") }
     var attachedRecording by remember { mutableStateOf<AudioRecordingEntity?>(null) }
+    var micPermissionDenied by remember { mutableStateOf(false) }
+
+    val micPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            micPermissionDenied = false
+            onStartMic()
+        } else {
+            micPermissionDenied = true
+        }
+    }
 
     val studentLogs = state.riyaazLogs.filter { it.studentId == studentId }
-    val loggedDays = studentLogs.map { it.dayOfWeek }.toSet()
-    val dayNames = if (isMr) {
-        listOf("सोम", "मंगळ", "बुध", "गुरु", "शुक्र", "शनि", "रवि")
-    } else {
-        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
-    }
     val activeRoutine = resolveEffectiveRoutine(state.routines, studentId, studentGroup, selectedDay)
+    var expandedLogIds by remember { mutableStateOf(setOf<String>()) }
+
+    val planScopeLabel = when (activeRoutine?.scope) {
+        "STUDENT" -> if (isMr) "वैयक्तिक योजना" else "Personal plan"
+        "GROUP" -> if (isMr) "गट योजना" else "Group plan"
+        else -> if (isMr) "नियमित योजना" else "Default plan"
+    }
+    val mins = timerState.elapsedSeconds / 60
+    val secs = timerState.elapsedSeconds % 60
+    val targetMins = activeRoutine?.targetMinutes ?: 20
+    val guideAudioPath = activeRoutine?.guideAudioPath?.takeIf { it.isNotBlank() }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .widthIn(max = 800.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            .widthIn(max = 560.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Warm Tinted Weekly Rhythm Ribbon
+        // 1. Scope badge aligned top-right, "Today's plan" label centered above card
         item {
-            ManuscriptCard(useParchmentTint = true) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = ext.card,
+                        border = BorderStroke(1.dp, ext.cardBorder)
                     ) {
                         Text(
-                            text = if (isMr) "साप्ताहिक रियाझ लय" else "Weekly Rhythm",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = planScopeLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = ext.ink,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = if (isMr) "आजची योजना" else "Today's plan",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ext.onCanvasMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                )
+            }
+        }
+
+        // 2. Today's Plan Card (clean white card with optional Guru guide audio)
+        item {
+            ManuscriptCard {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = activeRoutine?.title ?: "Swara & Alankar Practice",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
                             color = ext.ink
                         )
                         Text(
-                            text = if (isMr) "हिरवा: नोंदलेला · केशरी: आज" else "Green: Logged · Amber: Today",
-                            style = MaterialTheme.typography.labelSmall,
+                            text = if (isMr) {
+                                "${activeRoutine?.focusSummary ?: "Vocal warm-up and Raag vistar"} · $targetMins मिनिटे लक्ष्य"
+                            } else {
+                                "${activeRoutine?.focusSummary ?: "Vocal warm-up and Raag vistar"} · $targetMins min target"
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
                             color = ext.secondaryInk
                         )
+                        activeRoutine?.teacherNote?.takeIf { it.isNotBlank() }?.let { tNote ->
+                            Text(
+                                text = if (isMr) "गुरु टीप: $tNote" else "Guru: $tNote",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 2.dp)
+                            )
+                        }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        dayNames.forEachIndexed { idx, label ->
-                            val dayNum = idx + 1
-                            val isToday = dayNum == todayDay
-                            val isLogged = dayNum in loggedDays
-                            val isSelected = dayNum == selectedDay
 
-                            val circleBg = when {
-                                isToday -> ext.saffronToday
-                                isLogged -> ext.sageLogged
-                                else -> ext.card
-                            }
-                            val textColor = if (isToday || isLogged) MaterialTheme.colorScheme.onPrimary else ext.ink
-
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
+                    // Optional Guru's pre-recorded guide audio
+                    if (guideAudioPath != null && activeRoutine != null) {
+                        val streamId = "riyaaz_guide_${activeRoutine.id}"
+                        val isPlayingGuide = playbackState.isPlaying && playbackState.activeStreamId == streamId
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ext.tint,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { selectedDay = dayNum }
-                                    .padding(4.dp)
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                    color = if (isSelected) MaterialTheme.colorScheme.primary else ext.secondaryInk
+                                Icon(
+                                    imageVector = Icons.Filled.GraphicEq,
+                                    contentDescription = null,
+                                    tint = if (isPlayingGuide) ext.saffronToday else MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
                                 )
-                                Spacer(Modifier.height(6.dp))
-                                Box(
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (isMr) "गुरुजींचे मार्गदर्शन ऑडिओ" else "Follow Guru's Audio",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Medium,
+                                        color = ext.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    activeRoutine.guideAudioTitle?.takeIf { it.isNotBlank() }?.let { guideTitle ->
+                                        Text(
+                                            text = guideTitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = ext.secondaryInk,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Surface(
                                     modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(circleBg)
-                                        .border(
-                                            width = if (isSelected) 2.dp else 1.dp,
-                                            color = if (isSelected) ext.ink else ext.hairline,
-                                            shape = CircleShape
-                                        ),
-                                    contentAlignment = Alignment.Center
+                                        .minimumInteractiveComponentSize()
+                                        .clip(RoundedCornerShape(50))
+                                        .clickable {
+                                            if (isPlayingGuide) onStopAudio()
+                                            else onPlayAudio(streamId, guideAudioPath)
+                                        }
+                                        .testTag("riyaaz_guide_audio_toggle"),
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isPlayingGuide) ext.ink else MaterialTheme.colorScheme.primary
                                 ) {
-                                    if (isLogged && !isToday) {
-                                        Icon(Icons.Filled.Check, contentDescription = "Logged", tint = textColor, modifier = Modifier.size(16.dp))
-                                    } else {
-                                        Text("$dayNum", style = MaterialTheme.typography.labelMedium, color = textColor)
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPlayingGuide) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                            contentDescription = if (isPlayingGuide) "Stop Guru's audio" else "Play Guru's audio",
+                                            tint = if (isPlayingGuide) ext.canvas else MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = if (isPlayingGuide) {
+                                                if (isMr) "थांबवा" else "Stop"
+                                            } else {
+                                                if (isMr) "ऐका" else "Play"
+                                            },
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isPlayingGuide) ext.canvas else MaterialTheme.colorScheme.onPrimary
+                                        )
                                     }
                                 }
                             }
                         }
                     }
-                    Text(
-                        text = strings.riyaazNonJudgmentalHint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryInk
-                    )
                 }
             }
         }
 
-        // Continuous Tanpura Drone control for daily solo Riyaaz
+        // 3. Hero Timer directly on canvas
         item {
-            val tanpuraActive = playbackState.isTanpuraPlaying
-            ManuscriptCard {
-                Row(
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 18.dp, bottom = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = String.format("%02d:%02d", mins, secs),
+                    style = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = 62.sp,
+                        lineHeight = 68.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum"
+                    ),
+                    color = ext.onCanvas,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = if (isMr) "या सत्रात नोंदवलेला वेळ" else "logged this session",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = ext.onCanvasMuted,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        // 4. Primary Gold Pill Button + Secondary Outlined Pill Button
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Button(
+                    onClick = { if (timerState.isRunning) onPauseTimer() else onStartTimer() },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ext.accent,
+                        contentColor = ext.canvasChipSelectedLabel
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .heightIn(min = 56.dp)
+                        .testTag("riyaaz_timer_toggle_button")
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = if (tanpuraActive) ext.saffronContainer else ext.tint,
-                        modifier = Modifier.size(40.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.GraphicEq,
-                                contentDescription = null,
-                                tint = if (tanpuraActive) ext.saffronToday else MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = if (isMr) "तानपुरा" else "Tanpura Drone",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = ext.ink
-                        )
-                        Text(
-                            text = if (isMr) {
-                                if (tanpuraActive) "प–सा–सा–सा चालू" else "रियाझासाठी सतत स्वर"
-                            } else {
-                                if (tanpuraActive) "Pa–Sa–Sa–Sa active" else "Continuous drone to your Sa"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = if (tanpuraActive) ext.saffronToday else ext.secondaryInk
-                        )
-                    }
-                    SaTonicSelectorChip(
-                        selectedTonic = state.prefs.saTonic,
-                        label = strings.saTonicLabel,
-                        language = lang,
-                        onSelectTonic = onSelectTonic
+                    Text(
+                        text = if (timerState.isRunning) strings.riyaazTimerPause else strings.riyaazTimerStart,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
                     )
-                    Surface(
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onToggleTanpura)
-                            .testTag("riyaaz_tanpura_toggle"),
-                        shape = RoundedCornerShape(50),
-                        color = if (tanpuraActive) ext.ink else MaterialTheme.colorScheme.primary
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (tanpuraActive) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                contentDescription = if (tanpuraActive) {
-                                    if (isMr) "तानपुरा थांबवा" else "Stop Tanpura"
-                                } else {
-                                    if (isMr) "तानपुरा सुरू करा" else "Start Tanpura"
-                                },
-                                tint = if (tanpuraActive) ext.canvas else MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (tanpuraActive) {
-                                    if (isMr) "थांबवा" else "Stop"
-                                } else {
-                                    if (isMr) "सुरू" else "Play"
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (tanpuraActive) ext.canvas else MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                    }
                 }
-            }
-        }
 
-        // Daily Routine + Session Timer + Mic
-        item {
-            ManuscriptCard {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = activeRoutine?.title ?: "Swara & Alankar Practice",
-                                style = MaterialTheme.typography.titleLarge,
-                                color = ext.ink
-                            )
-                            Text(
-                                text = activeRoutine?.focusSummary ?: "Gentle vocal warm-up and Raag vistar",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.secondaryInk
-                            )
-                        }
-                        StatusBadge(
-                            label = when (activeRoutine?.scope) {
-                                "STUDENT" -> "Personal"
-                                "GROUP" -> "Group"
-                                else -> "Default"
-                            },
-                            containerColor = ext.sageContainer,
-                            contentColor = ext.sageLogged
-                        )
-                    }
-
-                    activeRoutine?.teacherNote?.takeIf { it.isNotBlank() }?.let { tNote ->
-                        Text(
-                            text = "Guru Note: $tNote",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-
-                    HorizontalDivider(color = ext.hairline)
-
-                    // Timer Display
-                    val mins = timerState.elapsedSeconds / 60
-                    val secs = timerState.elapsedSeconds % 60
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(
-                                text = String.format("%02d:%02d", mins, secs),
-                                style = MaterialTheme.typography.displaySmall,
-                                color = ext.ink
-                            )
-                            Text(
-                                text = "Target: ${activeRoutine?.targetMinutes ?: 30} min",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.secondaryInk
-                            )
-                        }
-                        Button(
-                            onClick = { if (timerState.isRunning) onPauseTimer() else onStartTimer() },
-                            modifier = Modifier.testTag("riyaaz_timer_toggle_button"),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = if (timerState.isRunning) ext.ink else MaterialTheme.colorScheme.primary
-                            )
-                        ) {
-                            Icon(
-                                imageVector = if (timerState.isRunning) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(if (timerState.isRunning) strings.riyaazTimerPause else strings.riyaazTimerStart)
-                        }
-                    }
-
-                    // Manual Duration Adjustment
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        listOf(-300 to "-5m", 60 to "+1m", 300 to "+5m").forEach { (delta, label) ->
-                            OutlinedButton(
-                                onClick = { onAdjustSeconds(delta) },
-                                modifier = Modifier.weight(1f),
-                                border = BorderStroke(1.dp, ext.hairline)
-                            ) {
-                                Text(label)
-                            }
-                        }
-                    }
-
-                    // Mic recording
-                    MicRecorderControls(
-                        recordingState = recordingState,
-                        strings = strings,
-                        onStartRecording = onStartMic,
-                        onStopRecording = {
+                OutlinedButton(
+                    onClick = {
+                        if (recordingState.isRecording) {
                             onStopMicAndSave(
                                 "${activeRoutine?.title ?: "Riyaaz"} Take",
                                 "RIYAAZ",
                                 activeRoutine?.title ?: "Riyaaz"
                             ) { saved ->
-                                attachedRecording = saved
+                                onLogSession(
+                                    activeRoutine?.title ?: "Daily Riyaaz",
+                                    targetMins,
+                                    selectedDay,
+                                    "",
+                                    saved.id
+                                )
+                                attachedRecording = null
+                            }
+                        } else {
+                            onLogSession(
+                                activeRoutine?.title ?: "Daily Riyaaz",
+                                targetMins,
+                                selectedDay,
+                                "",
+                                attachedRecording?.id
+                            )
+                            attachedRecording = null
+                        }
+                    },
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.5.dp, ext.onCanvas.copy(alpha = 0.85f)),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = Color.Transparent,
+                        contentColor = ext.onCanvas
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .testTag("save_riyaaz_log_button")
+                ) {
+                    Text(
+                        text = if (isMr) "थांबवा व नोंद करा" else "Stop & log",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+        }
+
+        // 5. Optional Record This Session Card
+        item {
+            val isRecording = recordingState.isRecording
+            val recSecs = recordingState.elapsedMs / 1000
+            ManuscriptCard {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            if (isRecording) {
+                                onStopMicAndSave(
+                                    "${activeRoutine?.title ?: "Riyaaz"} Take",
+                                    "RIYAAZ",
+                                    activeRoutine?.title ?: "Riyaaz"
+                                ) { saved ->
+                                    attachedRecording = saved
+                                }
+                            } else {
+                                val hasPerm = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasPerm) {
+                                    micPermissionDenied = false
+                                    onStartMic()
+                                } else {
+                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
                             }
                         }
+                        .padding(horizontal = 20.dp, vertical = 18.dp)
+                        .testTag("riyaaz_optional_record_card"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = if (isMr) "ऐच्छिक" else "OPTIONAL",
+                        style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.8.sp),
+                        fontWeight = FontWeight.Medium,
+                        color = ext.secondaryInk
                     )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
+                            contentDescription = if (isRecording) "Stop recording" else "Record this session",
+                            tint = if (isRecording) MaterialTheme.colorScheme.primary else ext.ink,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Text(
+                            text = if (isRecording) {
+                                if (isMr) String.format("रेकॉर्डिंग %02d:%02d · थांबवा", recSecs / 60, recSecs % 60)
+                                else String.format("Recording %02d:%02d · Tap to stop", recSecs / 60, recSecs % 60)
+                            } else {
+                                if (isMr) "हे सत्र रेकॉर्ड करा" else "Record this session"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isRecording) MaterialTheme.colorScheme.primary else ext.ink,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    if (micPermissionDenied) {
+                        Text(
+                            text = if (isMr) "रेकॉर्डिंगसाठी मायक्रोफोन परवानगी आवश्यक आहे."
+                            else "Microphone permission is needed to record this session.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
 
                     attachedRecording?.let { rec ->
-                        val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == "riyaaz_rec_${rec.id}"
+                        val isPlayingRec = playbackState.isPlaying && playbackState.activeStreamId == "riyaaz_rec_${rec.id}"
                         Surface(
                             shape = RoundedCornerShape(10.dp),
                             color = ext.tint,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 IconButton(
                                     onClick = {
-                                        if (isPlaying) onStopAudio()
+                                        if (isPlayingRec) onStopAudio()
                                         else onPlayAudio("riyaaz_rec_${rec.id}", rec.filePath)
                                     }
                                 ) {
                                     Icon(
-                                        imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                        contentDescription = "Play attached recording",
+                                        imageVector = if (isPlayingRec) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                        contentDescription = if (isPlayingRec) "Stop playback" else "Play recording",
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
                                 Text(
-                                    text = "Attached: ${rec.title}",
+                                    text = rec.title,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ext.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f)
                                 )
+                                IconButton(
+                                    onClick = {
+                                        if (isPlayingRec) onStopAudio()
+                                        attachedRecording = null
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "Remove recording",
+                                        tint = ext.secondaryInk
+                                    )
+                                }
                             }
                         }
                     }
-
-                    OutlinedTextField(
-                        value = notes,
-                        onValueChange = { notes = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text(if (isMr) "सराव मनोगत / नोंदी" else "Practice reflection notes") },
-                        minLines = 2
-                    )
-
-                    Button(
-                        onClick = {
-                            onLogSession(
-                                activeRoutine?.title ?: "Daily Riyaaz",
-                                activeRoutine?.targetMinutes ?: 30,
-                                selectedDay,
-                                notes,
-                                attachedRecording?.id
-                            )
-                            notes = ""
-                            attachedRecording = null
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("save_riyaaz_log_button")
-                    ) {
-                        Text(strings.riyaazLogSession)
-                    }
                 }
             }
         }
 
-        // Logged Sessions
-        item {
-            Text(
-                text = if (isMr) "अलीकडील रियाझ नोंदी" else "Recent Riyaaz Logs",
-                style = MaterialTheme.typography.titleSmall,
-                color = ext.onCanvas
-            )
-        }
-        items(studentLogs, key = { it.id }) { log ->
-            ManuscriptCard {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
+        // 3. Grouped Collapsible Recent Logs
+        if (studentLogs.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(log.routineTitle, style = MaterialTheme.typography.titleSmall, color = ext.ink, modifier = Modifier.weight(1f))
-                        StatusBadge(
-                            label = "${log.loggedSeconds / 60}m / ${log.targetMinutes}m",
-                            containerColor = ext.sageContainer,
-                            contentColor = ext.sageLogged
-                        )
-                    }
-                    if (log.notes.isNotBlank()) {
-                        Text(log.notes, style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                    }
-                    if (log.teacherFeedback.isNotBlank()) {
                         Text(
-                            text = "Guru Feedback: ${log.teacherFeedback}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
+                            text = if (isMr) "अलीकडील नोंदी" else "Recent Logs",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ext.onCanvas
                         )
+                        StatusBadge(
+                            label = "${studentLogs.size}",
+                            containerColor = ext.tint,
+                            contentColor = ext.secondaryInk
+                        )
+                    }
+
+                    ManuscriptCard {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            studentLogs.forEachIndexed { idx, log ->
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        color = ext.hairline,
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                }
+                                val isExpanded = log.id in expandedLogIds
+                                val hasDetails = log.notes.isNotBlank() || log.teacherFeedback.isNotBlank()
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .minimumInteractiveComponentSize()
+                                            .then(
+                                                if (hasDetails) {
+                                                    Modifier.clickable {
+                                                        expandedLogIds = if (isExpanded) {
+                                                            expandedLogIds - log.id
+                                                        } else {
+                                                            expandedLogIds + log.id
+                                                        }
+                                                    }
+                                                } else Modifier
+                                            )
+                                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = log.routineTitle,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = if (isExpanded) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isExpanded) MaterialTheme.colorScheme.primary else ext.ink,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        StatusBadge(
+                                            label = "${log.loggedSeconds / 60}m",
+                                            containerColor = ext.sageContainer,
+                                            contentColor = ext.sageLogged
+                                        )
+                                        if (hasDetails) {
+                                            Icon(
+                                                imageVector = if (isExpanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                                                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                                tint = if (isExpanded) MaterialTheme.colorScheme.primary else ext.secondaryInk,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+
+                                    AnimatedVisibility(
+                                        visible = isExpanded && hasDetails,
+                                        enter = expandVertically() + fadeIn(),
+                                        exit = shrinkVertically() + fadeOut()
+                                    ) {
+                                        val accentColor = MaterialTheme.colorScheme.primary
+                                        Column(modifier = Modifier.fillMaxWidth()) {
+                                            HorizontalDivider(color = ext.hairline)
+                                            Column(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(ext.tint.copy(alpha = 0.7f))
+                                                    .drawBehind {
+                                                        drawRect(
+                                                            color = accentColor,
+                                                            size = Size(width = 3.dp.toPx(), height = size.height)
+                                                        )
+                                                    }
+                                                    .padding(start = 19.dp, end = 16.dp, top = 10.dp, bottom = 12.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                if (log.notes.isNotBlank()) {
+                                                    Text(
+                                                        text = log.notes,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = ext.ink
+                                                    )
+                                                }
+                                                if (log.teacherFeedback.isNotBlank()) {
+                                                    Text(
+                                                        text = if (isMr) "गुरु अभिप्राय: ${log.teacherFeedback}" else "Guru: ${log.teacherFeedback}",
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = MaterialTheme.colorScheme.primary
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
         }
+
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
@@ -530,48 +680,51 @@ fun StudentHomeworkScreen(
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == com.example.model.NaadLanguage.MR
     val studentId = state.currentStudent?.id ?: "stu_ananya"
-    val allHw = state.homework.filter { it.studentId == studentId }
-    var statusFilter by remember { mutableStateOf("ASSIGNED") }
+    val allHw = remember(state.homework, studentId) {
+        state.homework
+            .filter { it.studentId == studentId }
+            .sortedWith(
+                compareBy<HomeworkEntity> { hw ->
+                    when (hw.status) {
+                        "ASSIGNED" -> 0
+                        "SUBMITTED" -> 1
+                        else -> 2
+                    }
+                }.thenBy { it.dueDateIso }
+            )
+    }
+    var expandedHwIds by remember { mutableStateOf(setOf<String>()) }
+
+    val assignedCount = allHw.count { it.status == "ASSIGNED" }
+    val submittedCount = allHw.count { it.status == "SUBMITTED" }
+    val reviewedCount = allHw.count { it.status == "REVIEWED" }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .widthIn(max = 820.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf(
-                    "ASSIGNED" to strings.statusAssigned,
-                    "SUBMITTED" to strings.statusSubmitted,
-                    "REVIEWED" to strings.statusReviewed
-                ).forEach { (status, label) ->
-                    val count = allHw.count { it.status == status }
-                    val isSelected = statusFilter == status
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { statusFilter = status },
-                        label = { Text("$label ($count)") },
-                        colors = naadCanvasFilterChipColors(),
-                        border = naadCanvasFilterChipBorder(isSelected),
-                        modifier = Modifier.testTag("hw_filter_${status.lowercase()}")
-                    )
-                }
+            val summaryText = if (isMr) {
+                "${allHw.size} गृहपाठ · $assignedCount नेमलेला · $submittedCount सादर · $reviewedCount तपासलेला"
+            } else {
+                "${allHw.size} assignments · $assignedCount assigned · $submittedCount submitted · $reviewedCount reviewed"
             }
+            Text(
+                text = summaryText,
+                style = MaterialTheme.typography.bodySmall,
+                color = ext.secondaryInk,
+                modifier = Modifier.padding(horizontal = 2.dp)
+            )
         }
 
-        val filtered = allHw.filter { it.status == statusFilter }
-        if (filtered.isEmpty()) {
+        if (allHw.isEmpty()) {
             item {
                 ManuscriptCard(useParchmentTint = true) {
                     Text(
-                        text = if (isMr) "या विभागात सध्या कोणताही गृहपाठ नाही." else "No homework items in ${statusFilter.lowercase()} status.",
+                        text = if (isMr) "सध्या कोणताही गृहपाठ उपलब्ध नाही." else "No homework assigned yet.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = ext.secondaryInk,
                         modifier = Modifier.padding(20.dp)
@@ -579,32 +732,59 @@ fun StudentHomeworkScreen(
                 }
             }
         } else {
-            items(filtered, key = { it.id }) { hw ->
-                HomeworkDetailCard(
-                    hw = hw,
-                    strings = strings,
-                    recordingState = recordingState,
-                    playbackState = playbackState,
-                    onStartMic = onStartMic,
-                    onStopMicAndAttach = { path, title ->
-                        onStopMicAndAttach(hw, path, title, hw.title)
-                    },
-                    onAttachDraftFile = { uri, title -> onAttachDraftFile(hw, uri, title) },
-                    onSubmitHomeworkFinal = { note -> onSubmitHomeworkFinal(hw, note) },
-                    onPlayAudio = onPlayAudio,
-                    onStopAudio = onStopAudio
-                )
+            item(key = "homework_grouped_card") {
+                ManuscriptCard {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        allHw.forEachIndexed { idx, hw ->
+                            if (idx > 0) {
+                                HorizontalDivider(
+                                    color = ext.hairline,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
+                            val isExpanded = hw.id in expandedHwIds
+                            CollapsibleHomeworkRow(
+                                hw = hw,
+                                isMr = isMr,
+                                strings = strings,
+                                expanded = isExpanded,
+                                recordingState = recordingState,
+                                playbackState = playbackState,
+                                onToggle = {
+                                    expandedHwIds = if (isExpanded) {
+                                        expandedHwIds - hw.id
+                                    } else {
+                                        expandedHwIds + hw.id
+                                    }
+                                },
+                                onStartMic = onStartMic,
+                                onStopMicAndAttach = { path, title ->
+                                    onStopMicAndAttach(hw, path, title, hw.title)
+                                },
+                                onAttachDraftFile = { uri, title -> onAttachDraftFile(hw, uri, title) },
+                                onSubmitHomeworkFinal = { note -> onSubmitHomeworkFinal(hw, note) },
+                                onPlayAudio = onPlayAudio,
+                                onStopAudio = onStopAudio
+                            )
+                        }
+                    }
+                }
             }
         }
+
+        item { Spacer(Modifier.height(12.dp)) }
     }
 }
 
 @Composable
-private fun HomeworkDetailCard(
+private fun CollapsibleHomeworkRow(
     hw: HomeworkEntity,
+    isMr: Boolean,
     strings: NaadStrings,
+    expanded: Boolean,
     recordingState: RecordingState,
     playbackState: PlaybackState,
+    onToggle: () -> Unit,
     onStartMic: () -> Unit,
     onStopMicAndAttach: (String, String) -> Unit,
     onAttachDraftFile: (String, String) -> Unit,
@@ -613,143 +793,292 @@ private fun HomeworkDetailCard(
     onStopAudio: () -> Unit
 ) {
     val ext = NaadTheme.colors
-    var noteText by remember(hw.id) { mutableStateOf(hw.studentNote) }
+    val isReviewed = hw.status == "REVIEWED"
+    val isSubmitted = hw.status == "SUBMITTED"
+    var noteText by remember(hw.id, hw.studentNote) { mutableStateOf(hw.studentNote) }
 
-    ManuscriptCard {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+    val badgeLabel = when (hw.status) {
+        "ASSIGNED" -> strings.statusAssigned
+        "SUBMITTED" -> strings.statusSubmitted
+        else -> strings.statusReviewed
+    }
+    val badgeBg = when (hw.status) {
+        "ASSIGNED" -> ext.saffronContainer
+        "SUBMITTED" -> ext.slateContainer
+        else -> ext.sageContainer
+    }
+    val badgeFg = when (hw.status) {
+        "ASSIGNED" -> ext.saffronToday
+        "SUBMITTED" -> ext.slateInfo
+        else -> ext.sageLogged
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Collapsed summary row: Title, Due date, status tag, chevron
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .testTag("hw_row_${hw.id}"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                Text(hw.title, style = MaterialTheme.typography.titleMedium, color = ext.ink, modifier = Modifier.weight(1f))
-                StatusBadge(
-                    label = when (hw.status) {
-                        "ASSIGNED" -> strings.statusAssigned
-                        "SUBMITTED" -> strings.statusSubmitted
-                        else -> strings.statusReviewed
-                    },
-                    containerColor = when (hw.status) {
-                        "ASSIGNED" -> ext.saffronContainer
-                        "SUBMITTED" -> ext.slateContainer
-                        else -> ext.sageContainer
-                    },
-                    contentColor = when (hw.status) {
-                        "ASSIGNED" -> ext.saffronToday
-                        "SUBMITTED" -> ext.slateInfo
-                        else -> ext.sageLogged
-                    }
+                Text(
+                    text = hw.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (expanded) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (expanded) MaterialTheme.colorScheme.primary else ext.ink,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (isMr) "अंतिम दिनांक: ${hw.dueDateIso}" else "Due: ${hw.dueDateIso}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ext.secondaryInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
 
-            Text("Due: ${hw.dueDateIso}", style = MaterialTheme.typography.labelSmall, color = ext.secondaryInk)
-            Text(hw.instructions, style = MaterialTheme.typography.bodyMedium, color = ext.ink)
+            StatusBadge(
+                label = badgeLabel,
+                containerColor = badgeBg,
+                contentColor = badgeFg
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = if (expanded) {
+                    if (isMr) "लपवा" else "Collapse"
+                } else {
+                    if (isMr) "विस्तार करा" else "Expand"
+                },
+                tint = if (expanded) MaterialTheme.colorScheme.primary else ext.secondaryInk,
+                modifier = Modifier.size(20.dp)
+            )
+        }
 
-            if (hw.status == "ASSIGNED") {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            val accentColor = MaterialTheme.colorScheme.primary
+            Column(modifier = Modifier.fillMaxWidth()) {
                 HorizontalDivider(color = ext.hairline)
-                Text(
-                    text = strings.finalSubmitWarning,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ext.secondaryInk
-                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ext.tint.copy(alpha = 0.7f))
+                        .drawBehind {
+                            drawRect(
+                                color = accentColor,
+                                size = Size(width = 3.dp.toPx(), height = size.height)
+                            )
+                        }
+                        .padding(start = 19.dp, end = 16.dp, top = 12.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = if (isMr) "सूचना" else "Instructions",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = hw.instructions,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.ink
+                        )
+                    }
 
-                MicRecorderControls(
-                    recordingState = recordingState,
-                    strings = strings,
-                    onStartRecording = onStartMic,
-                    onStopRecording = { onStopMicAndAttach("", "${hw.title.take(20)}_Draft") },
-                    onAttachAudioUri = onAttachDraftFile
-                )
+                    HorizontalDivider(color = ext.hairline)
 
-                hw.draftRecordingTitle?.let { draftTitle ->
-                    val draftPath = hw.draftRecordingPath
-                    val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == "hw_draft_${hw.id}"
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = ext.tint,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (!draftPath.isNullOrBlank()) {
-                                IconButton(
-                                    onClick = {
-                                        if (isPlaying) onStopAudio()
-                                        else onPlayAudio("hw_draft_${hw.id}", draftPath)
-                                    }
+                    if (!isReviewed) {
+                        // Editable for both ASSIGNED and SUBMITTED until Guru ji reviews
+                        Text(
+                            text = if (isSubmitted) {
+                                if (isMr) "गुरुजींनी तपासण्यापूर्वी तुम्ही नोंद आणि ध्वनिमुद्रण बदलू शकता."
+                                else "You can update your recording or note until Guru ji reviews this homework."
+                            } else {
+                                if (isMr) "ध्वनिमुद्रण किंवा टीप जोडून गुरुजींच्या तपासणीसाठी सादर करा."
+                                else "Attach a recording or note and submit for Guru ji's review. You can keep updating until reviewed."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
+                        )
+
+                        MicRecorderControls(
+                            recordingState = recordingState,
+                            strings = strings,
+                            onStartRecording = onStartMic,
+                            onStopRecording = { onStopMicAndAttach("", "${hw.title.take(20)}_Draft") },
+                            onAttachAudioUri = onAttachDraftFile
+                        )
+
+                        val activeAttachmentTitle = hw.draftRecordingTitle ?: hw.submittedRecordingTitle
+                        val activeAttachmentPath = hw.draftRecordingPath ?: hw.submittedRecordingPath
+                        if (!activeAttachmentTitle.isNullOrBlank()) {
+                            val streamId = "hw_attach_${hw.id}"
+                            val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == streamId
+                            val isDraft = !hw.draftRecordingTitle.isNullOrBlank()
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ext.card,
+                                border = BorderStroke(1.dp, ext.hairline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                        contentDescription = "Preview draft",
-                                        tint = MaterialTheme.colorScheme.primary
+                                    if (!activeAttachmentPath.isNullOrBlank()) {
+                                        IconButton(
+                                            onClick = {
+                                                if (isPlaying) onStopAudio()
+                                                else onPlayAudio(streamId, activeAttachmentPath)
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                                contentDescription = if (isPlaying) "Stop playback" else "Preview recording",
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = if (isDraft) {
+                                            if (isMr) "तयार मसुदा (बदलण्यायोग्य): $activeAttachmentTitle"
+                                            else "Ready (replaceable): $activeAttachmentTitle"
+                                        } else {
+                                            if (isMr) "सध्याचे ध्वनिमुद्रण: $activeAttachmentTitle"
+                                            else "Current attachment: $activeAttachmentTitle"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ext.ink,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                             }
+                        }
+
+                        OutlinedTextField(
+                            value = noteText,
+                            onValueChange = { noteText = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(if (isMr) "गुरुजींसाठी टीप" else "Note for Guru ji") },
+                            minLines = 2
+                        )
+
+                        Button(
+                            onClick = { onSubmitHomeworkFinal(noteText) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("final_submit_hw_${hw.id}")
+                        ) {
                             Text(
-                                text = "Draft ready (replaceable): $draftTitle",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.ink,
-                                modifier = Modifier.weight(1f)
+                                if (isSubmitted) {
+                                    if (isMr) "सबमिशन अद्यतनित करा" else "Update Submission"
+                                } else {
+                                    strings.submitHomeworkFinal
+                                }
                             )
                         }
-                    }
-                }
+                    } else {
+                        // Reviewed — strictly read-only
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = ext.sageLogged,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = if (isMr) "तपासलेला गृहपाठ · संपादन बंद" else "Reviewed · Read-only record",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ext.sageLogged
+                            )
+                        }
 
-                OutlinedTextField(
-                    value = noteText,
-                    onValueChange = { noteText = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Note for Guru ji") },
-                    minLines = 2
-                )
+                        hw.submittedRecordingTitle?.let { subTitle ->
+                            Text(
+                                text = if (isMr) "सादर ध्वनिमुद्रण: $subTitle" else "Submitted attachment: $subTitle",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.secondaryInk
+                            )
+                        }
 
-                Button(
-                    onClick = { onSubmitHomeworkFinal(noteText) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("final_submit_hw_${hw.id}")
-                ) {
-                    Text(strings.submitHomeworkFinal)
-                }
-            } else {
-                // AC-4: Strictly locked post-submission
-                HorizontalDivider(color = ext.hairline)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Lock, contentDescription = null, tint = ext.secondaryInk, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = "Submitted attachment: ${hw.submittedRecordingTitle ?: "Vocal_Submission.m4a"} (locked)",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryInk
-                    )
-                }
-                hw.submittedRecordingPath?.let { subPath ->
-                    val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == "hw_sub_${hw.id}"
-                    OutlinedButton(
-                        onClick = {
-                            if (isPlaying) onStopAudio() else onPlayAudio("hw_sub_${hw.id}", subPath)
-                        },
-                        border = BorderStroke(1.dp, ext.hairline)
-                    ) {
-                        Icon(if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(if (isPlaying) "Stop Playback" else "Listen to Submission")
-                    }
-                }
-                if (hw.studentNote.isNotBlank()) {
-                    Text("Your note: ${hw.studentNote}", style = MaterialTheme.typography.bodySmall, color = ext.ink)
-                }
-                if (hw.status == "REVIEWED") {
-                    ManuscriptCard(useParchmentTint = true) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Text(strings.teacherFeedbackLabel, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                            Spacer(Modifier.height(4.dp))
-                            Text(hw.teacherFeedback, style = MaterialTheme.typography.bodyMedium, color = ext.ink)
+                        hw.submittedRecordingPath?.let { subPath ->
+                            val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == "hw_sub_${hw.id}"
+                            OutlinedButton(
+                                onClick = {
+                                    if (isPlaying) onStopAudio() else onPlayAudio("hw_sub_${hw.id}", subPath)
+                                },
+                                border = BorderStroke(1.dp, ext.hairline)
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (isPlaying) {
+                                        if (isMr) "थांबवा" else "Stop Playback"
+                                    } else {
+                                        if (isMr) "सादर ध्वनिमुद्रण ऐका" else "Listen to Submission"
+                                    }
+                                )
+                            }
+                        }
+
+                        if (hw.studentNote.isNotBlank()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (isMr) "तुमची टीप" else "Your note",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ext.secondaryInk
+                                )
+                                Text(
+                                    text = hw.studentNote,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.ink
+                                )
+                            }
+                        }
+
+                        if (hw.teacherFeedback.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = ext.card,
+                                border = BorderStroke(1.dp, ext.sageLogged.copy(alpha = 0.4f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = strings.teacherFeedbackLabel,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ext.sageLogged
+                                    )
+                                    Text(
+                                        text = hw.teacherFeedback,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = ext.ink
+                                    )
+                                }
+                            }
                         }
                     }
                 }

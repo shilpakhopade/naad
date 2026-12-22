@@ -74,7 +74,9 @@ data class RiyaazRoutineEntity(
     val targetMinutes: Int,
     val isTemporaryOverride: Boolean,
     val isDraft: Boolean,
-    val teacherNote: String
+    val teacherNote: String,
+    val guideAudioPath: String? = null,
+    val guideAudioTitle: String? = null
 )
 
 @Entity(tableName = "riyaaz_logs")

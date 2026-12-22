@@ -1,12 +1,13 @@
 package com.example.ui.student
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,21 +22,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -55,25 +51,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.audio.NotationParser
-import com.example.audio.PlaybackState
 import com.example.audio.TaalAccent
 import com.example.audio.TaalMatra
 import com.example.data.local.AbgmvLevelEntity
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
-import com.example.model.SaTonic
 import com.example.ui.components.ManuscriptCard
-import com.example.ui.components.SaTonicSelectorChip
 import com.example.ui.components.StatusBadge
-import com.example.ui.components.localizedBody
 import com.example.ui.components.localizedName
 import com.example.ui.components.localizedTitle
 import com.example.ui.localization.NaadStrings
@@ -102,7 +95,7 @@ private fun taalLevelName(
 }
 
 /**
- * Groups flat TaalMatras into actual rhythmic Vibhags using each SAM/TAALI/KHAALI marker.
+ * Groups flat TaalMatras into rhythmic Vibhags using each SAM/TAALI/KHAALI marker.
  */
 private fun groupMatrasIntoVibhags(matras: List<TaalMatra>): List<List<TaalMatra>> {
     if (matras.isEmpty()) return emptyList()
@@ -151,76 +144,19 @@ private fun buildTaalSummary(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentTaalJourney(
     taals: List<CurriculumItemEntity>,
     levels: List<AbgmvLevelEntity>,
     language: NaadLanguage,
-    saTonic: SaTonic,
-    playbackState: PlaybackState,
     strings: NaadStrings,
     onBackToHome: () -> Unit,
-    onPlayTaalGrid: (String, List<TaalMatra>, Int) -> Unit,
-    onPlaySingleBol: (TaalAccent, String) -> Unit,
-    onToggleTanpura: () -> Unit,
-    onSelectTonic: (SaTonic) -> Unit,
-    onStopAudio: () -> Unit,
     modifier: Modifier = Modifier
-) {
-    var selectedTaalId by rememberSaveable { mutableStateOf<String?>(null) }
-    val activeTaal = remember(taals, selectedTaalId) {
-        selectedTaalId?.let { id -> taals.firstOrNull { it.id == id } }
-    }
-
-    AnimatedContent(
-        targetState = activeTaal,
-        transitionSpec = { fadeIn() togetherWith fadeOut() },
-        label = "taal_journey_transition",
-        modifier = modifier.fillMaxSize()
-    ) { taal ->
-        if (taal == null) {
-            TaalDirectoryScreen(
-                taals = taals,
-                levels = levels,
-                language = language,
-                strings = strings,
-                onBackToHome = onBackToHome,
-                onOpenTaal = { selectedTaalId = it.id }
-            )
-        } else {
-            TaalFocusedDetailScreen(
-                taal = taal,
-                levels = levels,
-                language = language,
-                saTonic = saTonic,
-                playbackState = playbackState,
-                strings = strings,
-                onBackToList = {
-                    onStopAudio()
-                    selectedTaalId = null
-                },
-                onPlayTaalGrid = onPlayTaalGrid,
-                onPlaySingleBol = onPlaySingleBol,
-                onToggleTanpura = onToggleTanpura,
-                onSelectTonic = onSelectTonic,
-                onStopAudio = onStopAudio
-            )
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
-@Composable
-private fun TaalDirectoryScreen(
-    taals: List<CurriculumItemEntity>,
-    levels: List<AbgmvLevelEntity>,
-    language: NaadLanguage,
-    strings: NaadStrings,
-    onBackToHome: () -> Unit,
-    onOpenTaal: (CurriculumItemEntity) -> Unit
 ) {
     val ext = NaadTheme.colors
     val isMr = language == NaadLanguage.MR
+
     val orderedLevels = remember(levels, taals) {
         if (levels.isNotEmpty()) levels.sortedBy { it.levelOrder }
         else taals.map { it.levelOrder }.distinct().sorted().map { lvl ->
@@ -229,15 +165,22 @@ private fun TaalDirectoryScreen(
     }
     var selectedLevel by rememberSaveable { mutableStateOf<Int?>(null) }
     var showLevelSheet by remember { mutableStateOf(false) }
+    var expandedTaalIds by remember { mutableStateOf(setOf<String>()) }
 
     val visibleTaals = remember(taals, selectedLevel, language) {
         val filtered = if (selectedLevel == null) taals else taals.filter { it.levelOrder <= selectedLevel!! }
-        filtered.sortedBy { taalCleanName(it, language).lowercase() }
+        filtered.sortedWith(
+            compareBy<CurriculumItemEntity> {
+                if (it.taalBeatsPerCycle > 0) it.taalBeatsPerCycle else Int.MAX_VALUE
+            }.thenBy { taalCleanName(it, language).lowercase() }
+        )
     }
+
     val pickerLabel = selectedLevel?.let { taalLevelName(it, orderedLevels, language) }
         ?: if (isMr) "सर्व स्तर" else "All Levels"
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(modifier = modifier.fillMaxSize()) {
+        // Header with Level Picker matching Theory & Thaat screens
         Surface(color = ext.card, modifier = Modifier.fillMaxWidth()) {
             Column {
                 Row(
@@ -309,102 +252,81 @@ private fun TaalDirectoryScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {
+                val summaryText = if (isMr) {
+                    if (selectedLevel != null) "${visibleTaals.size} ताल · $pickerLabel पर्यंत"
+                    else "${visibleTaals.size} ताल"
+                } else {
+                    if (selectedLevel != null) "${visibleTaals.size} taals · Up to $pickerLabel"
+                    else "${visibleTaals.size} taals"
+                }
+                Text(
+                    text = summaryText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ext.secondaryInk,
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
+            }
+
             if (visibleTaals.isEmpty()) {
                 item {
-                    ManuscriptCard {
-                        Text(
-                            text = if (isMr) "या स्तरासाठी ताल उपलब्ध नाहीत." else "No Taals available for this level yet.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ext.secondaryInk,
-                            modifier = Modifier.padding(20.dp)
-                        )
-                    }
-                }
-            } else {
-                items(visibleTaals, key = { it.id }) { taal ->
-                    val cleanName = remember(taal, language) { taalCleanName(taal, language) }
-                    val matraLabel = if (taal.taalBeatsPerCycle > 0) {
-                        if (isMr) "${taal.taalBeatsPerCycle} मात्रा" else "${taal.taalBeatsPerCycle} Matras"
-                    } else {
-                        taal.thaatOrGroup
-                    }
-                    val levelLabel = taalLevelName(taal.levelOrder, orderedLevels, language)
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable { onOpenTaal(taal) }
-                            .testTag("open_taal_${taal.id}"),
-                        shape = RoundedCornerShape(18.dp),
-                        color = ext.card,
-                        shadowElevation = if (ext.isDarkCanvas) 3.dp else 1.dp,
-                        border = BorderStroke(1.dp, if (ext.isDarkCanvas) ext.cardBorder else ext.hairline)
-                    ) {
-                        Row(
+                    ManuscriptCard(modifier = Modifier.widthIn(max = 720.dp)) {
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        text = if (taal.taalBeatsPerCycle > 0) "${taal.taalBeatsPerCycle}" else "♪",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = cleanName,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = ext.ink,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (matraLabel.isNotBlank()) {
-                                        StatusBadge(
-                                            label = matraLabel,
-                                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                        )
-                                    }
-                                    StatusBadge(
-                                        label = levelLabel,
-                                        containerColor = ext.tint,
-                                        contentColor = ext.secondaryInk
-                                    )
-                                }
-                            }
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = "Open $cleanName",
-                                tint = ext.secondaryInk.copy(alpha = 0.7f),
-                                modifier = Modifier.size(18.dp)
+                                imageVector = Icons.Filled.GraphicEq,
+                                contentDescription = null,
+                                tint = ext.secondaryInk,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Text(
+                                text = if (isMr) "या स्तरासाठी ताल उपलब्ध नाहीत." else "No Taals available for this level yet.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ext.secondaryInk
                             )
                         }
                     }
                 }
+            } else {
+                item(key = "taal_grouped_card") {
+                    ManuscriptCard(modifier = Modifier.widthIn(max = 720.dp)) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            visibleTaals.forEachIndexed { idx, taal ->
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        color = ext.hairline,
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                }
+                                val isExpanded = taal.id in expandedTaalIds
+                                CollapsibleTaalRow(
+                                    taal = taal,
+                                    levelName = taalLevelName(taal.levelOrder, orderedLevels, language),
+                                    language = language,
+                                    expanded = isExpanded,
+                                    onToggle = {
+                                        expandedTaalIds = if (isExpanded) {
+                                            expandedTaalIds - taal.id
+                                        } else {
+                                            expandedTaalIds + taal.id
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
             }
+
+            item { Spacer(Modifier.height(12.dp)) }
         }
     }
 
@@ -413,26 +335,27 @@ private fun TaalDirectoryScreen(
         ModalBottomSheet(
             onDismissRequest = { showLevelSheet = false },
             sheetState = sheetState,
-            containerColor = ext.sheetBackground
+            containerColor = ext.card
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp)
                     .padding(bottom = 28.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = if (isMr) "स्तर निवडा" else "Select Level",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = if (isMr) "स्तर निवडा" else "Filter by Level",
+                    style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = ext.ink,
-                    modifier = Modifier.padding(bottom = 4.dp)
+                    modifier = Modifier.padding(bottom = 8.dp)
                 )
                 TaalLevelRow(
                     label = if (isMr) "सर्व स्तर" else "All Levels",
                     count = taals.size,
                     selected = selectedLevel == null,
+                    testTag = "taal_level_option_all",
                     onClick = {
                         selectedLevel = null
                         showLevelSheet = false
@@ -440,72 +363,18 @@ private fun TaalDirectoryScreen(
                 )
                 orderedLevels.forEach { lvl ->
                     val count = taals.count { it.levelOrder <= lvl.levelOrder }
-                    TaalLevelRow(
-                        label = taalLevelName(lvl.levelOrder, orderedLevels, language),
-                        count = count,
-                        selected = selectedLevel == lvl.levelOrder,
-                        onClick = {
-                            selectedLevel = lvl.levelOrder
-                            showLevelSheet = false
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TaalLevelRow(
-    label: String,
-    count: Int,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    val ext = NaadTheme.colors
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else ext.card,
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else ext.hairline
-        )
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (count > 0 || selected) ext.ink else ext.secondaryInk,
-                modifier = Modifier.weight(1f)
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                StatusBadge(
-                    label = "$count",
-                    containerColor = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.14f) else ext.tint,
-                    contentColor = if (count > 0 || selected) MaterialTheme.colorScheme.primary else ext.secondaryInk
-                )
-                if (selected) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    if (count > 0) {
+                        TaalLevelRow(
+                            label = taalLevelName(lvl.levelOrder, orderedLevels, language),
+                            count = count,
+                            selected = selectedLevel == lvl.levelOrder,
+                            testTag = "taal_level_option_${lvl.levelOrder}",
+                            onClick = {
+                                selectedLevel = lvl.levelOrder
+                                showLevelSheet = false
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -514,312 +383,171 @@ private fun TaalLevelRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TaalFocusedDetailScreen(
+private fun CollapsibleTaalRow(
     taal: CurriculumItemEntity,
-    levels: List<AbgmvLevelEntity>,
+    levelName: String,
     language: NaadLanguage,
-    saTonic: SaTonic,
-    playbackState: PlaybackState,
-    strings: NaadStrings,
-    onBackToList: () -> Unit,
-    onPlayTaalGrid: (String, List<TaalMatra>, Int) -> Unit,
-    onPlaySingleBol: (TaalAccent, String) -> Unit,
-    onToggleTanpura: () -> Unit,
-    onSelectTonic: (SaTonic) -> Unit,
-    onStopAudio: () -> Unit
+    expanded: Boolean,
+    onToggle: () -> Unit
 ) {
-    BackHandler(onBack = onBackToList)
     val ext = NaadTheme.colors
     val isMr = language == NaadLanguage.MR
 
+    val cleanName = remember(taal, language) { taalCleanName(taal, language) }
     val matras = remember(taal.taalBolGrid) { NotationParser.parseTaalGrid(taal.taalBolGrid) }
     val vibhags = remember(matras) { groupMatrasIntoVibhags(matras) }
     val summary = remember(taal, matras, vibhags, language) {
         buildTaalSummary(taal, matras, vibhags, language)
     }
 
-    var selectedLaya by rememberSaveable(taal.id) { mutableStateOf(BandishLaya.MADHYA) }
-    val streamId = "taal_${taal.id}"
-    val isPlayingCycle = playbackState.isPlaying && playbackState.activeStreamId == streamId
-    val isActiveSingleBol = playbackState.isPlaying && playbackState.activeStreamId?.startsWith("bol_${taal.id}_") == true
-    val activeBeatIndex = when {
-        isPlayingCycle -> playbackState.activeMatraIndex
-        isActiveSingleBol -> playbackState.activeStreamId?.substringAfterLast("_")?.toIntOrNull() ?: -1
-        else -> -1
-    }
+    val samColor = MaterialTheme.colorScheme.primary
+    val samBg = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+    val taaliColor = ext.saffronToday
+    val taaliBg = ext.saffronContainer
+    val khaaliColor = ext.slateInfo
+    val khaaliBg = ext.slateContainer
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Header
-        Surface(color = ext.card, modifier = Modifier.fillMaxWidth()) {
-            Column {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        IconButton(
-                            onClick = onBackToList,
-                            modifier = Modifier.testTag("taal_detail_back_list")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = strings.pillarTaals,
-                                tint = ext.ink
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = taalCleanName(taal, language),
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = ext.ink,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = taalLevelName(taal.levelOrder, levels, language),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.secondaryInk
-                            )
-                        }
-                    }
-                    SaTonicSelectorChip(
-                        selectedTonic = saTonic,
-                        label = strings.saTonicLabel,
-                        language = language,
-                        onSelectTonic = onSelectTonic
-                    )
-                }
-                HorizontalDivider(color = ext.hairline)
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Collapsed header: Name, number of matras, level tag, chevron
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .clickable(onClick = onToggle)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .testTag("taal_row_${taal.id}"),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = cleanName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (expanded) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (expanded) MaterialTheme.colorScheme.primary else ext.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = summary.matrasLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ext.secondaryInk,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+
+            StatusBadge(
+                label = levelName,
+                containerColor = if (expanded) MaterialTheme.colorScheme.primaryContainer else ext.tint,
+                contentColor = if (expanded) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk
+            )
+            Icon(
+                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                contentDescription = if (expanded) {
+                    if (isMr) "लपवा" else "Collapse"
+                } else {
+                    if (isMr) "विस्तार करा" else "Expand"
+                },
+                tint = if (expanded) MaterialTheme.colorScheme.primary else ext.secondaryInk,
+                modifier = Modifier.size(20.dp)
+            )
         }
 
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        AnimatedVisibility(
+            visible = expanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
         ) {
-            // Card 1: Clean Summary Facts (no raw pipes)
-            item {
-                ManuscriptCard {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            TaalInlineFact(
-                                label = if (isMr) "मात्रा" else "Matras",
-                                value = summary.matrasLabel,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TaalInlineFact(
-                                label = if (isMr) "विभाग" else "Vibhags",
-                                value = summary.vibhagsLabel,
-                                modifier = Modifier.weight(1f)
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(color = ext.hairline)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ext.tint.copy(alpha = 0.7f))
+                        .drawBehind {
+                            drawRect(
+                                color = samColor,
+                                size = Size(width = 3.dp.toPx(), height = size.height)
                             )
                         }
-                        HorizontalDivider(color = ext.hairline)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 18.dp, vertical = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            TaalInlineFact(
-                                label = if (isMr) "ताली (सम सह)" else "Taali (incl. Sam)",
-                                value = summary.taaliBeats,
-                                modifier = Modifier.weight(1f)
-                            )
-                            TaalInlineFact(
-                                label = if (isMr) "खाली" else "Khaali",
-                                value = summary.khaaliBeats,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Card 2: Interactive Vibhag Grid with Vilambit/Madhya/Drut + Tanpura + Play
-            item {
-                ManuscriptCard {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                        .padding(start = 19.dp, end = 16.dp, top = 12.dp, bottom = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    // Structured Details Row (Vibhags, Taali, Khaali)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isMr) "बोल आणि विभाग" else "Bol & Vibhags",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = ext.ink,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable(onClick = onToggleTanpura)
-                                        .testTag("taal_tanpura_toggle"),
-                                    shape = RoundedCornerShape(50),
-                                    color = if (playbackState.isTanpuraPlaying) {
-                                        MaterialTheme.colorScheme.secondaryContainer
-                                    } else {
-                                        ext.tint
-                                    },
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (playbackState.isTanpuraPlaying) MaterialTheme.colorScheme.secondary else ext.hairline
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.GraphicEq,
-                                            contentDescription = if (isMr) "तानपुरा" else "Tanpura",
-                                            tint = if (playbackState.isTanpuraPlaying) {
-                                                MaterialTheme.colorScheme.onSecondaryContainer
-                                            } else {
-                                                ext.secondaryInk
-                                            },
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                        Text(
-                                            text = if (isMr) "तानपुरा" else "Tanpura",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (playbackState.isTanpuraPlaying) {
-                                                MaterialTheme.colorScheme.onSecondaryContainer
-                                            } else {
-                                                ext.ink
-                                            }
-                                        )
-                                    }
-                                }
+                        TaalDetailFact(
+                            label = if (isMr) "विभाग" else "Vibhags",
+                            value = summary.vibhagsLabel,
+                            labelColor = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1.1f)
+                        )
+                        TaalDetailFact(
+                            label = if (isMr) "ताली (सम सह)" else "Taali (incl. Sam)",
+                            value = summary.taaliBeats,
+                            labelColor = taaliColor,
+                            modifier = Modifier.weight(1f)
+                        )
+                        TaalDetailFact(
+                            label = if (isMr) "खाली" else "Khaali",
+                            value = summary.khaaliBeats,
+                            labelColor = khaaliColor,
+                            modifier = Modifier.weight(0.7f)
+                        )
+                    }
 
-                                IconButton(
-                                    onClick = {
-                                        if (isPlayingCycle) onStopAudio()
-                                        else onPlayTaalGrid(streamId, matras, selectedLaya.beatMs)
-                                    },
-                                    modifier = Modifier.testTag("play_taal_$streamId")
-                                ) {
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (isPlayingCycle) ext.ink else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(40.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = if (isPlayingCycle) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                                contentDescription = if (isPlayingCycle) strings.stopPreview else strings.playPreview,
-                                                tint = if (isPlayingCycle) {
-                                                    if (ext.isDarkCardTheme) ext.canvas else Color.White
-                                                } else {
-                                                    MaterialTheme.colorScheme.onPrimary
-                                                },
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    HorizontalDivider(color = ext.hairline)
 
-                        // Compact Vilambit / Madhya / Drut speed selector
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            BandishLaya.entries.forEach { layaOption ->
-                                val selected = selectedLaya == layaOption
-                                Surface(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .minimumInteractiveComponentSize()
-                                        .clip(RoundedCornerShape(50))
-                                        .clickable {
-                                            selectedLaya = layaOption
-                                            if (isPlayingCycle) {
-                                                onPlayTaalGrid(streamId, matras, layaOption.beatMs)
-                                            }
-                                        }
-                                        .testTag("taal_laya_${layaOption.name.lowercase()}"),
-                                    shape = RoundedCornerShape(50),
-                                    color = if (selected) MaterialTheme.colorScheme.primary else ext.tint,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (selected) MaterialTheme.colorScheme.primary else ext.hairline
-                                    )
-                                ) {
-                                    Box(
-                                        contentAlignment = Alignment.Center,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 9.dp)
-                                    ) {
-                                        Text(
-                                            text = layaOption.localizedLabel(language),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (selected) MaterialTheme.colorScheme.onPrimary else ext.ink,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    // Color-coded Bol & Vibhags grid
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (isMr) "बोल" else "Bol",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
 
-                        HorizontalDivider(color = ext.hairline)
-
-                        // Interactive Vibhag-grouped bol grid
-                        var flatIdx = 0
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             vibhags.forEach { vibhag ->
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = ext.tint,
+                                    color = ext.card,
                                     border = BorderStroke(1.dp, ext.hairline)
                                 ) {
                                     Row(
-                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 6.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         vibhag.forEach { matra ->
-                                            val thisIdx = flatIdx++
-                                            val isActive = activeBeatIndex == thisIdx
-                                            val bg = when {
-                                                isActive -> ext.activeNoteFill
-                                                matra.accentType == TaalAccent.SAM -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                                                matra.accentType == TaalAccent.KHAALI -> ext.slateContainer
-                                                else -> Color.Transparent
+                                            val cellBg = when (matra.accentType) {
+                                                TaalAccent.SAM -> samBg
+                                                TaalAccent.TAALI -> taaliBg
+                                                TaalAccent.KHAALI -> khaaliBg
+                                                TaalAccent.BEAT -> Color.Transparent
                                             }
-                                            val fg = if (isActive) MaterialTheme.colorScheme.onPrimary else ext.ink
-                                            val subFg = if (isActive) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f) else ext.secondaryInk
+                                            val cellBorder = when (matra.accentType) {
+                                                TaalAccent.SAM -> samColor.copy(alpha = 0.55f)
+                                                TaalAccent.TAALI -> taaliColor.copy(alpha = 0.55f)
+                                                TaalAccent.KHAALI -> khaaliColor.copy(alpha = 0.55f)
+                                                TaalAccent.BEAT -> Color.Transparent
+                                            }
+                                            val markerColor = when (matra.accentType) {
+                                                TaalAccent.SAM -> samColor
+                                                TaalAccent.TAALI -> taaliColor
+                                                TaalAccent.KHAALI -> khaaliColor
+                                                TaalAccent.BEAT -> ext.secondaryInk.copy(alpha = 0.45f)
+                                            }
                                             val bolText = if (isMr) matra.bolDevanagari else matra.bolRoman
                                             val marker = if (isMr) {
                                                 matra.vibhagMarker
@@ -834,31 +562,33 @@ private fun TaalFocusedDetailScreen(
 
                                             Column(
                                                 modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .widthIn(min = 48.dp)
-                                                    .clip(RoundedCornerShape(9.dp))
-                                                    .background(bg)
-                                                    .clickable {
-                                                        onPlaySingleBol(
-                                                            matra.accentType,
-                                                            "bol_${taal.id}_$thisIdx"
-                                                        )
-                                                    }
-                                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                                    .widthIn(min = 42.dp)
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(cellBg)
+                                                    .then(
+                                                        if (cellBorder != Color.Transparent) {
+                                                            Modifier.border(
+                                                                width = 1.dp,
+                                                                color = cellBorder,
+                                                                shape = RoundedCornerShape(8.dp)
+                                                            )
+                                                        } else Modifier
+                                                    )
+                                                    .padding(horizontal = 6.dp, vertical = 5.dp),
                                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                verticalArrangement = Arrangement.spacedBy(1.dp)
                                             ) {
                                                 Text(
                                                     text = "${matra.matraNumber}",
                                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
-                                                    color = subFg
+                                                    color = ext.secondaryInk
                                                 )
                                                 Text(
                                                     text = bolText,
                                                     fontFamily = if (isMr) NotoSansDevanagariFamily else MaterialTheme.typography.titleSmall.fontFamily,
-                                                    fontSize = 14.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = fg,
+                                                    fontSize = 13.sp,
+                                                    fontWeight = if (matra.accentType == TaalAccent.BEAT) FontWeight.Medium else FontWeight.SemiBold,
+                                                    color = ext.ink,
                                                     maxLines = 1
                                                 )
                                                 Text(
@@ -867,12 +597,7 @@ private fun TaalFocusedDetailScreen(
                                                         fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold
                                                     ),
-                                                    color = when {
-                                                        isActive -> fg
-                                                        matra.accentType == TaalAccent.SAM -> MaterialTheme.colorScheme.primary
-                                                        matra.accentType == TaalAccent.TAALI || matra.accentType == TaalAccent.KHAALI -> ext.saffronToday
-                                                        else -> ext.secondaryInk.copy(alpha = 0.5f)
-                                                    }
+                                                    color = markerColor
                                                 )
                                             }
                                         }
@@ -881,15 +606,25 @@ private fun TaalFocusedDetailScreen(
                             }
                         }
 
-                        Text(
-                            text = if (isMr) {
-                                "× सम · २/३/४ ताली · ० खाली · बोल ऐकण्यासाठी मात्रा टॅप करा"
-                            } else {
-                                "× Sam · 2/3/4 Taali · 0 Khaali · Tap any matra to hear its bol"
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ext.secondaryInk
-                        )
+                        // Compact color-coding legend
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(top = 2.dp)
+                        ) {
+                            TaalLegendChip(
+                                dotColor = samColor,
+                                label = if (isMr) "सम (×)" else "Sam (×)"
+                            )
+                            TaalLegendChip(
+                                dotColor = taaliColor,
+                                label = if (isMr) "ताली (२/३/४)" else "Taali (2, 3, 4)"
+                            )
+                            TaalLegendChip(
+                                dotColor = khaaliColor,
+                                label = if (isMr) "खाली (०)" else "Khaali (0)"
+                            )
+                        }
                     }
                 }
             }
@@ -898,9 +633,10 @@ private fun TaalFocusedDetailScreen(
 }
 
 @Composable
-private fun TaalInlineFact(
+private fun TaalDetailFact(
     label: String,
     value: String,
+    labelColor: Color,
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
@@ -911,13 +647,94 @@ private fun TaalInlineFact(
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = ext.secondaryInk
+            fontWeight = FontWeight.SemiBold,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.titleSmall,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.SemiBold,
             color = ext.ink
         )
+    }
+}
+
+@Composable
+private fun TaalLegendChip(
+    dotColor: Color,
+    label: String
+) {
+    val ext = NaadTheme.colors
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = ext.secondaryInk
+        )
+    }
+}
+
+@Composable
+private fun TaalLevelRow(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    val ext = NaadTheme.colors
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else ext.card
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = ext.ink
+                )
+                StatusBadge(
+                    label = "$count",
+                    containerColor = ext.tint,
+                    contentColor = ext.secondaryInk
+                )
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Filled.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
     }
 }

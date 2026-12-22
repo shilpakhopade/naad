@@ -195,15 +195,17 @@ fun StudentStudyHubScreen(
                     taals = taalItems,
                     levels = state.levels,
                     language = lang,
-                    saTonic = state.prefs.saTonic,
-                    playbackState = playbackState,
                     strings = strings,
-                    onBackToHome = onBackToHome,
-                    onPlayTaalGrid = onPlayTaalGrid,
-                    onPlaySingleBol = onPlaySingleBol,
-                    onToggleTanpura = onToggleTanpura,
-                    onSelectTonic = onSelectTonic,
-                    onStopAudio = onStopAudio
+                    onBackToHome = onBackToHome
+                )
+            } else if (activePillar == StudyPillar.THEORY) {
+                val theoryItems = curriculum.filter { it.pillar == "THEORY" }
+                StudentTheoryJourney(
+                    items = theoryItems,
+                    levels = state.levels,
+                    language = lang,
+                    strings = strings,
+                    onBackToHome = onBackToHome
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -257,13 +259,7 @@ fun StudentStudyHubScreen(
                         when (activePillar) {
                             StudyPillar.RAAG -> Unit
 
-                            StudyPillar.THEORY -> {
-                                val theoryItems = curriculum.filter { it.pillar == "THEORY" }
-                                TheoryReaderContent(
-                                    items = theoryItems,
-                                    language = lang
-                                )
-                            }
+                            StudyPillar.THEORY -> Unit
 
                             StudyPillar.TAALS -> Unit
 
@@ -766,79 +762,6 @@ private fun RaagPillarContent(
 
 private fun swaraSummaryLine(tokens: List<SwaraToken>, language: NaadLanguage): String =
     tokens.joinToString(" ") { if (language == NaadLanguage.MR) it.devanagari else it.roman }
-
-@Composable
-private fun TheoryReaderContent(
-    items: List<CurriculumItemEntity>,
-    language: NaadLanguage
-) {
-    val ext = NaadTheme.colors
-    var selectedSubFilter by remember { mutableStateOf("ALL") }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf("ALL", "THAAT", "DEFINITION", "CONCEPT", "HISTORY", "TAAL_INFO").forEach { sub ->
-                    val isSelected = selectedSubFilter == sub
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedSubFilter = sub },
-                        label = { Text(sub.replace("_", " ")) },
-                        colors = naadCanvasFilterChipColors(),
-                        border = naadCanvasFilterChipBorder(isSelected)
-                    )
-                }
-            }
-        }
-
-        val visible = if (selectedSubFilter == "ALL") items else items.filter { it.subType == selectedSubFilter }
-        items(visible, key = { it.id }) { item ->
-            ManuscriptCard(modifier = Modifier.widthIn(max = 720.dp)) {
-                Column(
-                    modifier = Modifier.padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        StatusBadge(
-                            label = "${item.subType.replace("_", " ")} · L${item.levelOrder}",
-                            containerColor = ext.tint,
-                            contentColor = ext.ink
-                        )
-                        Text(item.sourceId, style = MaterialTheme.typography.labelSmall, color = ext.secondaryInk)
-                    }
-                    Text(
-                        text = item.localizedTitle(language),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = ext.ink
-                    )
-                    Text(
-                        text = item.localizedBody(language),
-                        style = if (language == NaadLanguage.MR) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
-                        color = ext.ink
-                    )
-                    Text(
-                        text = item.sourceCitation,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryInk
-                    )
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun TaalPillarContent(

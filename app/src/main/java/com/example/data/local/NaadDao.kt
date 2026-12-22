@@ -98,6 +98,9 @@ interface NaadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAssessment(item: AssessmentEntity)
 
+    @Query("DELETE FROM assessments WHERE origin = 'OFFICIAL_ABGMV_RECORD'")
+    suspend fun deleteOfficialAbgmvAssessments()
+
     @Query("SELECT * FROM quiz_attempts ORDER BY createdAtMs DESC")
     fun observeAllQuizAttempts(): Flow<List<QuizAttemptEntity>>
 

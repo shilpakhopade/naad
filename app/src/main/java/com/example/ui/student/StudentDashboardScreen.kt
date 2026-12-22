@@ -20,12 +20,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -83,8 +83,12 @@ fun StudentDashboardScreen(
     val pendingHwCount = state.homework.count { it.studentId == studentId && it.status == "ASSIGNED" }
     val effectiveRoutine = resolveEffectiveRoutine(state.routines, studentId, studentGroup, dayOfWeek = 5)
     val riyaazMinutes = effectiveRoutine?.targetMinutes ?: 30
-    val assessmentCount = state.assessments.count { it.studentId == studentId } +
-        state.quizAttempts.count { it.studentId == studentId }
+    val quizTotal = PreloadedQuizzesCatalog.quizzes.size
+    val quizCompleted = state.quizAttempts
+        .filter { it.studentId == studentId }
+        .map { it.category }
+        .toSet()
+        .size
 
     val hwCountLabel = when {
         pendingHwCount > 0 && isMr -> "$pendingHwCount बाकी"
@@ -151,12 +155,16 @@ fun StudentDashboardScreen(
             ),
             DashboardTile(
                 title = strings.cardAssessment,
-                countLabel = if (isMr) "$assessmentCount नोंदी" else if (assessmentCount == 1) "1 record" else "$assessmentCount records",
-                icon = Icons.Filled.Assessment,
+                countLabel = if (quizCompleted > 0) {
+                    if (isMr) "$quizCompleted/$quizTotal सोडवले" else "$quizCompleted/$quizTotal done"
+                } else {
+                    if (isMr) "$quizTotal प्रश्नमंजुषा" else "$quizTotal quizzes"
+                },
+                icon = Icons.Filled.Quiz,
                 badgeBg = MaterialTheme.colorScheme.primaryContainer,
                 badgeTint = MaterialTheme.colorScheme.primary,
                 countColor = ext.secondaryInk,
-                testTag = "home_tile_assessment",
+                testTag = "home_tile_quizzes",
                 onClick = onOpenAssessment
             )
         )
