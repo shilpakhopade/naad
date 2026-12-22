@@ -32,6 +32,9 @@ interface NaadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertCurriculumItem(item: CurriculumItemEntity)
 
+    @Query("DELETE FROM curriculum_items WHERE id IN (:ids) AND contentSource = 'SEED'")
+    suspend fun deleteSeedCurriculumItems(ids: List<String>)
+
     @Query("UPDATE curriculum_items SET studentNote = :note WHERE id = :id")
     suspend fun updateStudentNote(id: String, note: String)
 

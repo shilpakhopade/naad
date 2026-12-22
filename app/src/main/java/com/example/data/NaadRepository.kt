@@ -89,6 +89,17 @@ class NaadRepository(
                     }
                 }
             }
+            dao.deleteSeedCurriculumItems(
+                listOf(
+                    "raag_charukeshi_l5",
+                    "raag_ahir_bhairav_l6",
+                    "raag_bhupal_todi_l6",
+                    "raag_pilu_l6",
+                    "raag_madhuvanti_l7",
+                    "raag_rageshri_l7",
+                    "raag_chandrakauns_l7"
+                )
+            )
             if (!prefsStore.hasMigratedAnanyaToVisharadPoorna()) {
                 val ananya = dao.getStudentById("stu_ananya")
                 if (ananya != null) {

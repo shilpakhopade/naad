@@ -108,18 +108,6 @@ internal object BhatkhandeCatalogAdvanced {
                 "Sthayi: Jhanan jhanan baaje paayaliya, Chhayanat sur madhur suhaave.",
                 fallbackPlay
             )
-            "raag_charukeshi_l5" -> single(
-                "charukeshi_b1", "Man Ke Manmandir", "Khayal", "ख्याल", BandishLaya.MADHYA,
-                listOf(
-                    c(1, "G", "म", "Ma", "×"), c(2, "m", "न", "na"), c(3, "P", "के", "ke"), c(4, "-", "ऽ", "ऽ"),
-                    c(5, "d", "म", "ma", "२"), c(6, "n", "न", "na"), c(7, "S'", "मं", "man"), c(8, "n", "दि", "di"),
-                    c(9, "d", "र", "ra", "०"), c(10, "P", "में", "mein"), c(11, "m", "वि", "vi"), c(12, "G", "रा", "raa"),
-                    c(13, "R", "जे", "je", "३"), c(14, "S", "ऽ", "ऽ"), c(15, "R", "सु", "su"), c(16, "G", "र", "ra")
-                ),
-                "स्थायी: मन के मनमंदिर में विराजे, चारुकेशी सुर मंगल गावे।",
-                "Sthayi: Man ke manmandir mein viraaje, Charukeshi sur mangal gaave.",
-                fallbackPlay
-            )
             "raag_bibhas_l5" -> single(
                 "bibhas_b1", "Bhor Bhai Jago", "Khayal", "ख्याल", BandishLaya.MADHYA,
                 listOf(
