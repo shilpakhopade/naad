@@ -328,7 +328,8 @@ fun LanguagePillToggle(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = if (selected) ext.langToggleSelectedLabel else ext.langToggleUnselectedLabel,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
             }

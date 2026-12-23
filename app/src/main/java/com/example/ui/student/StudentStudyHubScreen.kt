@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
@@ -65,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -86,6 +88,7 @@ import com.example.model.StudyPillar
 import com.example.ui.NaadAppState
 import com.example.ui.QuizGenState
 import com.example.ui.components.ExpandableSectionCard
+import com.example.ui.components.GuestDisclaimerBanner
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.SwaraNotationPlayerBody
@@ -141,10 +144,12 @@ fun StudentStudyHubScreen(
     onGenerateQuiz: (QuizCategory, QuizDifficulty, Int) -> Unit,
     onSubmitQuiz: (QuizCategory, QuizDifficulty, List<GroundedQuizQuestion>, Map<Int, Int>) -> Unit,
     onResetQuiz: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isGuest: Boolean = false,
+    onPromptSignIn: (String?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
-    val curriculum = state.studentApprovedCurriculum
+    val curriculum = if (isGuest) state.guestPreviewCatalog else state.studentApprovedCurriculum
     val lang = state.prefs.language
 
     BoxWithConstraints(
@@ -175,7 +180,7 @@ fun StudentStudyHubScreen(
                     raags = raags,
                     levels = state.levels,
                     selectedRaagId = selectedRaagItemId,
-                    featuredRaagId = state.prefs.serverConfig.featuredRaagId,
+                    featuredRaagId = if (isGuest) "" else state.prefs.serverConfig.featuredRaagId,
                     language = lang,
                     saTonic = state.prefs.saTonic,
                     playbackState = playbackState,
@@ -187,7 +192,9 @@ fun StudentStudyHubScreen(
                     onToggleTanpura = onToggleTanpura,
                     onStopAudio = onStopAudio,
                     onSelectTonic = onSelectTonic,
-                    onSaveNote = onSaveNote
+                    onSaveNote = onSaveNote,
+                    isGuest = isGuest,
+                    onPromptSignIn = onPromptSignIn
                 )
             } else if (activePillar == StudyPillar.TAALS) {
                 val taalItems = curriculum.filter { it.pillar == "TAALS" }
@@ -196,7 +203,9 @@ fun StudentStudyHubScreen(
                     levels = state.levels,
                     language = lang,
                     strings = strings,
-                    onBackToHome = onBackToHome
+                    onBackToHome = onBackToHome,
+                    isGuest = isGuest,
+                    onPromptSignIn = onPromptSignIn
                 )
             } else if (activePillar == StudyPillar.THEORY) {
                 val theoryItems = curriculum.filter { it.pillar == "THEORY" }
@@ -205,7 +214,9 @@ fun StudentStudyHubScreen(
                     levels = state.levels,
                     language = lang,
                     strings = strings,
-                    onBackToHome = onBackToHome
+                    onBackToHome = onBackToHome,
+                    isGuest = isGuest,
+                    onPromptSignIn = onPromptSignIn
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -267,7 +278,9 @@ fun StudentStudyHubScreen(
                                 val chartItems = curriculum.filter { it.pillar == "CHARTS" }
                                 ChartsPillarContent(
                                     items = chartItems,
-                                    language = lang
+                                    language = lang,
+                                    isGuest = isGuest,
+                                    onPromptSignIn = onPromptSignIn
                                 )
                             }
 
@@ -797,18 +810,41 @@ private fun TaalPillarContent(
 @Composable
 private fun ChartsPillarContent(
     items: List<CurriculumItemEntity>,
-    language: NaadLanguage
+    language: NaadLanguage,
+    isGuest: Boolean = false,
+    onPromptSignIn: (String?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
+    val isMr = language == NaadLanguage.MR
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (isGuest) {
+            item(key = "charts_guest_banner") {
+                GuestDisclaimerBanner(
+                    language = language,
+                    compact = true,
+                    onSignUpClick = { onPromptSignIn(null) }
+                )
+            }
+        }
         items(items, key = { it.id }) { chart ->
-            ManuscriptCard {
+            val isLocked = isGuest && chart.levelOrder > 1
+            ManuscriptCard(
+                modifier = if (isLocked) {
+                    Modifier
+                        .clip(MaterialTheme.shapes.large)
+                        .clickable { onPromptSignIn(chart.localizedTitle(language)) }
+                } else {
+                    Modifier
+                }
+            ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier
+                        .alpha(if (isLocked) 0.58f else 1f)
+                        .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
@@ -823,23 +859,44 @@ private fun ChartsPillarContent(
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(8.dp))
+                        if (isLocked) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Locked. Sign up to unlock",
+                                tint = ext.secondaryInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
                         StatusBadge(
-                            label = "L${chart.levelOrder}",
+                            label = if (chart.levelOrder == 1) {
+                                if (isMr) "प्रारंभिक" else "Prarambhik"
+                            } else {
+                                if (isMr) "स्तर ${chart.levelOrder}" else "Level ${chart.levelOrder}"
+                            },
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
-                    HorizontalDivider(color = ext.hairline)
-                    Text(
-                        text = chart.localizedBody(language),
-                        style = if (language == NaadLanguage.MR) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
-                        color = ext.ink
-                    )
-                    Text(
-                        text = "${chart.sourceId} · ${chart.sourceCitation}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryInk
-                    )
+                    if (!isLocked) {
+                        HorizontalDivider(color = ext.hairline)
+                        Text(
+                            text = chart.localizedBody(language),
+                            style = if (language == NaadLanguage.MR) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
+                            color = ext.ink
+                        )
+                        Text(
+                            text = "${chart.sourceId} · ${chart.sourceCitation}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
+                        )
+                    } else {
+                        Text(
+                            text = if (isMr) "साइन अप करून तक्ता पहा" else "Sign up to unlock this chart",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
+                        )
+                    }
                 }
             }
         }

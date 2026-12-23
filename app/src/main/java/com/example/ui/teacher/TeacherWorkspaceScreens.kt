@@ -75,6 +75,7 @@ fun TeacherDashboardScreen(
     onOpenHomeworkReview: () -> Unit,
     onOpenStudents: () -> Unit,
     onOpenRiyaazMgmt: () -> Unit,
+    onOpenAssessments: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
@@ -137,8 +138,13 @@ fun TeacherDashboardScreen(
                             Text("My Students")
                         }
                     }
-                    OutlinedButton(onClick = onOpenRiyaazMgmt, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, ext.hairline)) {
-                        Text("Manage Weekly Riyaaz Schedules")
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = onOpenRiyaazMgmt, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, ext.hairline)) {
+                            Text("Weekly Riyaaz")
+                        }
+                        OutlinedButton(onClick = onOpenAssessments, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, ext.hairline)) {
+                            Text(strings.assessmentsQuizTitle)
+                        }
                     }
                 }
             }

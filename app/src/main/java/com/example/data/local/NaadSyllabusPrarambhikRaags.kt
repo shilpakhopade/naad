@@ -73,10 +73,10 @@ internal object NaadSyllabusPrarambhikRaags {
             avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध|D|9|420;प|P|7|420;म|m|5|420;ग॒|g|3|420;रे|R|2|420;सा|S|0|680",
             pakadTokens = "सा|S|0|380;रे|R|2|380;ग॒|g|3|420;म|m|5|420;प|P|7|500;म|m|5|400;ग॒|g|3|400;रे|R|2|420;सा|S|0|650",
             palteTokens = "सा|S|0|350;रे|R|2|350;ग॒|g|3|350;रे|R|2|350;ग॒|g|3|350;म|m|5|350;ग॒|g|3|350;म|m|5|350;प|P|7|350;म|m|5|350;प|P|7|350;ध|D|9|350",
-            bandishTitle = "Bandish: Aaj Biraj Mein Hori Re (Teental)",
+            bandishTitle = "Dhrut Khyal: Aaj Khelo Shyam Sang Hori Re (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: आज बिरज में होरी रे रसिया, होरी रे रसिया।\nअंतरा: उड़त गुलाल लाल भए बादर, मारत भर पिचकारी रे।",
-            bandishLyricsRoman = "Sthayi: Aaj biraj mein hori re rasiya, hori re rasiya.\nAntara: Udat gulaal laal bhae baadar, maarat bhar pichkari re.",
+            bandishLyricsDevanagari = "स्थायी: आज खेलो श्याम संग होरी रे, पिचकारी रंग भरी केसर की।\nअंतरा: आज कुँवर कन्हैया संग सखी राधा, रंग भरी जोड़ी सोहत री।",
+            bandishLyricsRoman = "Sthayi: Aaj khelo Shyam sang hori re, pichkari rang bhari kesar ki.\nAntara: Aaj kunwar Kanhaiya sang sakhi Radha, rang bhari jodi sohat ri.",
             sharingTier = "OFFICIAL",
             contentVersion = 1
         ),

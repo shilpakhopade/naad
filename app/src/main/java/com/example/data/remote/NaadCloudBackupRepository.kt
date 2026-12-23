@@ -3,10 +3,15 @@ package com.example.data.remote
 import android.content.Context
 import android.util.Log
 import com.example.R
+import com.example.auth.isVerifiedNaadAdmin
 import com.example.data.local.HomeworkEntity
 import com.example.data.local.NaadUserPreferences
 import com.example.data.local.QuizAttemptEntity
 import com.example.data.local.RiyaazLogEntity
+import com.example.model.NaadLanguage
+import com.example.model.NaadThemePalette
+import com.example.model.SaTonic
+import com.example.model.UserRole
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseAuth
@@ -15,7 +20,6 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
-import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
@@ -64,6 +68,17 @@ fun handleFirestoreError(exception: Throwable, operationType: OperationType, pat
     return jsonString
 }
 
+data class UserCloudProfile(
+    val userId: String,
+    val displayName: String,
+    val activeRole: UserRole,
+    val theme: NaadThemePalette,
+    val language: NaadLanguage,
+    val showRoman: Boolean,
+    val saTonic: SaTonic,
+    val approvedLevelOrder: Int
+)
+
 data class RestoredBackupData(
     val themeName: String?,
     val languageCode: String?,
@@ -83,7 +98,129 @@ class NaadCloudBackupRepository(private val db: FirebaseFirestore) {
 
     private fun requireUserId(): String {
         return auth.currentUser?.uid
-            ?: throw IllegalStateException("Please sign in with Google before backing up to the cloud.")
+            ?: throw IllegalStateException("Please sign in with Google first.")
+    }
+
+    suspend fun fetchUserProfile(userId: String): Result<UserCloudProfile?> {
+        val currentUser = auth.currentUser ?: return Result.failure(
+            IllegalStateException("Please sign in with Google first.")
+        )
+        if (currentUser.uid != userId) {
+            return Result.failure(IllegalStateException("Signed-in account mismatch."))
+        }
+        val userDocRef = db.collection("users").document(userId)
+        return try {
+            val snap = userDocRef.get().await()
+            if (!snap.exists()) {
+                return Result.success(null)
+            }
+            val rawRole = snap.getString("activeRole") ?: UserRole.STUDENT.name
+            val parsedRole = UserRole.entries.firstOrNull { it.name == rawRole } ?: UserRole.STUDENT
+            val safeRole = if (parsedRole == UserRole.ADMIN && !currentUser.isVerifiedNaadAdmin()) {
+                UserRole.STUDENT
+            } else {
+                parsedRole
+            }
+            val theme = NaadThemePalette.entries.firstOrNull {
+                it.name == snap.getString("theme")
+            } ?: NaadThemePalette.ROYAL_PURPLE_GOLD
+            val language = NaadLanguage.fromName(snap.getString("language"))
+            val showRoman = snap.getBoolean("showRoman") ?: false
+            val saTonic = SaTonic.fromName(snap.getString("saTonic") ?: SaTonic.C.firestoreSymbol)
+            val approvedLevel = (snap.getLong("approvedLevelOrder") ?: 1L).toInt().coerceIn(1, 7)
+            val displayName = (snap.getString("displayName") ?: currentUser.displayName ?: "Naad Student")
+                .trim()
+                .take(80)
+                .ifBlank { "Naad Student" }
+
+            Result.success(
+                UserCloudProfile(
+                    userId = userId,
+                    displayName = displayName,
+                    activeRole = safeRole,
+                    theme = theme,
+                    language = language,
+                    showRoman = showRoman,
+                    saTonic = saTonic,
+                    approvedLevelOrder = approvedLevel
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, userDocRef.path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun createOrUpdateOnboardedProfile(
+        displayName: String,
+        role: UserRole,
+        approvedLevelOrder: Int,
+        prefs: NaadUserPreferences
+    ): Result<UserCloudProfile> {
+        val currentUser = auth.currentUser ?: return Result.failure(
+            IllegalStateException("Please sign in with Google first.")
+        )
+        val currentUid = currentUser.uid
+        val userDocRef = db.collection("users").document(currentUid)
+        val safeRole = if (role == UserRole.ADMIN && !currentUser.isVerifiedNaadAdmin()) {
+            UserRole.STUDENT
+        } else {
+            role
+        }
+        val cleanName = displayName.trim().take(80)
+            .ifBlank { currentUser.displayName?.trim()?.take(80).orEmpty() }
+            .ifBlank { "Naad Student" }
+        val cleanLevel = approvedLevelOrder.coerceIn(1, 7)
+
+        return try {
+            val existing = userDocRef.get().await()
+            if (!existing.exists()) {
+                val createPayload = mapOf(
+                    "userId" to currentUid,
+                    "displayName" to cleanName,
+                    "activeRole" to safeRole.name,
+                    "theme" to prefs.themePalette.name,
+                    "language" to prefs.language.name,
+                    "showRoman" to prefs.showRomanTransliteration,
+                    "saTonic" to prefs.saTonic.firestoreSymbol,
+                    "approvedLevelOrder" to cleanLevel,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                userDocRef.set(createPayload).await()
+            } else {
+                val updatePayload = mapOf(
+                    "displayName" to cleanName,
+                    "activeRole" to safeRole.name,
+                    "theme" to prefs.themePalette.name,
+                    "language" to prefs.language.name,
+                    "showRoman" to prefs.showRomanTransliteration,
+                    "saTonic" to prefs.saTonic.firestoreSymbol,
+                    "approvedLevelOrder" to cleanLevel,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+                userDocRef.update(updatePayload).await()
+            }
+            Result.success(
+                UserCloudProfile(
+                    userId = currentUid,
+                    displayName = cleanName,
+                    activeRole = safeRole,
+                    theme = prefs.themePalette,
+                    language = prefs.language,
+                    showRoman = prefs.showRomanTransliteration,
+                    saTonic = prefs.saTonic,
+                    approvedLevelOrder = cleanLevel
+                )
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, userDocRef.path)
+            Result.failure(e)
+        }
     }
 
     suspend fun backupWorkspaceToCloud(
@@ -93,25 +230,33 @@ class NaadCloudBackupRepository(private val db: FirebaseFirestore) {
         homeworkList: List<HomeworkEntity>,
         quizAttempts: List<QuizAttemptEntity>
     ): Result<Int> {
-        val currentUid = auth.currentUser?.uid ?: return Result.failure(
+        val currentUser = auth.currentUser ?: return Result.failure(
             IllegalStateException("Please sign in with Google first.")
         )
+        val currentUid = currentUser.uid
         val userDocRef = db.collection("users").document(currentUid)
         return try {
             requireUserId()
-            val displayName = auth.currentUser?.displayName?.take(80)?.ifBlank { "Naad Student" }
+            val safeRole = if (prefs.activeRole == UserRole.ADMIN && !currentUser.isVerifiedNaadAdmin()) {
+                UserRole.STUDENT
+            } else {
+                prefs.activeRole
+            }
+            val displayName = currentUser.displayName?.trim()?.take(80)?.ifBlank { "Naad Student" }
                 ?: "Naad Student"
 
             val existingProfile = userDocRef.get().await()
+            val resolvedName = existingProfile.getString("displayName")
+                ?.trim()?.take(80)?.ifBlank { displayName } ?: displayName
             if (!existingProfile.exists()) {
                 val createPayload = mapOf(
                     "userId" to currentUid,
-                    "displayName" to displayName,
-                    "activeRole" to prefs.activeRole.name,
+                    "displayName" to resolvedName,
+                    "activeRole" to safeRole.name,
                     "theme" to prefs.themePalette.name,
                     "language" to prefs.language.name,
                     "showRoman" to prefs.showRomanTransliteration,
-                    "saTonic" to prefs.saTonic.name,
+                    "saTonic" to prefs.saTonic.firestoreSymbol,
                     "approvedLevelOrder" to approvedLevelOrder.coerceIn(1, 7),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
@@ -119,12 +264,12 @@ class NaadCloudBackupRepository(private val db: FirebaseFirestore) {
                 userDocRef.set(createPayload).await()
             } else {
                 val updatePayload = mapOf(
-                    "displayName" to displayName,
-                    "activeRole" to prefs.activeRole.name,
+                    "displayName" to resolvedName,
+                    "activeRole" to safeRole.name,
                     "theme" to prefs.themePalette.name,
                     "language" to prefs.language.name,
                     "showRoman" to prefs.showRomanTransliteration,
-                    "saTonic" to prefs.saTonic.name,
+                    "saTonic" to prefs.saTonic.firestoreSymbol,
                     "approvedLevelOrder" to approvedLevelOrder.coerceIn(1, 7),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )

@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -65,6 +67,7 @@ import com.example.audio.TaalMatra
 import com.example.data.local.AbgmvLevelEntity
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
+import com.example.ui.components.GuestDisclaimerBanner
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.localizedName
@@ -152,7 +155,9 @@ fun StudentTaalJourney(
     language: NaadLanguage,
     strings: NaadStrings,
     onBackToHome: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isGuest: Boolean = false,
+    onPromptSignIn: (String?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     val isMr = language == NaadLanguage.MR
@@ -167,13 +172,22 @@ fun StudentTaalJourney(
     var showLevelSheet by remember { mutableStateOf(false) }
     var expandedTaalIds by remember { mutableStateOf(setOf<String>()) }
 
-    val visibleTaals = remember(taals, selectedLevel, language) {
+    val visibleTaals = remember(taals, selectedLevel, language, isGuest) {
         val filtered = if (selectedLevel == null) taals else taals.filter { it.levelOrder <= selectedLevel!! }
-        filtered.sortedWith(
-            compareBy<CurriculumItemEntity> {
-                if (it.taalBeatsPerCycle > 0) it.taalBeatsPerCycle else Int.MAX_VALUE
-            }.thenBy { taalCleanName(it, language).lowercase() }
-        )
+        if (isGuest) {
+            filtered.sortedWith(
+                compareBy<CurriculumItemEntity> { if (it.levelOrder <= 1) 0 else 1 }
+                    .thenBy { it.levelOrder }
+                    .thenBy { if (it.taalBeatsPerCycle > 0) it.taalBeatsPerCycle else Int.MAX_VALUE }
+                    .thenBy { taalCleanName(it, language).lowercase() }
+            )
+        } else {
+            filtered.sortedWith(
+                compareBy<CurriculumItemEntity> {
+                    if (it.taalBeatsPerCycle > 0) it.taalBeatsPerCycle else Int.MAX_VALUE
+                }.thenBy { taalCleanName(it, language).lowercase() }
+            )
+        }
     }
 
     val pickerLabel = selectedLevel?.let { taalLevelName(it, orderedLevels, language) }
@@ -255,6 +269,15 @@ fun StudentTaalJourney(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (isGuest) {
+                item(key = "taal_guest_banner") {
+                    GuestDisclaimerBanner(
+                        language = language,
+                        compact = true,
+                        onSignUpClick = { onPromptSignIn(null) }
+                    )
+                }
+            }
             item {
                 val summaryText = if (isMr) {
                     if (selectedLevel != null) "${visibleTaals.size} ताल · $pickerLabel पर्यंत"
@@ -306,17 +329,23 @@ fun StudentTaalJourney(
                                         modifier = Modifier.padding(horizontal = 16.dp)
                                     )
                                 }
-                                val isExpanded = taal.id in expandedTaalIds
+                                val isLocked = isGuest && taal.levelOrder > 1
+                                val isExpanded = !isLocked && (taal.id in expandedTaalIds)
                                 CollapsibleTaalRow(
                                     taal = taal,
                                     levelName = taalLevelName(taal.levelOrder, orderedLevels, language),
                                     language = language,
                                     expanded = isExpanded,
+                                    isLocked = isLocked,
                                     onToggle = {
-                                        expandedTaalIds = if (isExpanded) {
-                                            expandedTaalIds - taal.id
+                                        if (isLocked) {
+                                            onPromptSignIn(taalCleanName(taal, language))
                                         } else {
-                                            expandedTaalIds + taal.id
+                                            expandedTaalIds = if (isExpanded) {
+                                                expandedTaalIds - taal.id
+                                            } else {
+                                                expandedTaalIds + taal.id
+                                            }
                                         }
                                     }
                                 )
@@ -355,6 +384,7 @@ fun StudentTaalJourney(
                     label = if (isMr) "सर्व स्तर" else "All Levels",
                     count = taals.size,
                     selected = selectedLevel == null,
+                    isLocked = false,
                     testTag = "taal_level_option_all",
                     onClick = {
                         selectedLevel = null
@@ -368,6 +398,7 @@ fun StudentTaalJourney(
                             label = taalLevelName(lvl.levelOrder, orderedLevels, language),
                             count = count,
                             selected = selectedLevel == lvl.levelOrder,
+                            isLocked = isGuest && lvl.levelOrder > 1,
                             testTag = "taal_level_option_${lvl.levelOrder}",
                             onClick = {
                                 selectedLevel = lvl.levelOrder
@@ -388,6 +419,7 @@ private fun CollapsibleTaalRow(
     levelName: String,
     language: NaadLanguage,
     expanded: Boolean,
+    isLocked: Boolean = false,
     onToggle: () -> Unit
 ) {
     val ext = NaadTheme.colors
@@ -408,12 +440,14 @@ private fun CollapsibleTaalRow(
     val khaaliBg = ext.slateContainer
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Collapsed header: Name, number of matras, level tag, chevron
+        // Collapsed header: Name, number of matras, level tag, chevron/lock
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
                 .clickable(onClick = onToggle)
+                .then(if (isLocked) Modifier.background(ext.tint.copy(alpha = 0.5f)) else Modifier)
+                .alpha(if (isLocked) 0.58f else 1f)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .testTag("taal_row_${taal.id}"),
             verticalAlignment = Alignment.CenterVertically,
@@ -432,7 +466,12 @@ private fun CollapsibleTaalRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = summary.matrasLabel,
+                    text = if (isLocked) {
+                        val suffix = if (isMr) "साइन अप करा" else "Sign up to unlock"
+                        "${summary.matrasLabel} · $suffix"
+                    } else {
+                        summary.matrasLabel
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = ext.secondaryInk,
                     maxLines = 1,
@@ -446,19 +485,23 @@ private fun CollapsibleTaalRow(
                 contentColor = if (expanded) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk
             )
             Icon(
-                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = if (expanded) {
-                    if (isMr) "लपवा" else "Collapse"
-                } else {
-                    if (isMr) "विस्तार करा" else "Expand"
+                imageVector = when {
+                    isLocked -> Icons.Filled.Lock
+                    expanded -> Icons.Filled.KeyboardArrowUp
+                    else -> Icons.Filled.KeyboardArrowDown
+                },
+                contentDescription = when {
+                    isLocked -> "$cleanName locked. Sign up to unlock"
+                    expanded -> if (isMr) "लपवा" else "Collapse"
+                    else -> if (isMr) "विस्तार करा" else "Expand"
                 },
                 tint = if (expanded) MaterialTheme.colorScheme.primary else ext.secondaryInk,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(if (isLocked) 18.dp else 20.dp)
             )
         }
 
         AnimatedVisibility(
-            visible = expanded,
+            visible = expanded && !isLocked,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
@@ -690,6 +733,7 @@ private fun TaalLevelRow(
     label: String,
     count: Int,
     selected: Boolean,
+    isLocked: Boolean = false,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -719,7 +763,7 @@ private fun TaalLevelRow(
                     text = label,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = ext.ink
+                    color = if (isLocked) ext.secondaryInk else ext.ink
                 )
                 StatusBadge(
                     label = "$count",
@@ -727,13 +771,26 @@ private fun TaalLevelRow(
                     contentColor = ext.secondaryInk
                 )
             }
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (isLocked) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = "Sign up to unlock level",
+                        tint = ext.secondaryInk,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.example.ui.student
 
+import com.example.audio.NotationParser
 import com.example.audio.SwaraToken
 
 /**
@@ -138,8 +139,159 @@ internal object BhatkhandeCatalogExtra {
                 fallbackPlay = fallbackPlay
             )
 
-            "raag_kafi_l1" -> simpleBandish(
-                id = "kafi_b1",
+            "raag_kafi_l1" -> listOf(
+                BandishComposition(
+                    id = "kafi_b1",
+                    title = "Aaj Khelo Shyam Sang Hori Re",
+                    formEn = "Chhota Khayal",
+                    formMr = "छोटा ख्याल",
+                    taal = "Teental (16 Matras)",
+                    laya = BandishLaya.MADHYA.labelEn,
+                    layaTag = BandishLaya.MADHYA,
+                    startNoteEn = "Starts on Matra 7 (2 beats before Khaali 0)",
+                    startNoteMr = "मात्रा ७ (खाली ० पूर्वी २ मात्रा) पासून सुरुवात",
+                    sections = listOf(
+                        BhatkhandeSection(
+                            labelEn = "Sthayi",
+                            labelMr = "स्थायी",
+                            avartans = listOf(
+                                BhatkhandeAvartan(
+                                    listOf(
+                                        listOf(
+                                            c(7, "R", "आ", "Aa"),
+                                            c(8, "m", "ज", "j")
+                                        ),
+                                        listOf(
+                                            c(9, "P", "खे", "Khe", "०"),
+                                            c(10, "D", "ऽ", "–"),
+                                            c(11, "n+D", "लो", "lo"),
+                                            c(12, "P", "ऽ", "–")
+                                        ),
+                                        listOf(
+                                            c(13, "m", "श्या", "Shya", "३"),
+                                            c(14, "g+R", "म", "m"),
+                                            c(15, "m", "सं", "san"),
+                                            c(16, "m", "ग", "g")
+                                        ),
+                                        listOf(
+                                            c(1, "P", "हो", "Ho", "×"),
+                                            c(2, "-", "ऽ", "–"),
+                                            c(3, "P", "री", "ri"),
+                                            c(4, "-", "ऽ", "–")
+                                        ),
+                                        listOf(
+                                            c(5, "m", "रे", "Re", "२"),
+                                            c(6, "g+R", "ऽ", "–")
+                                        )
+                                    )
+                                ),
+                                BhatkhandeAvartan(
+                                    listOf(
+                                        listOf(
+                                            c(7, "D", "पि", "Pi"),
+                                            c(8, "D", "च", "ch")
+                                        ),
+                                        listOf(
+                                            c(9, "D", "का", "Ka", "०"),
+                                            c(10, "-", "ऽ", "–"),
+                                            c(11, "n", "री", "ri"),
+                                            c(12, "D", "ऽ", "–")
+                                        ),
+                                        listOf(
+                                            c(13, "P", "रं", "Ran", "३"),
+                                            c(14, "D", "ग", "g"),
+                                            c(15, "m", "भ", "bha"),
+                                            c(16, "P", "री", "ri")
+                                        ),
+                                        listOf(
+                                            c(1, "D", "के", "Ke", "×"),
+                                            c(2, "n", "ऽ", "–"),
+                                            c(3, "S'", "स", "sa"),
+                                            c(4, "n", "र", "r")
+                                        ),
+                                        listOf(
+                                            c(5, "P+m", "की", "Ki", "२"),
+                                            c(6, "g+R", "ऽ", "–")
+                                        )
+                                    )
+                                )
+                            )
+                        ),
+                        BhatkhandeSection(
+                            labelEn = "Antara",
+                            labelMr = "अंतरा",
+                            avartans = listOf(
+                                BhatkhandeAvartan(
+                                    listOf(
+                                        listOf(
+                                            c(7, "m", "आ", "Aa"),
+                                            c(8, "m", "ज", "j")
+                                        ),
+                                        listOf(
+                                            c(9, "P", "कुँ", "Kun", "०"),
+                                            c(10, "P", "व", "wa"),
+                                            c(11, "D", "र", "r"),
+                                            c(12, "D", "क", "ka")
+                                        ),
+                                        listOf(
+                                            c(13, "S'", "न्", "N", "३"),
+                                            c(14, "D", "है", "hai"),
+                                            c(15, "S'", "या", "ya"),
+                                            c(16, "-", "ऽ", "–")
+                                        ),
+                                        listOf(
+                                            c(1, "R'", "सं", "San", "×"),
+                                            c(2, "-", "ग", "g"),
+                                            c(3, "g'+R'", "स", "sa"),
+                                            c(4, "S'", "खी", "khi")
+                                        ),
+                                        listOf(
+                                            c(5, "n", "रा", "Ra", "२"),
+                                            c(6, "D", "धा", "dha")
+                                        )
+                                    )
+                                ),
+                                BhatkhandeAvartan(
+                                    listOf(
+                                        listOf(
+                                            c(7, "S'", "रं", "Rang"),
+                                            c(8, "S'", "भ", "bha")
+                                        ),
+                                        listOf(
+                                            c(9, "S'", "री", "ri", "०"),
+                                            c(10, "R'", "जो", "jo"),
+                                            c(11, "n", "ऽ", "–"),
+                                            c(12, "-", "ऽ", "–")
+                                        ),
+                                        listOf(
+                                            c(13, "D", "ड़ी", "di", "३"),
+                                            c(14, "P", "ऽ", "–"),
+                                            c(15, "P", "सो", "so"),
+                                            c(16, "D+n", "ऽ", "–")
+                                        ),
+                                        listOf(
+                                            c(1, "D", "ह", "Ha", "×"),
+                                            c(2, "P", "त", "t"),
+                                            c(3, "m", "री", "ri"),
+                                            c(4, "g+R", "ऽ", "–")
+                                        ),
+                                        listOf(
+                                            c(5, "-", "ऽ", "–", "२"),
+                                            c(6, "-", "ऽ", "–")
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    ),
+                    lyricsDevanagari = "स्थायी: आज खेलो श्याम संग होरी रे,\nपिचकारी रंग भरी केसर की।\nअंतरा: आज कुँवर कन्हैया संग सखी राधा,\nरंग भरी जोड़ी सोहत री।",
+                    lyricsRoman = "Sthayi: Aaj khelo Shyam sang hori re,\npichkari rang bhari kesar ki.\nAntara: Aaj kunwar Kanhaiya sang sakhi Radha,\nrang bhari jodi sohat ri.",
+                    playTokens = NotationParser.parseSwaraTokens(
+                        "रे|R|2|360;म|m|5|360;प|P|7|380;ध|D|9|380;नि॒|n|10|240;ध|D|9|240;प|P|7|420;म|m|5|360;ग॒|g|3|220;रे|R|2|220;म|m|5|360;म|m|5|360;प|P|7|520;प|P|7|520;म|m|5|380;ग॒|g|3|240;रे|R|2|460"
+                    ).ifEmpty { fallbackPlay }
+                )
+            ) + simpleBandish(
+                id = "kafi_b2",
                 title = "Aaj Biraj Mein Hori Re",
                 formEn = "Hori / Khayal",
                 formMr = "होरी / ख्याल",

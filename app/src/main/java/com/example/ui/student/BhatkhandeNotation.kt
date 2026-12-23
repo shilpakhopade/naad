@@ -142,6 +142,52 @@ fun inferBandishLaya(layaText: String): BandishLaya {
 }
 
 /**
+ * Standard Hindustani classical vocal composition forms displayed on the Raag page.
+ */
+enum class CompositionCategory(
+    val labelEn: String,
+    val labelMr: String
+) {
+    SARGAMGEET("Sargamgeet", "सरगमगीत"),
+    LAKSHANGEET("Lakshangeet", "लक्षणगीत"),
+    VILAMBIT_KHYAL("Vilambit Khyal", "विलंबित ख्याल"),
+    DHRUT_KHYAL("Dhrut Khyal", "द्रुत ख्याल"),
+    DHRUPAD("Dhrupad", "ध्रुपद"),
+    DHAMAR("Dhamar", "धमार"),
+    TARANA("Tarana", "तराणा");
+
+    fun localizedLabel(language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) labelMr else labelEn
+}
+
+fun BandishComposition.compositionCategory(): CompositionCategory {
+    val form = formEn.lowercase()
+    return when {
+        form.contains("sargam") -> CompositionCategory.SARGAMGEET
+        form.contains("lakshan") -> CompositionCategory.LAKSHANGEET
+        form.contains("dhrupad") -> CompositionCategory.DHRUPAD
+        form.contains("dhamar") || form.contains("dhamaar") -> CompositionCategory.DHAMAR
+        form.contains("tarana") -> CompositionCategory.TARANA
+        form.contains("vilambit") || form.contains("bada") || layaTag == BandishLaya.VILAMBIT ->
+            CompositionCategory.VILAMBIT_KHYAL
+        else -> CompositionCategory.DHRUT_KHYAL
+    }
+}
+
+private fun inferCompositionCategoryFromText(text: String, taalText: String): CompositionCategory {
+    val combined = "$text $taalText".lowercase()
+    return when {
+        combined.contains("sargam") -> CompositionCategory.SARGAMGEET
+        combined.contains("lakshan") -> CompositionCategory.LAKSHANGEET
+        combined.contains("dhrupad") -> CompositionCategory.DHRUPAD
+        combined.contains("dhamar") || combined.contains("dhamaar") -> CompositionCategory.DHAMAR
+        combined.contains("tarana") -> CompositionCategory.TARANA
+        combined.contains("vilambit") || combined.contains("bada kh") -> CompositionCategory.VILAMBIT_KHYAL
+        else -> CompositionCategory.DHRUT_KHYAL
+    }
+}
+
+/**
  * Exact semitone offset relative to Madhya Sa = 0 (null for sustain `–`).
  */
 fun BhatkhandeSwara.toSemitoneOffset(): Int? {
@@ -1299,28 +1345,26 @@ fun buildBandishesForRaag(
     } else if (raag.bandishTitle.isNotBlank()) {
         val cleanTitle = raag.bandishTitle
             .substringAfter("Bandish:")
+            .substringAfter("Sargamgeet:")
             .substringAfter("Lakshangeet:")
+            .substringAfter("Vilambit Khyal:")
+            .substringAfter("Dhrut Khyal:")
+            .substringAfter("Dhrupad:")
+            .substringAfter("Dhamar:")
+            .substringAfter("Dhamaar:")
             .substringAfter("Tarana:")
             .trim()
             .ifBlank { raag.bandishTitle }
-        val formEn = when {
-            raag.bandishTitle.contains("Lakshangeet", ignoreCase = true) -> "Lakshangeet"
-            raag.bandishTitle.contains("Tarana", ignoreCase = true) -> "Tarana"
-            else -> "Bandish"
-        }
-        val formMr = when (formEn) {
-            "Lakshangeet" -> "लक्षणगीत"
-            "Tarana" -> "तराणा"
-            else -> "बंदिश"
-        }
+        val category = inferCompositionCategoryFromText(raag.bandishTitle, raag.bandishTaal)
         result.add(
             BandishComposition(
                 id = "${raag.id}_primary",
                 title = cleanTitle,
-                formEn = formEn,
-                formMr = formMr,
+                formEn = category.labelEn,
+                formMr = category.labelMr,
                 taal = raag.bandishTaal,
-                laya = "",
+                laya = if (category == CompositionCategory.VILAMBIT_KHYAL) "Vilambit" else "Madhya",
+                layaTag = if (category == CompositionCategory.VILAMBIT_KHYAL) BandishLaya.VILAMBIT else BandishLaya.MADHYA,
                 lyricsDevanagari = raag.bandishLyricsDevanagari,
                 lyricsRoman = raag.bandishLyricsRoman,
                 playTokens = fallbackPlay
@@ -1330,14 +1374,17 @@ fun buildBandishesForRaag(
 
     extraBandishItems.forEach { item ->
         val extraPlay = NotationParser.parseSwaraTokens(item.arohTokens).ifEmpty { fallbackPlay }
+        val rawTitle = item.bandishTitle.ifBlank { item.titleEn }
+        val category = inferCompositionCategoryFromText("${item.bandishTitle} ${item.titleEn}", item.bandishTaal)
         result.add(
             BandishComposition(
                 id = item.id,
-                title = item.bandishTitle.ifBlank { item.titleEn },
-                formEn = "Bandish",
-                formMr = "बंदिश",
+                title = rawTitle,
+                formEn = category.labelEn,
+                formMr = category.labelMr,
                 taal = item.bandishTaal,
-                laya = "",
+                laya = if (category == CompositionCategory.VILAMBIT_KHYAL) "Vilambit" else "Madhya",
+                layaTag = if (category == CompositionCategory.VILAMBIT_KHYAL) BandishLaya.VILAMBIT else BandishLaya.MADHYA,
                 lyricsDevanagari = item.bandishLyricsDevanagari.ifBlank { item.bodyMr },
                 lyricsRoman = item.bandishLyricsRoman.ifBlank { item.bodyEn },
                 playTokens = extraPlay

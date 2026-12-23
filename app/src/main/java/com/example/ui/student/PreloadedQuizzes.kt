@@ -31,7 +31,8 @@ data class PreloadedQuiz(
     val titleMr: String,
     val category: PreloadedQuizCategory,
     val difficulty: PreloadedQuizDifficulty,
-    val questions: List<PreloadedQuizQuestion>
+    val questions: List<PreloadedQuizQuestion>,
+    val isGuestFree: Boolean = false
 )
 
 object PreloadedQuizzesCatalog {
@@ -315,7 +316,8 @@ object PreloadedQuizzesCatalog {
             titleMr = "राग ओळख",
             category = PreloadedQuizCategory.RAAG_RECOGNITION,
             difficulty = PreloadedQuizDifficulty.FOUNDATION,
-            questions = allQuestions.filter { it.category == PreloadedQuizCategory.RAAG_RECOGNITION }
+            questions = allQuestions.filter { it.category == PreloadedQuizCategory.RAAG_RECOGNITION },
+            isGuestFree = true
         ),
         PreloadedQuiz(
             id = "quiz_raag_taal_info",
@@ -347,7 +349,8 @@ object PreloadedQuizzesCatalog {
             titleMr = "स्वरलिपी",
             category = PreloadedQuizCategory.MUSIC_NOTATION,
             difficulty = PreloadedQuizDifficulty.FOUNDATION,
-            questions = allQuestions.filter { it.category == PreloadedQuizCategory.MUSIC_NOTATION }
+            questions = allQuestions.filter { it.category == PreloadedQuizCategory.MUSIC_NOTATION },
+            isGuestFree = true
         )
     )
 

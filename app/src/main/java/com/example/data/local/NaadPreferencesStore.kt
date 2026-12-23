@@ -28,6 +28,7 @@ data class ServerAppConfig(
 
 data class NaadUserPreferences(
     val activeRole: UserRole = UserRole.STUDENT,
+    val registeredRole: UserRole = UserRole.STUDENT,
     val themePalette: NaadThemePalette = NaadThemePalette.ROYAL_PURPLE_GOLD,
     val language: NaadLanguage = NaadLanguage.EN,
     val showRomanTransliteration: Boolean = false,
@@ -41,6 +42,7 @@ data class NaadUserPreferences(
 class NaadPreferencesStore(private val context: Context) {
     private object Keys {
         val ACTIVE_ROLE = stringPreferencesKey("active_role")
+        val REGISTERED_ROLE = stringPreferencesKey("registered_role")
         val THEME_PALETTE = stringPreferencesKey("theme_palette")
         val LANGUAGE = stringPreferencesKey("language")
         val SHOW_ROMAN = booleanPreferencesKey("show_roman")
@@ -58,9 +60,13 @@ class NaadPreferencesStore(private val context: Context) {
     }
 
     val preferences: Flow<NaadUserPreferences> = context.naadDataStore.data.map { prefs ->
+        val active = UserRole.entries.firstOrNull { it.name == prefs[Keys.ACTIVE_ROLE] }
+            ?: UserRole.STUDENT
+        val registered = UserRole.entries.firstOrNull { it.name == prefs[Keys.REGISTERED_ROLE] }
+            ?: active
         NaadUserPreferences(
-            activeRole = UserRole.entries.firstOrNull { it.name == prefs[Keys.ACTIVE_ROLE] }
-                ?: UserRole.STUDENT,
+            activeRole = active,
+            registeredRole = registered,
             themePalette = NaadThemePalette.entries.firstOrNull { it.name == prefs[Keys.THEME_PALETTE] }
                 ?: NaadThemePalette.ROYAL_PURPLE_GOLD,
             language = NaadLanguage.fromName(prefs[Keys.LANGUAGE]),
@@ -84,6 +90,13 @@ class NaadPreferencesStore(private val context: Context) {
         context.naadDataStore.edit { it[Keys.ACTIVE_ROLE] = role.name }
     }
 
+    suspend fun setRegisteredRole(role: UserRole) {
+        context.naadDataStore.edit {
+            it[Keys.REGISTERED_ROLE] = role.name
+            it[Keys.ACTIVE_ROLE] = role.name
+        }
+    }
+
     suspend fun setThemePalette(palette: NaadThemePalette) {
         context.naadDataStore.edit { it[Keys.THEME_PALETTE] = palette.name }
     }
@@ -98,6 +111,10 @@ class NaadPreferencesStore(private val context: Context) {
 
     suspend fun setSaTonic(tonic: SaTonic) {
         context.naadDataStore.edit { it[Keys.SA_TONIC] = tonic.name }
+    }
+
+    suspend fun setActiveStudentId(studentId: String) {
+        context.naadDataStore.edit { it[Keys.ACTIVE_STUDENT_ID] = studentId }
     }
 
     suspend fun setActiveParentChildId(studentId: String) {

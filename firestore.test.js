@@ -371,3 +371,125 @@ test("Server overrides & /appConfig/global: admin can manage versioned overrides
   );
 });
 
+test("User onboarding & role safety: non-admins cannot self-assign ADMIN role; verified admin can", async () => {
+  const created = new Date(Date.now() - 10000);
+  const studentDb = testEnv
+    .authenticatedContext(ALICE_UID, {
+      email: "student@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const adminUid = "naad_admin_uid";
+  const adminDb = testEnv
+    .authenticatedContext(adminUid, {
+      email: "naadaguru@gmail.com",
+      email_verified: true,
+    })
+    .firestore();
+
+  // Standard user cannot self-assign ADMIN on create
+  await assertFails(
+    studentDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Unauthorized Admin",
+      activeRole: "ADMIN",
+      theme: "ROYAL_PURPLE_GOLD",
+      language: "EN",
+      showRoman: false,
+      saTonic: "C",
+      approvedLevelOrder: 1,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Standard user can onboard as TEACHER and cannot later escalate to ADMIN
+  await assertSucceeds(
+    studentDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      displayName: "Pt. Arvind Deshmukh",
+      activeRole: "TEACHER",
+      theme: "ROYAL_PURPLE_GOLD",
+      language: "MR",
+      showRoman: false,
+      saTonic: "C#",
+      approvedLevelOrder: 7,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    studentDb.collection("users").doc(ALICE_UID).update({
+      activeRole: "ADMIN",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Verified admin can onboard with activeRole: ADMIN
+  await assertSucceeds(
+    adminDb.collection("users").doc(adminUid).set({
+      userId: adminUid,
+      displayName: "Naad Guru",
+      activeRole: "ADMIN",
+      theme: "ROYAL_PURPLE_GOLD",
+      language: "EN",
+      showRoman: false,
+      saTonic: "C",
+      approvedLevelOrder: 7,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Unlisted email (e.g. naadguru@gmail.com) is rejected from ADMIN onboarding & appConfig writes
+  const otherEmailUid = "other_guru_uid";
+  const otherEmailDb = testEnv
+    .authenticatedContext(otherEmailUid, {
+      email: "naadguru@gmail.com",
+      email_verified: true,
+    })
+    .firestore();
+  await assertFails(
+    otherEmailDb.collection("users").doc(otherEmailUid).set({
+      userId: otherEmailUid,
+      displayName: "Unlisted Account",
+      activeRole: "ADMIN",
+      theme: "ROYAL_PURPLE_GOLD",
+      language: "EN",
+      showRoman: false,
+      saTonic: "C",
+      approvedLevelOrder: 7,
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+  await assertFails(
+    otherEmailDb.collection("appConfig").doc("global").set({
+      updatedByUid: otherEmailUid,
+      curriculumVersion: 4,
+      featuredRaagId: "raag_yaman_l1",
+      announcement: "Unauthorized admin write.",
+      activeExamTerm: "Dec 2026 Session",
+      defaultSaTonic: "C",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+
+  // Only naadaguru@gmail.com can update /appConfig/global as ADMIN
+  await assertSucceeds(
+    adminDb.collection("appConfig").doc("global").set({
+      updatedByUid: adminUid,
+      curriculumVersion: 4,
+      featuredRaagId: "raag_yaman_l1",
+      announcement: "Official admin update from naadaguru@gmail.com.",
+      activeExamTerm: "Dec 2026 Session",
+      defaultSaTonic: "C",
+      createdAt: created,
+      updatedAt: created,
+    })
+  );
+});
+
+
+

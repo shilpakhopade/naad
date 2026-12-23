@@ -8,6 +8,7 @@ import com.example.audio.PlaybackState
 import com.example.audio.RecordingState
 import com.example.audio.SwaraToken
 import com.example.audio.TaalMatra
+import com.example.auth.isVerifiedNaadAdmin
 import com.example.data.NaadRepository
 import com.example.data.ai.GroundedQuizQuestion
 import com.example.data.ai.NaadQuizAiService
@@ -29,6 +30,7 @@ import com.example.data.local.StudentProfileEntity
 import com.example.data.remote.NaadAppConfigRepository
 import com.example.data.remote.NaadCloudBackupRepository
 import com.example.data.remote.NaadSharedCurriculumRepository
+import com.example.data.remote.UserCloudProfile
 import com.example.model.NaadLanguage
 import com.example.model.NaadThemePalette
 import com.example.model.QuizCategory
@@ -37,6 +39,7 @@ import com.example.model.SaTonic
 import com.example.model.UserRole
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
@@ -65,6 +68,30 @@ sealed interface CloudSyncState {
     data class Message(val text: String, val isError: Boolean = false) : CloudSyncState
 }
 
+sealed interface AuthSessionState {
+    data object Checking : AuthSessionState
+    data object SignedOut : AuthSessionState
+    data object Guest : AuthSessionState
+    data class NeedsOnboarding(
+        val uid: String,
+        val suggestedName: String,
+        val email: String,
+        val isVerifiedAdmin: Boolean,
+        val isSubmitting: Boolean = false,
+        val errorMessage: String? = null
+    ) : AuthSessionState
+    data class Ready(
+        val uid: String,
+        val profile: UserCloudProfile,
+        val email: String,
+        val isVerifiedAdmin: Boolean
+    ) : AuthSessionState
+    data class Error(
+        val uid: String,
+        val message: String
+    ) : AuthSessionState
+}
+
 data class SharedCloudStatus(
     val signedInEmail: String? = null,
     val isLiveConnected: Boolean = false,
@@ -88,7 +115,8 @@ data class NaadAppState(
     val assessments: List<AssessmentEntity> = emptyList(),
     val quizAttempts: List<QuizAttemptEntity> = emptyList(),
     val recordings: List<AudioRecordingEntity> = emptyList(),
-    val publicSubmissions: List<PublicSubmissionEntity> = emptyList()
+    val publicSubmissions: List<PublicSubmissionEntity> = emptyList(),
+    val isFullAccessAdmin: Boolean = false
 ) {
     val currentStudent: StudentProfileEntity?
         get() = students.firstOrNull { it.id == prefs.activeStudentId } ?: students.firstOrNull()
@@ -98,12 +126,18 @@ data class NaadAppState(
 
     val studentApprovedCurriculum: List<CurriculumItemEntity>
         get() {
-            val maxLvl = currentStudent?.approvedLevelOrder ?: 3
+            val maxLvl = currentStudent?.approvedLevelOrder ?: if (isFullAccessAdmin) 7 else 1
             return allCurriculum.filter {
                 it.levelOrder <= maxLvl &&
                     it.contentStatus == "ACTIVE" &&
                     (it.sharingTier == "OFFICIAL" || it.sharingTier == "GROUP" || it.sharingTier == "PUBLIC_APPROVED")
             }
+        }
+
+    val guestPreviewCatalog: List<CurriculumItemEntity>
+        get() = allCurriculum.filter {
+            it.contentStatus == "ACTIVE" &&
+                (it.sharingTier == "OFFICIAL" || it.sharingTier == "GROUP" || it.sharingTier == "PUBLIC_APPROVED")
         }
 }
 
@@ -139,14 +173,32 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     private val _sharedCloudStatus = MutableStateFlow(SharedCloudStatus())
     val sharedCloudStatus: StateFlow<SharedCloudStatus> = _sharedCloudStatus.asStateFlow()
 
+    private val _authSessionState = MutableStateFlow<AuthSessionState>(AuthSessionState.Checking)
+    val authSessionState: StateFlow<AuthSessionState> = _authSessionState.asStateFlow()
+
+    private val _isGuestSession = MutableStateFlow(false)
+    private val _isFullAccessAdmin = MutableStateFlow(false)
+
+    private var seedJob: Job? = null
+    private var profileBootstrapJob: Job? = null
     private var sharedSyncJob: Job? = null
     private var appConfigSyncJob: Job? = null
     private val authStateListener = FirebaseAuth.AuthStateListener { auth ->
         val user = auth.currentUser
         if (user != null && user.uid.isNotBlank()) {
-            startSharedCurriculumSync(user.email ?: user.displayName ?: "Signed-in account")
+            _isGuestSession.value = false
+            _isFullAccessAdmin.value = user.isVerifiedNaadAdmin()
+            bootstrapAuthenticatedUser(user)
         } else {
+            _isFullAccessAdmin.value = false
+            profileBootstrapJob?.cancel()
+            profileBootstrapJob = null
             stopSharedCurriculumSync()
+            _authSessionState.value = if (_isGuestSession.value) {
+                AuthSessionState.Guest
+            } else {
+                AuthSessionState.SignedOut
+            }
         }
     }
 
@@ -190,8 +242,12 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
             quizAttempts = lists[3] as List<QuizAttemptEntity>,
             recordings = lists[4] as List<AudioRecordingEntity>
         )
-    }.combine(repository.publicSubmissions) { state, pubs ->
-        state.copy(publicSubmissions = pubs)
+    }.combine(
+        combine(repository.publicSubmissions, _isFullAccessAdmin) { pubs, fullAdmin ->
+            pubs to fullAdmin
+        }
+    ) { state, (pubs, fullAdmin) ->
+        state.copy(publicSubmissions = pubs, isFullAccessAdmin = fullAdmin)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000L),
@@ -202,10 +258,143 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), emptyList())
 
     init {
-        viewModelScope.launch {
+        seedJob = viewModelScope.launch {
             repository.ensureSeeded()
         }
         Firebase.auth.addAuthStateListener(authStateListener)
+    }
+
+    private fun bootstrapAuthenticatedUser(user: FirebaseUser, forceReload: Boolean = false) {
+        val currentState = _authSessionState.value
+        if (!forceReload) {
+            if (currentState is AuthSessionState.Ready && currentState.uid == user.uid) return
+            if (currentState is AuthSessionState.NeedsOnboarding && currentState.uid == user.uid) return
+        }
+        profileBootstrapJob?.cancel()
+        _authSessionState.value = AuthSessionState.Checking
+        profileBootstrapJob = viewModelScope.launch {
+            seedJob?.join()
+            val res = repository.fetchCloudUserProfile(user.uid)
+            res.fold(
+                onSuccess = { profile ->
+                    if (profile == null) {
+                        _authSessionState.value = AuthSessionState.NeedsOnboarding(
+                            uid = user.uid,
+                            suggestedName = user.displayName.orEmpty(),
+                            email = user.email.orEmpty(),
+                            isVerifiedAdmin = user.isVerifiedNaadAdmin()
+                        )
+                    } else {
+                        val isAdminUser = user.isVerifiedNaadAdmin()
+                        _isFullAccessAdmin.value = isAdminUser
+                        repository.applyCloudProfileToLocal(profile, forceFullAccess = isAdminUser)
+                        _authSessionState.value = AuthSessionState.Ready(
+                            uid = user.uid,
+                            profile = profile,
+                            email = user.email.orEmpty(),
+                            isVerifiedAdmin = isAdminUser
+                        )
+                        startSharedCurriculumSync(user.email ?: profile.displayName)
+                    }
+                },
+                onFailure = { err ->
+                    _authSessionState.value = AuthSessionState.Error(
+                        uid = user.uid,
+                        message = err.localizedMessage ?: "Unable to load your Naad account profile."
+                    )
+                }
+            )
+        }
+    }
+
+    fun retryAuthProfileLoad() {
+        val user = Firebase.auth.currentUser
+        if (user != null) {
+            bootstrapAuthenticatedUser(user, forceReload = true)
+        } else {
+            _authSessionState.value = AuthSessionState.SignedOut
+        }
+    }
+
+    fun completeSignUpOnboarding(
+        displayName: String,
+        role: UserRole,
+        approvedLevelOrder: Int,
+        language: NaadLanguage
+    ) {
+        val current = _authSessionState.value as? AuthSessionState.NeedsOnboarding ?: return
+        val safeRole = if (role == UserRole.ADMIN && !current.isVerifiedAdmin) {
+            UserRole.STUDENT
+        } else {
+            role
+        }
+        val cleanLevel = if (current.isVerifiedAdmin) 7 else approvedLevelOrder.coerceIn(1, 7)
+        _authSessionState.value = current.copy(isSubmitting = true, errorMessage = null)
+        viewModelScope.launch {
+            seedJob?.join()
+            repository.setLanguage(language)
+            val basePrefs = appState.value.prefs.copy(language = language, activeRole = safeRole)
+            val res = repository.createOrUpdateCloudUserProfile(
+                displayName = displayName,
+                role = safeRole,
+                approvedLevelOrder = cleanLevel,
+                prefs = basePrefs
+            )
+            res.fold(
+                onSuccess = { profile ->
+                    val isAdminUser = Firebase.auth.currentUser.isVerifiedNaadAdmin()
+                    _isFullAccessAdmin.value = isAdminUser
+                    repository.applyCloudProfileToLocal(profile, forceFullAccess = isAdminUser)
+                    val email = Firebase.auth.currentUser?.email ?: current.email
+                    _authSessionState.value = AuthSessionState.Ready(
+                        uid = profile.userId,
+                        profile = profile,
+                        email = email,
+                        isVerifiedAdmin = isAdminUser
+                    )
+                    startSharedCurriculumSync(email.ifBlank { profile.displayName })
+                },
+                onFailure = { err ->
+                    _authSessionState.value = current.copy(
+                        isSubmitting = false,
+                        errorMessage = err.localizedMessage ?: "Could not save your profile. Please try again."
+                    )
+                }
+            )
+        }
+    }
+
+    fun enterGuestMode() {
+        profileBootstrapJob?.cancel()
+        profileBootstrapJob = null
+        stopSharedCurriculumSync()
+        _isFullAccessAdmin.value = false
+        _isGuestSession.value = true
+        _authSessionState.value = AuthSessionState.Guest
+        viewModelScope.launch {
+            seedJob?.join()
+            repository.setActiveRole(UserRole.STUDENT)
+        }
+    }
+
+    fun exitGuestModeToSignIn() {
+        audioEngine.stopAll()
+        if (_riyaazTimer.value.isRunning) {
+            pauseRiyaazTimer()
+        }
+        _isGuestSession.value = false
+        _authSessionState.value = AuthSessionState.SignedOut
+    }
+
+    fun prepareForSignOut() {
+        audioEngine.stopAll()
+        if (_riyaazTimer.value.isRunning) {
+            pauseRiyaazTimer()
+        }
+        _isGuestSession.value = false
+        profileBootstrapJob?.cancel()
+        profileBootstrapJob = null
+        stopSharedCurriculumSync()
     }
 
     private fun startSharedCurriculumSync(accountLabel: String) {
@@ -279,12 +468,95 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
 
     // AC-1: Multi-Role Isolation — pause active audio cleanly, preserve drafts per role
     fun switchWorkspace(newRole: UserRole) {
+        if (newRole == UserRole.ADMIN && !Firebase.auth.currentUser.isVerifiedNaadAdmin()) {
+            _statusBanner.value = "Admin role requires authorized admin access."
+            return
+        }
         audioEngine.stopAll()
         if (_riyaazTimer.value.isRunning) {
             pauseRiyaazTimer()
         }
         viewModelScope.launch {
             repository.setActiveRole(newRole)
+            val ready = _authSessionState.value as? AuthSessionState.Ready
+            if (ready != null) {
+                val level = appState.value.currentStudent?.approvedLevelOrder ?: ready.profile.approvedLevelOrder
+                val updatedPrefs = appState.value.prefs.copy(activeRole = newRole)
+                _authSessionState.value = ready.copy(profile = ready.profile.copy(activeRole = newRole))
+                repository.createOrUpdateCloudUserProfile(
+                    displayName = ready.profile.displayName,
+                    role = newRole,
+                    approvedLevelOrder = level,
+                    prefs = updatedPrefs
+                )
+            }
+        }
+    }
+
+    fun updateDisplayName(newDisplayName: String) {
+        val cleanName = newDisplayName.trim().take(80)
+        if (cleanName.isBlank()) return
+        val ready = _authSessionState.value as? AuthSessionState.Ready ?: return
+        viewModelScope.launch {
+            repository.updateLocalDisplayName(cleanName, ready.uid)
+            val level = appState.value.currentStudent?.approvedLevelOrder ?: ready.profile.approvedLevelOrder
+            val res = repository.createOrUpdateCloudUserProfile(
+                displayName = cleanName,
+                role = appState.value.prefs.activeRole,
+                approvedLevelOrder = level,
+                prefs = appState.value.prefs
+            )
+            res.fold(
+                onSuccess = { updated ->
+                    _authSessionState.value = ready.copy(profile = updated)
+                    _statusBanner.value = if (appState.value.prefs.language == NaadLanguage.MR) {
+                        "प्रदर्शित नाव जतन केले."
+                    } else {
+                        "Display name updated."
+                    }
+                },
+                onFailure = { err ->
+                    _authSessionState.value = ready.copy(
+                        profile = ready.profile.copy(displayName = cleanName)
+                    )
+                    _statusBanner.value = err.localizedMessage ?: "Saved locally; cloud sync paused."
+                }
+            )
+        }
+    }
+
+    fun updateApprovedLevel(levelOrder: Int) {
+        val cleanLevel = levelOrder.coerceIn(1, 7)
+        val ready = _authSessionState.value as? AuthSessionState.Ready
+        viewModelScope.launch {
+            repository.updateLocalApprovedLevel(cleanLevel, ready?.uid)
+            if (ready != null) {
+                val res = repository.createOrUpdateCloudUserProfile(
+                    displayName = ready.profile.displayName,
+                    role = appState.value.prefs.activeRole,
+                    approvedLevelOrder = cleanLevel,
+                    prefs = appState.value.prefs
+                )
+                res.fold(
+                    onSuccess = { updated ->
+                        _authSessionState.value = ready.copy(profile = updated)
+                    },
+                    onFailure = {
+                        _authSessionState.value = ready.copy(
+                            profile = ready.profile.copy(approvedLevelOrder = cleanLevel)
+                        )
+                    }
+                )
+            }
+            val levelName = appState.value.levels.firstOrNull { it.levelOrder == cleanLevel }
+                ?.let { if (appState.value.prefs.language == NaadLanguage.MR) it.nameMr else it.nameEn }
+                ?.substringBefore(" (")
+                ?: cleanLevel.toString()
+            _statusBanner.value = if (appState.value.prefs.language == NaadLanguage.MR) {
+                "स्तर बदलला: $levelName"
+            } else {
+                "Level set to $levelName"
+            }
         }
     }
 
@@ -486,7 +758,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     // Quizzes (Firebase AI Logic, Grounded)
     fun generateStudentQuiz(category: QuizCategory, difficulty: QuizDifficulty, count: Int) {
         val state = appState.value
-        val maxLvl = state.currentStudent?.approvedLevelOrder ?: 3
+        val maxLvl = state.currentStudent?.approvedLevelOrder ?: if (state.isFullAccessAdmin) 7 else 1
         val sources = state.studentApprovedCurriculum
         viewModelScope.launch {
             _quizGenState.value = QuizGenState.Loading
@@ -540,7 +812,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
                     origin = "PRACTICE_QUIZ",
                     score = score,
                     maxScore = questions.size,
-                    levelOrder = appState.value.currentStudent?.approvedLevelOrder ?: 3,
+                    levelOrder = appState.value.currentStudent?.approvedLevelOrder ?: if (appState.value.isFullAccessAdmin) 7 else 1,
                     remarks = "Self-practice quiz (formal marks unaffected).",
                     dateIso = "2026-12-18"
                 )
@@ -740,11 +1012,15 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             if (sharingTier == "PUBLIC_PENDING") {
+                val authorName = (_authSessionState.value as? AuthSessionState.Ready)
+                    ?.profile?.displayName?.ifBlank { null }
+                    ?: appState.value.currentStudent?.name?.ifBlank { null }
+                    ?: "Naad Teacher"
                 // Only Tier 3 (Public Naad Library) enters Admin Review Queue
                 repository.submitToPublicReview(
                     PublicSubmissionEntity(
                         id = "pub_${System.currentTimeMillis()}",
-                        teacherName = "Pt. Arvind Deshmukh",
+                        teacherName = authorName,
                         title = title,
                         pillar = pillar,
                         levelOrder = levelOrder,
@@ -879,15 +1155,16 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Cloud Backup (Optional Google Sign-In)
+    // Cloud Backup (Signed-In Google Account Only)
     fun backUpToCloud() {
+        if (_authSessionState.value is AuthSessionState.Guest || Firebase.auth.currentUser == null) return
         val s = appState.value
         val studentId = s.currentStudent?.id ?: "stu_ananya"
         viewModelScope.launch {
             _cloudSyncState.value = CloudSyncState.Working
             val res = repository.backupToCloud(
                 prefs = s.prefs,
-                approvedLevelOrder = s.currentStudent?.approvedLevelOrder ?: 3,
+                approvedLevelOrder = s.currentStudent?.approvedLevelOrder ?: if (s.isFullAccessAdmin) 7 else 1,
                 riyaazLogs = s.riyaazLogs.filter { it.studentId == studentId },
                 homeworkList = s.homework.filter { it.studentId == studentId },
                 quizAttempts = s.quizAttempts.filter { it.studentId == studentId }
@@ -900,6 +1177,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun restoreFromCloud() {
+        if (_authSessionState.value is AuthSessionState.Guest || Firebase.auth.currentUser == null) return
         viewModelScope.launch {
             _cloudSyncState.value = CloudSyncState.Working
             val res = repository.restoreFromCloud()
@@ -919,6 +1197,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     override fun onCleared() {
         super.onCleared()
         Firebase.auth.removeAuthStateListener(authStateListener)
+        profileBootstrapJob?.cancel()
         sharedSyncJob?.cancel()
         appConfigSyncJob?.cancel()
         timerJob?.cancel()

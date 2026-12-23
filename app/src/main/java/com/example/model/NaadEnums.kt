@@ -16,7 +16,7 @@ enum class NaadThemePalette(val labelEn: String, val labelMr: String) {
 
 enum class NaadLanguage(val code: String, val shortLabel: String, val nativeLabel: String) {
     EN("EN", "EN", "English"),
-    MR("MR", "मरा", "मराठी");
+    MR("MR", "मराठी", "मराठी");
 
     companion object {
         fun fromName(raw: String?): NaadLanguage = when (raw?.uppercase()) {
@@ -68,22 +68,27 @@ enum class QuizDifficulty(val labelEn: String, val labelMr: String) {
     ADVANCED("Exam Readiness", "विशारद स्तर")
 }
 
-enum class SaTonic(val label: String, val midiNote: Int, val labelMr: String) {
-    C("C · Safed 1", 60, "C · सफेद १"),
-    C_SHARP("C# · Kali 1", 61, "C# · काळी १"),
-    D("D · Safed 2", 62, "D · सफेद २"),
-    D_SHARP("D# · Kali 2", 63, "D# · काळी २"),
-    E("E · Safed 3", 64, "E · सफेद ३"),
-    F("F · Safed 4", 65, "F · सफेद ४"),
-    F_SHARP("F# · Kali 3", 66, "F# · काळी ३"),
-    G("G · Safed 5", 67, "G · सफेद ५"),
-    G_SHARP("G# · Kali 4", 68, "G# · काळी ४"),
-    A("A · Safed 6", 69, "A · सफेद ६"),
-    A_SHARP("A# · Kali 5", 70, "A# · काळी ५"),
-    B("B · Safed 7", 71, "B · सफेद ७");
+enum class SaTonic(val label: String, val midiNote: Int, val labelMr: String, val firestoreSymbol: String) {
+    C("C · Safed 1", 60, "C · सफेद १", "C"),
+    C_SHARP("C# · Kali 1", 61, "C# · काळी १", "C#"),
+    D("D · Safed 2", 62, "D · सफेद २", "D"),
+    D_SHARP("D# · Kali 2", 63, "D# · काळी २", "D#"),
+    E("E · Safed 3", 64, "E · सफेद ३", "E"),
+    F("F · Safed 4", 65, "F · सफेद ४", "F"),
+    F_SHARP("F# · Kali 3", 66, "F# · काळी ३", "F#"),
+    G("G · Safed 5", 67, "G · सफेद ५", "G"),
+    G_SHARP("G# · Kali 4", 68, "G# · काळी ४", "G#"),
+    A("A · Safed 6", 69, "A · सफेद ६", "A"),
+    A_SHARP("A# · Kali 5", 70, "A# · काळी ५", "A#"),
+    B("B · Safed 7", 71, "B · सफेद ७", "B");
 
     companion object {
-        fun fromName(raw: String): SaTonic =
-            entries.firstOrNull { it.name == raw } ?: C
+        fun fromName(raw: String): SaTonic {
+            val clean = raw.trim()
+            return entries.firstOrNull {
+                it.name.equals(clean, ignoreCase = true) ||
+                    it.firestoreSymbol.equals(clean, ignoreCase = true)
+            } ?: C
+        }
     }
 }
