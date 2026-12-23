@@ -1251,8 +1251,9 @@ fun StudentProgressScreen(
     val isMr = state.prefs.language == com.example.model.NaadLanguage.MR
     val student = state.currentStudent
     val studentId = student?.id ?: "stu_ananya"
-    val targetLevelOrder = if (state.isFullAccessAdmin) 7 else (student?.approvedLevelOrder ?: 3)
-    val approvedLevel = state.levels.firstOrNull { it.levelOrder == targetLevelOrder }
+    val rawLevelOrder = if (state.isFullAccessAdmin) 7 else (student?.approvedLevelOrder ?: 3)
+    val targetLevelOrder = minOf(rawLevelOrder, com.example.ui.STUDENT_MAX_ACTIVE_LEVEL_ORDER)
+    val approvedLevel = state.studentActiveLevels.firstOrNull { it.levelOrder == targetLevelOrder }
     val assessments = state.assessments.filter { it.studentId == studentId }
     val logs = state.riyaazLogs.filter { it.studentId == studentId }
     val totalMinutes = logs.sumOf { it.loggedSeconds } / 60

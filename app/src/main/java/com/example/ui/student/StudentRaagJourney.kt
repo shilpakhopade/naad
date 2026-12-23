@@ -2,12 +2,16 @@ package com.example.ui.student
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -39,27 +43,35 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.HelpOutline
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -85,9 +98,11 @@ import com.example.audio.SwaraToken
 import com.example.data.local.AbgmvLevelEntity
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
+import com.example.model.NotationSystem
 import com.example.model.SaTonic
 import com.example.ui.components.GuestDisclaimerBanner
 import com.example.ui.components.ManuscriptCard
+import com.example.ui.components.NotationViewButton
 import com.example.ui.components.SaTonicSelectorChip
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.localizedBody
@@ -203,7 +218,9 @@ private data class SwaraMatcher(
     val isTeevra: Boolean? = null
 ) {
     fun matches(swara: BhatkhandeSwara): Boolean {
-        if (swara.isSustain || !swara.glyphEn.equals(baseNameEn, ignoreCase = true)) return false
+        if (swara.isSustain || swara.octave != 0 || !swara.glyphEn.equals(baseNameEn, ignoreCase = true)) {
+            return false
+        }
         if (isKomal != null && swara.isKomal != isKomal) return false
         if (isTeevra != null && swara.isTeevra != isTeevra) return false
         return true
@@ -280,6 +297,8 @@ fun StudentRaagJourney(
     onSelectTonic: (SaTonic) -> Unit,
     onSaveNote: (String, String) -> Unit,
     modifier: Modifier = Modifier,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {},
     isGuest: Boolean = false,
     onPromptSignIn: (String?) -> Unit = {}
 ) {
@@ -342,7 +361,9 @@ fun StudentRaagJourney(
                 onPlaySingleSwara = onPlaySingleSwara,
                 onToggleTanpura = onToggleTanpura,
                 onStopAudio = onStopAudio,
-                onSelectTonic = onSelectTonic
+                onSelectTonic = onSelectTonic,
+                notationSystem = notationSystem,
+                onSelectNotation = onSelectNotation
             )
         }
     }
@@ -850,7 +871,9 @@ private fun RaagFocusedDetailScreen(
     onPlaySingleSwara: (SwaraToken, String) -> Unit,
     onToggleTanpura: () -> Unit = {},
     onStopAudio: () -> Unit,
-    onSelectTonic: (SaTonic) -> Unit
+    onSelectTonic: (SaTonic) -> Unit,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {}
 ) {
     BackHandler(onBack = onBackToList)
 
@@ -871,15 +894,11 @@ private fun RaagFocusedDetailScreen(
     val bandishesByCategory = remember(bandishes) {
         bandishes.groupBy { it.compositionCategory() }
     }
-    val defaultCategory = remember(bandishesByCategory) {
-        CompositionCategory.entries.firstOrNull { !bandishesByCategory[it].isNullOrEmpty() }
-            ?: CompositionCategory.SARGAMGEET
+    var selectedDetailTab by rememberSaveable(raag.id) { mutableIntStateOf(0) }
+    val expandedCategories = remember(raag.id) {
+        mutableStateMapOf<CompositionCategory, Boolean>()
     }
-    var selectedCategory by rememberSaveable(raag.id) { mutableStateOf(defaultCategory) }
-    var selectedBandishIndex by rememberSaveable(raag.id, selectedCategory) { mutableStateOf(0) }
-
-    val categoryBandishes = bandishesByCategory[selectedCategory].orEmpty()
-    val safeBandishIndex = selectedBandishIndex.coerceIn(0, (categoryBandishes.size - 1).coerceAtLeast(0))
+    var showLegendDialog by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         // Clean Raag Header: Back arrow, Raag Name + Level, and Sa tonic chip
@@ -924,6 +943,16 @@ private fun RaagFocusedDetailScreen(
                             )
                         }
                     }
+                    IconButton(
+                        onClick = { showLegendDialog = true },
+                        modifier = Modifier.testTag("notation_legend_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.HelpOutline,
+                            contentDescription = if (isMr) "स्वरलिपी चिन्हे" else "Notation legend",
+                            tint = ext.secondaryInk
+                        )
+                    }
                     SaTonicSelectorChip(
                         selectedTonic = saTonic,
                         label = strings.saTonicLabel,
@@ -931,664 +960,368 @@ private fun RaagFocusedDetailScreen(
                         onSelectTonic = onSelectTonic
                     )
                 }
-                HorizontalDivider(color = ext.hairline)
-            }
-        }
 
-        LazyColumn(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            // Section 1: Raag Info
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RaagSectionHeader(
-                        title = if (isMr) "राग माहिती" else "Raag Info"
-                    )
-                    ManuscriptCard {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                RaagInlineFact(
-                                    label = if (isMr) "थाट" else "Thaat",
-                                    value = facts.thaat,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                RaagInlineFact(
-                                    label = if (isMr) "जाती" else "Jaati",
-                                    value = facts.jaati,
-                                    modifier = Modifier.weight(1f)
-                                )
+                PrimaryTabRow(
+                    selectedTabIndex = selectedDetailTab,
+                    containerColor = ext.card,
+                    contentColor = ext.ink,
+                    divider = { HorizontalDivider(color = ext.hairline) }
+                ) {
+                    Tab(
+                        selected = selectedDetailTab == 0,
+                        onClick = {
+                            if (selectedDetailTab != 0) {
+                                onStopAudio()
+                                selectedDetailTab = 0
                             }
-                            HorizontalDivider(color = ext.hairline)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
-                            ) {
-                                RaagInlineFact(
-                                    label = if (isMr) "वादी" else "Vadi",
-                                    value = facts.vadi,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                RaagInlineFact(
-                                    label = if (isMr) "संवादी" else "Samvadi",
-                                    value = facts.samvadi,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            HorizontalDivider(color = ext.hairline)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 18.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RaagInlineFact(
-                                    label = if (isMr) "गायन समय" else "Singing Time",
-                                    value = facts.singingTime,
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                            if (facts.extraNote.isNotBlank()) {
-                                HorizontalDivider(color = ext.hairline)
-                                Text(
-                                    text = facts.extraNote,
-                                    style = if (isMr) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyMedium,
-                                    color = ext.secondaryInk,
-                                    modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Section 2: Aaroh, Avroh & Pakad
-            val phraseSections = listOf(
-                Triple("aroh_${raag.id}", strings.arohTitle, aroh),
-                Triple("avroh_${raag.id}", strings.avrohTitle, avroh),
-                Triple("pakad_${raag.id}", strings.pakadTitle, pakad)
-            ).filter { it.third.isNotEmpty() }
-
-            if (phraseSections.isNotEmpty()) {
-                item {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RaagSectionHeader(
-                            title = if (isMr) "आरोह, अवरोह आणि पकड" else "Aaroh, Avroh & Pakad"
-                        )
-                        ManuscriptCard {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                if (vadiMatcher != null || samvadiMatcher != null) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 18.dp, vertical = 10.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (vadiMatcher != null) {
-                                            SwaraRoleLegendPill(
-                                                label = if (isMr) "वादी" else "Vadi",
-                                                containerColor = ext.saffronContainer,
-                                                borderColor = ext.saffronToday
-                                            )
-                                        }
-                                        if (samvadiMatcher != null) {
-                                            SwaraRoleLegendPill(
-                                                label = if (isMr) "संवादी" else "Samvadi",
-                                                containerColor = ext.slateContainer,
-                                                borderColor = ext.slateInfo
-                                            )
-                                        }
-                                    }
-                                    HorizontalDivider(color = ext.hairline)
-                                }
-                                phraseSections.forEachIndexed { idx, (streamId, title, tokens) ->
-                                    if (idx > 0) {
-                                        HorizontalDivider(color = ext.hairline)
-                                    }
-                                    val highlightRoles = streamId.startsWith("aroh_") || streamId.startsWith("avroh_")
-                                    RaagPhraseRow(
-                                        streamId = streamId,
-                                        title = title,
-                                        tokens = tokens,
-                                        language = language,
-                                        playbackState = playbackState,
-                                        strings = strings,
-                                        vadiMatcher = if (highlightRoles) vadiMatcher else null,
-                                        samvadiMatcher = if (highlightRoles) samvadiMatcher else null,
-                                        onPlaySequence = { onPlaySwaraTokens(streamId, tokens, true) },
-                                        onStop = onStopAudio,
-                                        onPlaySingleToken = { onPlaySingleSwara(it, streamId) }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // Section 3: Compositions across the 7 Hindustani forms
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RaagSectionHeader(
-                        title = if (isMr) "रचना" else "Compositions",
-                        countBadge = if (bandishes.isNotEmpty()) "${bandishes.size}" else null
-                    )
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CompositionCategory.entries.forEach { category ->
-                            val selected = category == selectedCategory
-                            val hasItems = !bandishesByCategory[category].isNullOrEmpty()
-                            Surface(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(50))
-                                    .clickable {
-                                        onStopAudio()
-                                        selectedCategory = category
-                                        selectedBandishIndex = 0
-                                    }
-                                    .testTag("raag_comp_cat_${category.name.lowercase()}"),
-                                shape = RoundedCornerShape(50),
-                                color = when {
-                                    selected -> ext.canvasChipSelectedContainer
-                                    hasItems -> ext.canvasChipContainer
-                                    else -> ext.canvasChipContainer.copy(alpha = 0.55f)
-                                },
-                                border = BorderStroke(
-                                    width = 1.dp,
-                                    color = when {
-                                        selected -> ext.canvasChipSelectedBorder
-                                        hasItems -> ext.canvasChipBorder
-                                        else -> ext.canvasChipBorder.copy(alpha = 0.45f)
-                                    }
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    if (hasItems && !selected) {
-                                        Surface(
-                                            shape = CircleShape,
-                                            color = ext.accent,
-                                            modifier = Modifier.size(6.dp)
-                                        ) {}
-                                    }
-                                    Text(
-                                        text = category.localizedLabel(language),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = if (selected || hasItems) FontWeight.SemiBold else FontWeight.Normal,
-                                        color = when {
-                                            selected -> ext.canvasChipSelectedLabel
-                                            hasItems -> ext.canvasChipLabel
-                                            else -> ext.canvasChipLabel.copy(alpha = 0.62f)
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (categoryBandishes.isEmpty()) {
-                        ManuscriptCard {
+                        },
+                        text = {
                             Text(
-                                text = if (isMr) {
-                                    "${raagCleanName(raag, language)} साठी ${selectedCategory.labelMr} अद्याप जोडलेले नाही."
-                                } else {
-                                    "No ${selectedCategory.labelEn} added for ${raagCleanName(raag, language)} yet."
-                                },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = ext.secondaryInk,
-                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)
+                                text = if (isMr) "राग माहिती" else "Raag Info",
+                                fontWeight = if (selectedDetailTab == 0) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                        }
-                    } else {
-                        if (categoryBandishes.size > 1) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                categoryBandishes.forEachIndexed { idx, item ->
-                                    val selected = idx == safeBandishIndex
-                                    Surface(
-                                        modifier = Modifier
-                                            .minimumInteractiveComponentSize()
-                                            .clip(RoundedCornerShape(50))
-                                            .clickable {
-                                                onStopAudio()
-                                                selectedBandishIndex = idx
-                                            }
-                                            .testTag("bandish_select_$idx"),
-                                        shape = RoundedCornerShape(50),
-                                        color = if (selected) {
-                                            ext.canvasChipSelectedContainer
-                                        } else {
-                                            ext.canvasChipContainer
-                                        },
-                                        border = BorderStroke(
-                                            width = 1.dp,
-                                            color = if (selected) {
-                                                ext.canvasChipSelectedBorder
-                                            } else {
-                                                ext.canvasChipBorder
-                                            }
-                                        )
-                                    ) {
-                                        Text(
-                                            text = "${idx + 1}. ${item.title}",
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                                            color = if (selected) {
-                                                ext.canvasChipSelectedLabel
-                                            } else {
-                                                ext.canvasChipLabel
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                        )
-                                    }
-                                }
+                        },
+                        modifier = Modifier.testTag("raag_tab_info")
+                    )
+                    Tab(
+                        selected = selectedDetailTab == 1,
+                        onClick = {
+                            if (selectedDetailTab != 1) {
+                                onStopAudio()
+                                selectedDetailTab = 1
                             }
-                        }
-
-                        val bandish = categoryBandishes[safeBandishIndex]
-                        val compStreamId = "bandish_${bandish.id}"
-                        val bandishLaya = bandish.layaTag
-                        var includeTablaCue by remember(bandish.id) { mutableStateOf(true) }
-                        val isAnyBandishStreamActive = playbackState.isPlaying &&
-                            (playbackState.activeStreamId == compStreamId ||
-                                playbackState.activeStreamId?.startsWith("bandish_sec_${bandish.id}_") == true ||
-                                playbackState.activeStreamId?.startsWith("bandish_cell_${bandish.id}_") == true)
-                        val isFullPlaying = playbackState.isPlaying && playbackState.activeStreamId == compStreamId
-                        val activeCellIdx = if (isAnyBandishStreamActive) playbackState.activeMatraIndex else -1
-                        val hasNotation = bandish.sections.isNotEmpty()
-                        val fullTokens = remember(bandish, includeTablaCue) {
-                            buildPlaybackTokensForBandish(bandish, bandishLaya, includeTablaCue = includeTablaCue)
-                        }
-                        val metaLine = remember(bandish, language) {
-                            listOfNotNull(
-                                bandish.taal.takeIf { it.isNotBlank() },
-                                bandish.layaTag.localizedLabel(language)
-                            ).joinToString(" · ")
-                        }
-
-                        ManuscriptCard {
-                            Column(
-                                modifier = Modifier.padding(18.dp),
-                                verticalArrangement = Arrangement.spacedBy(14.dp)
-                            ) {
-                                // Clean composition header: Title + Taal/Laya line + Play button
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Text(
-                                            text = bandish.title,
-                                            style = MaterialTheme.typography.titleLarge,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = ext.ink
-                                        )
-                                        if (metaLine.isNotBlank()) {
-                                            Text(
-                                                text = metaLine,
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = ext.secondaryInk
-                                            )
-                                        }
-                                    }
-
-                                    if (fullTokens.isNotEmpty()) {
-                                        Spacer(Modifier.width(8.dp))
-                                        IconButton(
-                                            onClick = {
-                                                if (isFullPlaying) {
-                                                    onStopAudio()
-                                                } else {
-                                                    onPlaySwaraTokens(compStreamId, fullTokens, true)
-                                                }
-                                            },
-                                            modifier = Modifier.testTag("play_bandish_${bandish.id}")
-                                        ) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = if (isFullPlaying) ext.ink else MaterialTheme.colorScheme.primary,
-                                                modifier = Modifier.size(40.dp)
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = if (isFullPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                                        contentDescription = if (isFullPlaying) strings.stopPreview else strings.playPreview,
-                                                        tint = if (isFullPlaying) {
-                                                            if (ext.isDarkCardTheme) ext.canvas else Color.White
-                                                        } else {
-                                                            MaterialTheme.colorScheme.onPrimary
-                                                        },
-                                                        modifier = Modifier.size(22.dp)
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (hasNotation) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        val tanpuraActive = playbackState.isTanpuraPlaying
-                                        Surface(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .minimumInteractiveComponentSize()
-                                                .clip(RoundedCornerShape(50))
-                                                .clickable(onClick = onToggleTanpura)
-                                                .testTag("bandish_tanpura_toggle"),
-                                            shape = RoundedCornerShape(50),
-                                            color = if (tanpuraActive) ext.saffronContainer else ext.tint,
-                                            border = BorderStroke(
-                                                width = 1.dp,
-                                                color = if (tanpuraActive) ext.saffronToday else ext.hairline
-                                            )
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.GraphicEq,
-                                                    contentDescription = null,
-                                                    tint = if (tanpuraActive) ext.saffronToday else ext.secondaryInk,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = if (isMr) {
-                                                        if (tanpuraActive) "तानपुरा चालू" else "तानपुरा"
-                                                    } else {
-                                                        if (tanpuraActive) "Tanpura On" else "Tanpura"
-                                                    },
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = if (tanpuraActive) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (tanpuraActive) ext.saffronToday else ext.ink,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-
-                                        Surface(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .minimumInteractiveComponentSize()
-                                                .clip(RoundedCornerShape(50))
-                                                .clickable {
-                                                    val nextTabla = !includeTablaCue
-                                                    includeTablaCue = nextTabla
-                                                    val activeId = playbackState.activeStreamId
-                                                    if (playbackState.isPlaying && activeId == compStreamId) {
-                                                        val updatedTokens = buildPlaybackTokensForBandish(
-                                                            bandish = bandish,
-                                                            laya = bandishLaya,
-                                                            includeTablaCue = nextTabla
-                                                        )
-                                                        onPlaySwaraTokens(compStreamId, updatedTokens, true)
-                                                    } else if (playbackState.isPlaying && activeId?.startsWith("bandish_sec_${bandish.id}_") == true) {
-                                                        val secIdx = activeId.substringAfterLast("_").toIntOrNull()
-                                                        if (secIdx != null && secIdx in bandish.sections.indices) {
-                                                            val secStart = bandish.sections.take(secIdx).sumOf(::countSectionCells)
-                                                            val secTokens = buildPlaybackTokensForSection(
-                                                                section = bandish.sections[secIdx],
-                                                                laya = bandishLaya,
-                                                                startCellIndex = secStart,
-                                                                includeTablaCue = nextTabla
-                                                            )
-                                                            onPlaySwaraTokens(activeId, secTokens, true)
-                                                        }
-                                                    }
-                                                }
-                                                .testTag("bandish_tabla_toggle"),
-                                            shape = RoundedCornerShape(50),
-                                            color = if (includeTablaCue) MaterialTheme.colorScheme.secondaryContainer else ext.tint,
-                                            border = BorderStroke(
-                                                width = 1.dp,
-                                                color = if (includeTablaCue) MaterialTheme.colorScheme.secondary else ext.hairline
-                                            )
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
-                                            ) {
-                                                Icon(
-                                                    imageVector = Icons.Filled.MusicNote,
-                                                    contentDescription = null,
-                                                    tint = if (includeTablaCue) {
-                                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                                    } else {
-                                                        ext.secondaryInk
-                                                    },
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Text(
-                                                    text = if (isMr) {
-                                                        if (includeTablaCue) "तबला चालू" else "तबला बंद"
-                                                    } else {
-                                                        if (includeTablaCue) "Tabla Cue On" else "Tabla Cue Off"
-                                                    },
-                                                    style = MaterialTheme.typography.labelMedium,
-                                                    fontWeight = if (includeTablaCue) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (includeTablaCue) {
-                                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                                    } else {
-                                                        ext.ink
-                                                    },
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-
-                                val startCue = if (isMr) bandish.startNoteMr else bandish.startNoteEn
-                                if (startCue.isNotBlank()) {
-                                    Text(
-                                        text = startCue,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = ext.secondaryInk
-                                    )
-                                }
-
-                                HorizontalDivider(color = ext.hairline)
-
-                                if (hasNotation) {
-                                    var secStartOffset = 0
-                                    bandish.sections.forEachIndexed { secIdx, section ->
-                                        val currentStart = secStartOffset
-                                        secStartOffset += countSectionCells(section)
-                                        val secStreamId = "bandish_sec_${bandish.id}_$secIdx"
-                                        val isSecPlaying = playbackState.isPlaying && playbackState.activeStreamId == secStreamId
-                                        if (secIdx > 0) {
-                                            HorizontalDivider(color = ext.hairline)
-                                        }
-                                        BhatkhandeSectionGrid(
-                                            section = section,
-                                            language = language,
-                                            startCellIndex = currentStart,
-                                            activeCellIndex = activeCellIdx,
-                                            isSectionPlaying = isSecPlaying,
-                                            onPlaySection = {
-                                                if (isSecPlaying) {
-                                                    onStopAudio()
-                                                } else {
-                                                    val secTokens = buildPlaybackTokensForSection(
-                                                        section = section,
-                                                        laya = bandishLaya,
-                                                        startCellIndex = currentStart,
-                                                        includeTablaCue = includeTablaCue
-                                                    )
-                                                    onPlaySwaraTokens(secStreamId, secTokens, true)
-                                                }
-                                            },
-                                            onCellTap = { cell, cellIdx ->
-                                                val prevSemi = previousSemitoneBeforeCell(bandish, cellIdx)
-                                                val (cellTokens, _) = buildTokensForCell(
-                                                    cell = cell,
-                                                    previousSemitone = prevSemi,
-                                                    beatMs = bandishLaya.beatMs,
-                                                    beatIndex = cellIdx,
-                                                    includeTablaCue = includeTablaCue
-                                                )
-                                                onPlaySwaraTokens(
-                                                    "bandish_cell_${bandish.id}_$cellIdx",
-                                                    cellTokens,
-                                                    true
-                                                )
-                                            }
-                                        )
-                                    }
-                                } else {
-                                    val lyricsText = if (isMr) {
-                                        bandish.lyricsDevanagari
-                                    } else {
-                                        bandish.lyricsRoman.ifBlank { bandish.lyricsDevanagari }
-                                    }
-                                    Text(
-                                        text = lyricsText,
-                                        style = if (isMr) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
-                                        color = ext.ink
-                                    )
-                                }
-                            }
-                        }
-                    }
+                        },
+                        text = {
+                            Text(
+                                text = if (isMr) "रचना" else "Compositions",
+                                fontWeight = if (selectedDetailTab == 1) FontWeight.SemiBold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
+                        modifier = Modifier.testTag("raag_tab_compositions")
+                    )
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun RaagSectionHeader(
-    title: String,
-    countBadge: String? = null
-) {
-    val ext = NaadTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = ext.onCanvas
-        )
-        if (!countBadge.isNullOrBlank()) {
-            StatusBadge(
-                label = countBadge,
-                containerColor = ext.onCanvas.copy(alpha = 0.14f),
-                contentColor = ext.onCanvas
+        if (showLegendDialog) {
+            BhatkhandeLegendDialog(
+                language = language,
+                notationSystem = notationSystem,
+                onDismiss = { showLegendDialog = false }
             )
         }
+
+        if (selectedDetailTab == 0) {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                item(key = "raag_facts_open") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp)
+                        ) {
+                            RaagCanvasFact(
+                                label = if (isMr) "थाट" else "Thaat",
+                                value = facts.thaat,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("raag_fact_thaat")
+                            )
+                            RaagCanvasFact(
+                                label = if (isMr) "जाती" else "Jaati",
+                                value = facts.jaati,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("raag_fact_jaati")
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(20.dp)
+                        ) {
+                            RaagCanvasFact(
+                                label = if (isMr) "वादी" else "Vaadi",
+                                value = facts.vadi,
+                                accentDotColor = ext.saffronToday,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("raag_fact_vaadi")
+                            )
+                            RaagCanvasFact(
+                                label = if (isMr) "संवादी" else "Samvadi",
+                                value = facts.samvadi,
+                                accentDotColor = ext.slateInfo,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .testTag("raag_fact_samvadi")
+                            )
+                        }
+                        RaagCanvasFact(
+                            label = if (isMr) "गायन समय" else "Singing time",
+                            value = facts.singingTime,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("raag_fact_singing_time")
+                        )
+                        if (facts.extraNote.isNotBlank()) {
+                            Text(
+                                text = facts.extraNote,
+                                style = if (isMr) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodySmall,
+                                color = ext.onCanvasMuted
+                            )
+                        }
+                        HorizontalDivider(color = ext.onCanvas.copy(alpha = 0.14f))
+                    }
+                }
+                item(key = "aaroh") {
+                    RaagPhraseCard(
+                        streamId = "aroh_${raag.id}",
+                        title = strings.arohTitle,
+                        tokens = aroh,
+                        language = language,
+                        notationSystem = notationSystem,
+                        playbackState = playbackState,
+                        strings = strings,
+                        vadiMatcher = vadiMatcher,
+                        samvadiMatcher = samvadiMatcher,
+                        onPlaySequence = { onPlaySwaraTokens("aroh_${raag.id}", aroh, true) },
+                        onStop = onStopAudio,
+                        onPlaySingleToken = { onPlaySingleSwara(it, "aroh_${raag.id}") }
+                    )
+                }
+                item(key = "avroh") {
+                    RaagPhraseCard(
+                        streamId = "avroh_${raag.id}",
+                        title = strings.avrohTitle,
+                        tokens = avroh,
+                        language = language,
+                        notationSystem = notationSystem,
+                        playbackState = playbackState,
+                        strings = strings,
+                        vadiMatcher = vadiMatcher,
+                        samvadiMatcher = samvadiMatcher,
+                        onPlaySequence = { onPlaySwaraTokens("avroh_${raag.id}", avroh, true) },
+                        onStop = onStopAudio,
+                        onPlaySingleToken = { onPlaySingleSwara(it, "avroh_${raag.id}") }
+                    )
+                }
+                item(key = "pakad") {
+                    RaagPhraseCard(
+                        streamId = "pakad_${raag.id}",
+                        title = strings.pakadTitle,
+                        tokens = pakad,
+                        language = language,
+                        notationSystem = notationSystem,
+                        playbackState = playbackState,
+                        strings = strings,
+                        vadiMatcher = vadiMatcher,
+                        samvadiMatcher = samvadiMatcher,
+                        onPlaySequence = { onPlaySwaraTokens("pakad_${raag.id}", pakad, true) },
+                        onStop = onStopAudio,
+                        onPlaySingleToken = { onPlaySingleSwara(it, "pakad_${raag.id}") }
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(
+                    items = CompositionCategory.entries,
+                    key = { it.name }
+                ) { category ->
+                    val itemsForCategory = bandishesByCategory[category].orEmpty()
+                    val isExpanded = expandedCategories[category] == true
+                    val chevronRotation by animateFloatAsState(
+                        targetValue = if (isExpanded) 180f else 0f,
+                        label = "comp_cat_chevron"
+                    )
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    val nextExpanded = !isExpanded
+                                    if (!nextExpanded) {
+                                        val activeId = playbackState.activeStreamId
+                                        if (activeId != null && itemsForCategory.any { b ->
+                                                activeId == "bandish_${b.id}" ||
+                                                    activeId.startsWith("bandish_sec_${b.id}_") ||
+                                                    activeId.startsWith("bandish_cell_${b.id}_")
+                                            }
+                                        ) {
+                                            onStopAudio()
+                                        }
+                                    }
+                                    expandedCategories[category] = nextExpanded
+                                }
+                                .padding(horizontal = 4.dp, vertical = 10.dp)
+                                .testTag("raag_comp_cat_${category.name.lowercase()}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Text(
+                                    text = category.localizedLabel(language),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ext.onCanvas,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                StatusBadge(
+                                    label = "${itemsForCategory.size}",
+                                    containerColor = if (itemsForCategory.isNotEmpty()) {
+                                        ext.canvasChipSelectedContainer
+                                    } else {
+                                        ext.canvasChipContainer
+                                    },
+                                    contentColor = if (itemsForCategory.isNotEmpty()) {
+                                        ext.canvasChipSelectedLabel
+                                    } else {
+                                        ext.onCanvasMuted
+                                    }
+                                )
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (isExpanded) {
+                                    if (isMr) "बंद करा" else "Collapse"
+                                } else {
+                                    if (isMr) "उघडा" else "Expand"
+                                },
+                                tint = if (itemsForCategory.isNotEmpty() || isExpanded) {
+                                    ext.onCanvas
+                                } else {
+                                    ext.onCanvasMuted
+                                },
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .rotate(chevronRotation)
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = isExpanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp, bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                if (itemsForCategory.isEmpty()) {
+                                    ManuscriptCard {
+                                        Text(
+                                            text = if (isMr) {
+                                                "${raagCleanName(raag, language)} साठी ${category.labelMr} अद्याप जोडलेले नाही."
+                                            } else {
+                                                "No ${category.labelEn} added for ${raagCleanName(raag, language)} yet."
+                                            },
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = ext.secondaryInk,
+                                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)
+                                        )
+                                    }
+                                } else {
+                                    itemsForCategory.forEach { bandish ->
+                                        ManuscriptCard {
+                                            RaagCompositionItemContent(
+                                                bandish = bandish,
+                                                language = language,
+                                                notationSystem = notationSystem,
+                                                playbackState = playbackState,
+                                                strings = strings,
+                                                onPlaySwaraTokens = onPlaySwaraTokens,
+                                                onStopAudio = onStopAudio
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = ext.onCanvas.copy(alpha = 0.14f))
+                    }
+                }
+            }
+        }
     }
 }
 
 @Composable
-private fun RaagInlineFact(
+private fun RaagCanvasFact(
     label: String,
     value: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    accentDotColor: Color? = null
 ) {
     val ext = NaadTheme.colors
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = ext.secondaryInk
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = ext.ink
-        )
-    }
-}
-
-@Composable
-private fun SwaraRoleLegendPill(
-    label: String,
-    containerColor: Color,
-    borderColor: Color
-) {
-    val ext = NaadTheme.colors
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = containerColor,
-        border = BorderStroke(1.dp, borderColor)
-    ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Surface(
-                shape = CircleShape,
-                color = borderColor,
-                modifier = Modifier.size(6.dp)
-            ) {}
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = ext.ink
+                style = MaterialTheme.typography.labelMedium,
+                color = ext.onCanvasMuted
             )
+            if (accentDotColor != null) {
+                Surface(
+                    shape = CircleShape,
+                    color = accentDotColor,
+                    modifier = Modifier.size(7.dp)
+                ) {}
+            }
         }
+        Text(
+            text = value.ifBlank { "—" },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = ext.onCanvas
+        )
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RaagPhraseRow(
+private fun RaagPhraseCard(
     streamId: String,
     title: String,
     tokens: List<SwaraToken>,
     language: NaadLanguage,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     playbackState: PlaybackState,
     strings: NaadStrings,
     vadiMatcher: SwaraMatcher? = null,
@@ -1599,15 +1332,16 @@ private fun RaagPhraseRow(
 ) {
     val ext = NaadTheme.colors
     val isThisPlaying = playbackState.isPlaying && playbackState.activeStreamId == streamId
+    var previewNotation by remember(streamId, notationSystem) { mutableStateOf(notationSystem) }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1615,47 +1349,485 @@ private fun RaagPhraseRow(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = ext.ink,
+                color = ext.onCanvas,
                 modifier = Modifier.weight(1f)
             )
-            Surface(
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(50))
-                    .clickable { if (isThisPlaying) onStop() else onPlaySequence() }
-                    .testTag("play_notation_$streamId"),
-                shape = RoundedCornerShape(50),
-                color = if (isThisPlaying) ext.ink else MaterialTheme.colorScheme.primaryContainer
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+            if (tokens.isNotEmpty()) {
+                Surface(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(50))
+                        .clickable { if (isThisPlaying) onStop() else onPlaySequence() }
+                        .testTag("play_notation_$streamId"),
+                    shape = RoundedCornerShape(50),
+                    color = if (isThisPlaying) ext.ink else ext.canvasChipContainer,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isThisPlaying) ext.ink else ext.canvasChipBorder
+                    )
                 ) {
-                    Icon(
-                        imageVector = if (isThisPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                        contentDescription = if (isThisPlaying) strings.stopPreview else strings.playPreview,
-                        tint = if (isThisPlaying) {
-                            if (ext.isDarkCardTheme) ext.canvas else Color.White
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        },
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = if (isThisPlaying) strings.stopPreview else strings.playPreview,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isThisPlaying) {
-                            if (ext.isDarkCardTheme) ext.canvas else Color.White
-                        } else {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        }
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (isThisPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                            contentDescription = if (isThisPlaying) strings.stopPreview else strings.playPreview,
+                            tint = if (isThisPlaying) {
+                                if (ext.isDarkCardTheme) ext.canvas else Color.White
+                            } else {
+                                ext.canvasChipLabel
+                            },
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = if (isThisPlaying) strings.stopPreview else strings.playPreview,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isThisPlaying) {
+                                if (ext.isDarkCardTheme) ext.canvas else Color.White
+                            } else {
+                                ext.canvasChipLabel
+                            }
+                        )
+                    }
                 }
             }
         }
 
+        ManuscriptCard {
+            if (tokens.isEmpty()) {
+                Text(
+                    text = "—",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ext.ink,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                )
+            } else {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    RaagPhraseRow(
+                        streamId = streamId,
+                        tokens = tokens,
+                        language = language,
+                        notationSystem = previewNotation,
+                        playbackState = playbackState,
+                        vadiMatcher = vadiMatcher,
+                        samvadiMatcher = samvadiMatcher,
+                        onPlaySingleToken = onPlaySingleToken
+                    )
+                    HorizontalDivider(
+                        color = ext.hairline,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.Start,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        NotationViewButton(
+                            notationSystem = previewNotation,
+                            language = language,
+                            onToggle = {
+                                previewNotation = if (previewNotation == NotationSystem.BHATKHANDE) {
+                                    NotationSystem.PALUSKAR
+                                } else {
+                                    NotationSystem.BHATKHANDE
+                                }
+                            },
+                            onCanvasStyle = false
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RaagCompositionItemContent(
+    bandish: BandishComposition,
+    language: NaadLanguage,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    playbackState: PlaybackState,
+    strings: NaadStrings,
+    onPlaySwaraTokens: (String, List<SwaraToken>, Boolean) -> Unit,
+    onStopAudio: () -> Unit
+) {
+    val ext = NaadTheme.colors
+    val isMr = language == NaadLanguage.MR
+    val compStreamId = "bandish_${bandish.id}"
+    val category = remember(bandish) { bandish.compositionCategory() }
+    var selectedBpm by remember(bandish.id) { mutableIntStateOf(category.defaultBpm) }
+    var speedMenuExpanded by remember { mutableStateOf(false) }
+    var previewNotation by remember(bandish.id, notationSystem) { mutableStateOf(notationSystem) }
+
+    val isAnyBandishStreamActive = playbackState.isPlaying &&
+        (playbackState.activeStreamId == compStreamId ||
+            playbackState.activeStreamId?.startsWith("bandish_sec_${bandish.id}_") == true ||
+            playbackState.activeStreamId?.startsWith("bandish_cell_${bandish.id}_") == true)
+    val isFullPlaying = playbackState.isPlaying && playbackState.activeStreamId == compStreamId
+    val activeCellIdx = if (isAnyBandishStreamActive) playbackState.activeMatraIndex else -1
+    val hasNotation = bandish.sections.isNotEmpty()
+    val fullTokens = remember(bandish, selectedBpm) {
+        buildPlaybackTokensForBandish(bandish, bpm = selectedBpm, includeTablaCue = true)
+    }
+    val metaLine = remember(bandish, selectedBpm) {
+        listOfNotNull(
+            bandish.taal.takeIf { it.isNotBlank() },
+            "$selectedBpm BPM"
+        ).joinToString(" · ")
+    }
+
+    val applySpeed: (Int) -> Unit = { newBpm ->
+        val clamped = newBpm.coerceIn(15, 240)
+        selectedBpm = clamped
+        val activeId = playbackState.activeStreamId
+        if (playbackState.isPlaying && activeId == compStreamId) {
+            val updatedTokens = buildPlaybackTokensForBandish(
+                bandish = bandish,
+                bpm = clamped,
+                includeTablaCue = true
+            )
+            onPlaySwaraTokens(compStreamId, updatedTokens, true)
+        } else if (playbackState.isPlaying && activeId?.startsWith("bandish_sec_${bandish.id}_") == true) {
+            val secIdx = activeId.substringAfterLast("_").toIntOrNull()
+            if (secIdx != null && secIdx in bandish.sections.indices) {
+                val secStart = bandish.sections.take(secIdx).sumOf(::countSectionCells)
+                val secTokens = buildPlaybackTokensForSection(
+                    section = bandish.sections[secIdx],
+                    bpm = clamped,
+                    startCellIndex = secStart,
+                    includeTablaCue = true
+                )
+                onPlaySwaraTokens(activeId, secTokens, true)
+            }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Composition Title Band spanning the top of the card
+        Surface(
+            color = MaterialTheme.colorScheme.primaryContainer,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = bandish.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                    if (metaLine.isNotBlank()) {
+                        Text(
+                            text = metaLine,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
+                        )
+                    }
+                }
+
+                if (fullTokens.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    IconButton(
+                        onClick = {
+                            if (isFullPlaying) {
+                                onStopAudio()
+                            } else {
+                                onPlaySwaraTokens(compStreamId, fullTokens, true)
+                            }
+                        },
+                        modifier = Modifier.testTag("play_bandish_${bandish.id}")
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = if (isFullPlaying) ext.ink else MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = if (isFullPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                    contentDescription = if (isFullPlaying) strings.stopPreview else strings.playPreview,
+                                    tint = if (isFullPlaying) {
+                                        if (ext.isDarkCardTheme) ext.canvas else Color.White
+                                    } else {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    },
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HorizontalDivider(color = ext.hairline)
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (hasNotation) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Speed,
+                            contentDescription = null,
+                            tint = ext.secondaryInk,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (isMr) "गती" else "Speed",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = ext.secondaryInk
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                val step = if (selectedBpm <= 40) 5 else 10
+                                applySpeed(selectedBpm - step)
+                            },
+                            enabled = selectedBpm > 15,
+                            modifier = Modifier.testTag("bandish_speed_down_${bandish.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Remove,
+                                contentDescription = if (isMr) "गती कमी करा" else "Decrease speed",
+                                tint = if (selectedBpm > 15) ext.ink else ext.secondaryInk.copy(alpha = 0.4f)
+                            )
+                        }
+
+                        Box {
+                            Surface(
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { speedMenuExpanded = true }
+                                    .testTag("bandish_speed_pill_${bandish.id}"),
+                                shape = RoundedCornerShape(50),
+                                color = ext.tint,
+                                border = BorderStroke(1.dp, ext.hairline)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "$selectedBpm BPM",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ext.ink,
+                                        maxLines = 1
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Filled.KeyboardArrowDown,
+                                        contentDescription = if (isMr) "गती निवडा" else "Select speed preset",
+                                        tint = ext.secondaryInk,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+
+                            DropdownMenu(
+                                expanded = speedMenuExpanded,
+                                onDismissRequest = { speedMenuExpanded = false }
+                            ) {
+                                val presets = listOf(
+                                    20 to if (isMr) "२० BPM · विलंबित" else "20 BPM · Vilambit",
+                                    60 to if (isMr) "६० BPM · ध्रुपद / धमार" else "60 BPM · Dhrupad / Dhamar",
+                                    120 to if (isMr) "१२० BPM · द्रुत / सरगम / लक्षण" else "120 BPM · Dhrut / Sargam / Lakshan",
+                                    175 to if (isMr) "१७५ BPM · तराणा" else "175 BPM · Tarana"
+                                )
+                                presets.forEach { (presetBpm, label) ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = label,
+                                                fontWeight = if (selectedBpm == presetBpm) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            speedMenuExpanded = false
+                                            applySpeed(presetBpm)
+                                        }
+                                    )
+                                }
+                            }
+                        }
+
+                        IconButton(
+                            onClick = {
+                                val step = if (selectedBpm < 40) 5 else 10
+                                applySpeed(selectedBpm + step)
+                            },
+                            enabled = selectedBpm < 240,
+                            modifier = Modifier.testTag("bandish_speed_up_${bandish.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = if (isMr) "गती वाढवा" else "Increase speed",
+                                tint = if (selectedBpm < 240) ext.ink else ext.secondaryInk.copy(alpha = 0.4f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            val rawStartCue = if (isMr) bandish.startNoteMr else bandish.startNoteEn
+            val startCue = remember(rawStartCue, previewNotation) {
+                formatNotationStartCue(rawStartCue, previewNotation)
+            }
+            if (hasNotation || startCue.isNotBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (startCue.isNotBlank()) {
+                        Text(
+                            text = startCue,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk,
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    if (hasNotation) {
+                        NotationViewButton(
+                            notationSystem = previewNotation,
+                            language = language,
+                            onToggle = {
+                                previewNotation = if (previewNotation == NotationSystem.BHATKHANDE) {
+                                    NotationSystem.PALUSKAR
+                                } else {
+                                    NotationSystem.BHATKHANDE
+                                }
+                            },
+                            onCanvasStyle = false
+                        )
+                    }
+                }
+                HorizontalDivider(color = ext.hairline)
+            }
+
+            if (hasNotation) {
+                var secStartOffset = 0
+                bandish.sections.forEachIndexed { secIdx, section ->
+                    val currentStart = secStartOffset
+                    secStartOffset += countSectionCells(section)
+                    val secStreamId = "bandish_sec_${bandish.id}_$secIdx"
+                    val isSecPlaying = playbackState.isPlaying && playbackState.activeStreamId == secStreamId
+                    if (secIdx > 0) {
+                        HorizontalDivider(color = ext.hairline)
+                    }
+                    BhatkhandeSectionGrid(
+                        section = section,
+                        language = language,
+                        notationSystem = previewNotation,
+                        startCellIndex = currentStart,
+                        activeCellIndex = activeCellIdx,
+                        isSectionPlaying = isSecPlaying,
+                        onPlaySection = {
+                            if (isSecPlaying) {
+                                onStopAudio()
+                            } else {
+                                val secTokens = buildPlaybackTokensForSection(
+                                    section = section,
+                                    bpm = selectedBpm,
+                                    startCellIndex = currentStart,
+                                    includeTablaCue = true
+                                )
+                                onPlaySwaraTokens(secStreamId, secTokens, true)
+                            }
+                        },
+                        onCellTap = { cell, cellIdx ->
+                            val prevSemi = previousSemitoneBeforeCell(bandish, cellIdx)
+                            val (cellTokens, _) = buildTokensForCell(
+                                cell = cell,
+                                previousSemitone = prevSemi,
+                                beatMs = beatMsForBpm(selectedBpm),
+                                beatIndex = cellIdx,
+                                includeTablaCue = true
+                            )
+                            onPlaySwaraTokens(
+                                "bandish_cell_${bandish.id}_$cellIdx",
+                                cellTokens,
+                                true
+                            )
+                        }
+                    )
+                }
+            } else {
+                val lyricsText = if (isMr) {
+                    bandish.lyricsDevanagari
+                } else {
+                    bandish.lyricsRoman.ifBlank { bandish.lyricsDevanagari }
+                }
+                Text(
+                    text = lyricsText,
+                    style = if (isMr) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
+                    color = ext.ink
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RaagPhraseRow(
+    streamId: String,
+    tokens: List<SwaraToken>,
+    language: NaadLanguage,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    playbackState: PlaybackState,
+    vadiMatcher: SwaraMatcher? = null,
+    samvadiMatcher: SwaraMatcher? = null,
+    onPlaySingleToken: (SwaraToken) -> Unit
+) {
+    val ext = NaadTheme.colors
+    val isThisPlaying = playbackState.isPlaying && playbackState.activeStreamId == streamId
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 14.dp)
+    ) {
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1710,7 +1882,8 @@ private fun RaagPhraseRow(
                             swara = bhatkhandeSwara,
                             language = language,
                             color = textColor,
-                            fontSize = if (language == NaadLanguage.MR) 16.sp else 15.sp
+                            fontSize = if (language == NaadLanguage.MR) 16.sp else 15.sp,
+                            notationSystem = notationSystem
                         )
                     }
                 }

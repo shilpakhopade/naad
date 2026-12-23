@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.NaadLanguage
 import com.example.model.NaadThemePalette
+import com.example.model.NotationSystem
 import com.example.model.SaTonic
 import com.example.model.UserRole
 import kotlinx.coroutines.flow.Flow
@@ -22,7 +23,7 @@ data class ServerAppConfig(
     val featuredRaagId: String = "",
     val announcement: String = "",
     val activeExamTerm: String = "",
-    val defaultSaTonic: String = SaTonic.C.name,
+    val defaultSaTonic: String = SaTonic.G_SHARP.name,
     val lastSyncedMs: Long = 0L
 )
 
@@ -32,7 +33,8 @@ data class NaadUserPreferences(
     val themePalette: NaadThemePalette = NaadThemePalette.ROYAL_PURPLE_GOLD,
     val language: NaadLanguage = NaadLanguage.EN,
     val showRomanTransliteration: Boolean = false,
-    val saTonic: SaTonic = SaTonic.C,
+    val saTonic: SaTonic = SaTonic.G_SHARP,
+    val notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     val activeStudentId: String = "stu_ananya",
     val activeParentChildId: String = "stu_ananya",
     val lastBackupEpochMs: Long = 0L,
@@ -47,6 +49,7 @@ class NaadPreferencesStore(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val SHOW_ROMAN = booleanPreferencesKey("show_roman")
         val SA_TONIC = stringPreferencesKey("sa_tonic")
+        val NOTATION_SYSTEM = stringPreferencesKey("notation_system")
         val ACTIVE_STUDENT_ID = stringPreferencesKey("active_student_id")
         val ACTIVE_PARENT_CHILD_ID = stringPreferencesKey("active_parent_child_id")
         val LAST_BACKUP_MS = longPreferencesKey("last_backup_ms")
@@ -71,7 +74,8 @@ class NaadPreferencesStore(private val context: Context) {
                 ?: NaadThemePalette.ROYAL_PURPLE_GOLD,
             language = NaadLanguage.fromName(prefs[Keys.LANGUAGE]),
             showRomanTransliteration = prefs[Keys.SHOW_ROMAN] ?: false,
-            saTonic = SaTonic.fromName(prefs[Keys.SA_TONIC] ?: SaTonic.C.name),
+            saTonic = SaTonic.fromName(prefs[Keys.SA_TONIC] ?: SaTonic.G_SHARP.name),
+            notationSystem = NotationSystem.fromName(prefs[Keys.NOTATION_SYSTEM]),
             activeStudentId = prefs[Keys.ACTIVE_STUDENT_ID] ?: "stu_ananya",
             activeParentChildId = prefs[Keys.ACTIVE_PARENT_CHILD_ID] ?: "stu_ananya",
             lastBackupEpochMs = prefs[Keys.LAST_BACKUP_MS] ?: 0L,
@@ -80,7 +84,7 @@ class NaadPreferencesStore(private val context: Context) {
                 featuredRaagId = prefs[Keys.SERVER_FEATURED_RAAG_ID].orEmpty(),
                 announcement = prefs[Keys.SERVER_ANNOUNCEMENT].orEmpty(),
                 activeExamTerm = prefs[Keys.SERVER_ACTIVE_EXAM_TERM].orEmpty(),
-                defaultSaTonic = prefs[Keys.SERVER_DEFAULT_SA_TONIC] ?: SaTonic.C.name,
+                defaultSaTonic = prefs[Keys.SERVER_DEFAULT_SA_TONIC] ?: SaTonic.G_SHARP.name,
                 lastSyncedMs = prefs[Keys.SERVER_LAST_SYNC_MS] ?: 0L
             )
         )
@@ -111,6 +115,10 @@ class NaadPreferencesStore(private val context: Context) {
 
     suspend fun setSaTonic(tonic: SaTonic) {
         context.naadDataStore.edit { it[Keys.SA_TONIC] = tonic.name }
+    }
+
+    suspend fun setNotationSystem(system: NotationSystem) {
+        context.naadDataStore.edit { it[Keys.NOTATION_SYSTEM] = system.name }
     }
 
     suspend fun setActiveStudentId(studentId: String) {

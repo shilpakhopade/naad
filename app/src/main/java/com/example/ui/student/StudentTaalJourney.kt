@@ -67,8 +67,10 @@ import com.example.audio.TaalMatra
 import com.example.data.local.AbgmvLevelEntity
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
+import com.example.model.NotationSystem
 import com.example.ui.components.GuestDisclaimerBanner
 import com.example.ui.components.ManuscriptCard
+import com.example.ui.components.NotationViewButton
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.localizedName
 import com.example.ui.components.localizedTitle
@@ -156,6 +158,8 @@ fun StudentTaalJourney(
     strings: NaadStrings,
     onBackToHome: () -> Unit,
     modifier: Modifier = Modifier,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {},
     isGuest: Boolean = false,
     onPromptSignIn: (String?) -> Unit = {}
 ) {
@@ -289,7 +293,7 @@ fun StudentTaalJourney(
                 Text(
                     text = summaryText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = ext.secondaryInk,
+                    color = ext.onCanvasMuted,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 )
             }
@@ -335,6 +339,7 @@ fun StudentTaalJourney(
                                     taal = taal,
                                     levelName = taalLevelName(taal.levelOrder, orderedLevels, language),
                                     language = language,
+                                    notationSystem = notationSystem,
                                     expanded = isExpanded,
                                     isLocked = isLocked,
                                     onToggle = {
@@ -418,12 +423,15 @@ private fun CollapsibleTaalRow(
     taal: CurriculumItemEntity,
     levelName: String,
     language: NaadLanguage,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     expanded: Boolean,
     isLocked: Boolean = false,
     onToggle: () -> Unit
 ) {
     val ext = NaadTheme.colors
     val isMr = language == NaadLanguage.MR
+    var previewNotation by remember(taal.id, notationSystem) { mutableStateOf(notationSystem) }
+    val isPaluskar = previewNotation == NotationSystem.PALUSKAR
 
     val cleanName = remember(taal, language) { taalCleanName(taal, language) }
     val matras = remember(taal.taalBolGrid) { NotationParser.parseTaalGrid(taal.taalBolGrid) }
@@ -549,12 +557,30 @@ private fun CollapsibleTaalRow(
 
                     // Color-coded Bol & Vibhags grid
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = if (isMr) "बोल" else "Bol",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isMr) "बोल" else "Bol",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            NotationViewButton(
+                                notationSystem = previewNotation,
+                                language = language,
+                                onToggle = {
+                                    previewNotation = if (previewNotation == NotationSystem.BHATKHANDE) {
+                                        NotationSystem.PALUSKAR
+                                    } else {
+                                        NotationSystem.BHATKHANDE
+                                    }
+                                },
+                                onCanvasStyle = false
+                            )
+                        }
 
                         FlowRow(
                             modifier = Modifier.fillMaxWidth(),
@@ -563,9 +589,9 @@ private fun CollapsibleTaalRow(
                         ) {
                             vibhags.forEach { vibhag ->
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = ext.card,
-                                    border = BorderStroke(1.dp, ext.hairline)
+                                    shape = RoundedCornerShape(if (isPaluskar) 8.dp else 12.dp),
+                                    color = if (isPaluskar) Color.Transparent else ext.card,
+                                    border = if (isPaluskar) null else BorderStroke(1.dp, ext.hairline)
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
@@ -592,16 +618,12 @@ private fun CollapsibleTaalRow(
                                                 TaalAccent.BEAT -> ext.secondaryInk.copy(alpha = 0.45f)
                                             }
                                             val bolText = if (isMr) matra.bolDevanagari else matra.bolRoman
-                                            val marker = if (isMr) {
-                                                matra.vibhagMarker
-                                                    .replace("X", "×")
-                                                    .replace("0", "०")
-                                                    .replace("2", "२")
-                                                    .replace("3", "३")
-                                                    .replace("4", "४")
-                                            } else {
-                                                matra.vibhagMarker.replace("X", "×")
-                                            }
+                                            val marker = formatTaalSign(
+                                                bhatkhandeSign = matra.vibhagMarker,
+                                                matraNumber = matra.matraNumber,
+                                                notationSystem = previewNotation,
+                                                language = language
+                                            )
 
                                             Column(
                                                 modifier = Modifier
@@ -657,15 +679,30 @@ private fun CollapsibleTaalRow(
                         ) {
                             TaalLegendChip(
                                 dotColor = samColor,
-                                label = if (isMr) "सम (×)" else "Sam (×)"
+                                label = when {
+                                    isPaluskar && isMr -> "सम (१)"
+                                    isPaluskar -> "Sam (1)"
+                                    isMr -> "सम (×)"
+                                    else -> "Sam (×)"
+                                }
                             )
                             TaalLegendChip(
                                 dotColor = taaliColor,
-                                label = if (isMr) "ताली (२/३/४)" else "Taali (2, 3, 4)"
+                                label = when {
+                                    isPaluskar && isMr -> "ताली (मात्रा क्र.)"
+                                    isPaluskar -> "Taali (Beat #)"
+                                    isMr -> "ताली (२/३/४)"
+                                    else -> "Taali (2, 3, 4)"
+                                }
                             )
                             TaalLegendChip(
                                 dotColor = khaaliColor,
-                                label = if (isMr) "खाली (०)" else "Khaali (0)"
+                                label = when {
+                                    isPaluskar && isMr -> "खाली (+)"
+                                    isPaluskar -> "Khaali (+)"
+                                    isMr -> "खाली (०)"
+                                    else -> "Khaali (0)"
+                                }
                             )
                         }
                     }

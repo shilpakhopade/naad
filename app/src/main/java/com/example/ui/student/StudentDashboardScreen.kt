@@ -37,6 +37,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
@@ -206,7 +207,7 @@ fun StudentDashboardScreen(
 
     Box(
         modifier = modifier.fillMaxSize(),
-        contentAlignment = Alignment.TopCenter
+        contentAlignment = Alignment.Center
     ) {
         Column(
             modifier = Modifier
@@ -291,40 +292,44 @@ private fun StudentDashboardTileCard(
         },
         border = BorderStroke(1.dp, if (ext.isDarkCanvas && !tile.isLocked) ext.cardBorder else ext.hairline)
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 152.dp)
                 .alpha(if (tile.isLocked) 0.62f else 1f)
-                .padding(18.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            if (tile.isLocked) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = "${tile.title} locked. Sign up to unlock",
+                    tint = ext.secondaryInk.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(16.dp)
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
             ) {
                 Image(
                     painter = painterResource(id = tile.iconRes),
                     contentDescription = tile.title,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.size(52.dp)
+                    modifier = Modifier.size(56.dp)
                 )
-                Icon(
-                    imageVector = if (tile.isLocked) Icons.Filled.Lock else Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = if (tile.isLocked) "${tile.title} locked. Sign up to unlock" else null,
-                    tint = ext.secondaryInk.copy(alpha = if (tile.isLocked) 0.85f else 0.65f),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-
-            Spacer(Modifier.height(18.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = tile.title,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = ext.ink,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -332,6 +337,7 @@ private fun StudentDashboardTileCard(
                     text = tile.countLabel,
                     style = MaterialTheme.typography.labelLarge,
                     color = tile.countColor,
+                    textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

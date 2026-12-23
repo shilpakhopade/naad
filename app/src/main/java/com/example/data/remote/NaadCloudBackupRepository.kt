@@ -126,7 +126,7 @@ class NaadCloudBackupRepository(private val db: FirebaseFirestore) {
             } ?: NaadThemePalette.ROYAL_PURPLE_GOLD
             val language = NaadLanguage.fromName(snap.getString("language"))
             val showRoman = snap.getBoolean("showRoman") ?: false
-            val saTonic = SaTonic.fromName(snap.getString("saTonic") ?: SaTonic.C.firestoreSymbol)
+            val saTonic = SaTonic.fromName(snap.getString("saTonic") ?: SaTonic.G_SHARP.firestoreSymbol)
             val approvedLevel = (snap.getLong("approvedLevelOrder") ?: 1L).toInt().coerceIn(1, 7)
             val displayName = (snap.getString("displayName") ?: currentUser.displayName ?: "Naad Student")
                 .trim()

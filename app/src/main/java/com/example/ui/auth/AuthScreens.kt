@@ -377,14 +377,10 @@ fun FirstTimeOnboardingScreen(
         mutableStateOf(state.suggestedName.ifBlank { "" })
     }
     var selectedRole by remember(state.uid) { mutableStateOf(UserRole.STUDENT) }
-    var selectedLevelOrder by remember(state.uid) { mutableIntStateOf(if (state.isVerifiedAdmin) 7 else 1) }
+    var selectedLevelOrder by remember(state.uid) { mutableIntStateOf(1) }
 
-    val availableRoles = remember(state.isVerifiedAdmin) {
-        if (state.isVerifiedAdmin) {
-            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT, UserRole.ADMIN)
-        } else {
-            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT)
-        }
+    val availableRoles = remember {
+        listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT)
     }
 
     Scaffold(
@@ -507,6 +503,15 @@ fun FirstTimeOnboardingScreen(
                             text = if (isMr) "२. तुमची भूमिका निवडा" else "2. Choose Your Role",
                             style = MaterialTheme.typography.titleSmall,
                             color = ext.ink
+                        )
+                        Text(
+                            text = if (isMr) {
+                                "तुम्ही तुमची भूमिका व स्तर नंतर प्रोफाइलमध्ये बदलू शकता."
+                            } else {
+                                "You can modify your role and level later from Profile."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
                         )
                         availableRoles.forEach { role ->
                             val selected = selectedRole == role

@@ -81,6 +81,7 @@ import com.example.audio.TaalMatra
 import com.example.data.ai.GroundedQuizQuestion
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
+import com.example.model.NotationSystem
 import com.example.model.QuizCategory
 import com.example.model.QuizDifficulty
 import com.example.model.SaTonic
@@ -145,6 +146,7 @@ fun StudentStudyHubScreen(
     onSubmitQuiz: (QuizCategory, QuizDifficulty, List<GroundedQuizQuestion>, Map<Int, Int>) -> Unit,
     onResetQuiz: () -> Unit,
     modifier: Modifier = Modifier,
+    onSelectNotation: (NotationSystem) -> Unit = {},
     isGuest: Boolean = false,
     onPromptSignIn: (String?) -> Unit = {}
 ) {
@@ -178,7 +180,7 @@ fun StudentStudyHubScreen(
                 val raags = curriculum.filter { it.pillar == "RAAG" }
                 StudentRaagJourney(
                     raags = raags,
-                    levels = state.levels,
+                    levels = state.studentActiveLevels,
                     selectedRaagId = selectedRaagItemId,
                     featuredRaagId = if (isGuest) "" else state.prefs.serverConfig.featuredRaagId,
                     language = lang,
@@ -193,6 +195,8 @@ fun StudentStudyHubScreen(
                     onStopAudio = onStopAudio,
                     onSelectTonic = onSelectTonic,
                     onSaveNote = onSaveNote,
+                    notationSystem = state.prefs.notationSystem,
+                    onSelectNotation = onSelectNotation,
                     isGuest = isGuest,
                     onPromptSignIn = onPromptSignIn
                 )
@@ -200,10 +204,12 @@ fun StudentStudyHubScreen(
                 val taalItems = curriculum.filter { it.pillar == "TAALS" }
                 StudentTaalJourney(
                     taals = taalItems,
-                    levels = state.levels,
+                    levels = state.studentActiveLevels,
                     language = lang,
                     strings = strings,
                     onBackToHome = onBackToHome,
+                    notationSystem = state.prefs.notationSystem,
+                    onSelectNotation = onSelectNotation,
                     isGuest = isGuest,
                     onPromptSignIn = onPromptSignIn
                 )
@@ -211,10 +217,12 @@ fun StudentStudyHubScreen(
                 val theoryItems = curriculum.filter { it.pillar == "THEORY" }
                 StudentTheoryJourney(
                     items = theoryItems,
-                    levels = state.levels,
+                    levels = state.studentActiveLevels,
                     language = lang,
                     strings = strings,
                     onBackToHome = onBackToHome,
+                    notationSystem = state.prefs.notationSystem,
+                    onSelectNotation = onSelectNotation,
                     isGuest = isGuest,
                     onPromptSignIn = onPromptSignIn
                 )
@@ -300,7 +308,9 @@ fun StudentStudyHubScreen(
                                     onPlaySwaraTokens = onPlaySwaraTokens,
                                     onPlaySingleSwara = onPlaySingleSwara,
                                     onStopAudio = onStopAudio,
-                                    onSelectTonic = onSelectTonic
+                                    onSelectTonic = onSelectTonic,
+                                    notationSystem = state.prefs.notationSystem,
+                                    onSelectNotation = onSelectNotation
                                 )
                             }
                         }
@@ -477,7 +487,9 @@ private fun RaagPillarContent(
     onPlaySingleSwara: (SwaraToken, String) -> Unit,
     onStopAudio: () -> Unit,
     onSelectTonic: (SaTonic) -> Unit,
-    onSaveNote: (String, String) -> Unit
+    onSaveNote: (String, String) -> Unit,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     var noteDraft by remember(activeRaag?.id) { mutableStateOf(activeRaag?.studentNote.orEmpty()) }
@@ -580,7 +592,9 @@ private fun RaagPillarContent(
                             onPlaySequence = { onPlaySwaraTokens("aroh_${activeRaag.id}", aroh, true) },
                             onStop = onStopAudio,
                             onPlaySingleToken = { onPlaySingleSwara(it, "aroh_${activeRaag.id}") },
-                            onSelectTonic = onSelectTonic
+                            onSelectTonic = onSelectTonic,
+                            notationSystem = notationSystem,
+                            onSelectNotation = onSelectNotation
                         )
                     }
                 }
@@ -610,7 +624,9 @@ private fun RaagPillarContent(
                             onPlaySequence = { onPlaySwaraTokens("avroh_${activeRaag.id}", avroh, true) },
                             onStop = onStopAudio,
                             onPlaySingleToken = { onPlaySingleSwara(it, "avroh_${activeRaag.id}") },
-                            onSelectTonic = onSelectTonic
+                            onSelectTonic = onSelectTonic,
+                            notationSystem = notationSystem,
+                            onSelectNotation = onSelectNotation
                         )
                     }
                 }
@@ -640,7 +656,9 @@ private fun RaagPillarContent(
                             onPlaySequence = { onPlaySwaraTokens("pakad_${activeRaag.id}", pakad, true) },
                             onStop = onStopAudio,
                             onPlaySingleToken = { onPlaySingleSwara(it, "pakad_${activeRaag.id}") },
-                            onSelectTonic = onSelectTonic
+                            onSelectTonic = onSelectTonic,
+                            notationSystem = notationSystem,
+                            onSelectNotation = onSelectNotation
                         )
                     }
                 }
@@ -670,7 +688,9 @@ private fun RaagPillarContent(
                             onPlaySequence = { onPlaySwaraTokens("palte_${activeRaag.id}", palte, true) },
                             onStop = onStopAudio,
                             onPlaySingleToken = { onPlaySingleSwara(it, "palte_${activeRaag.id}") },
-                            onSelectTonic = onSelectTonic
+                            onSelectTonic = onSelectTonic,
+                            notationSystem = notationSystem,
+                            onSelectNotation = onSelectNotation
                         )
                     }
                 }
@@ -783,7 +803,9 @@ private fun TaalPillarContent(
     playbackState: PlaybackState,
     strings: NaadStrings,
     onPlayTaalGrid: (String, List<TaalMatra>) -> Unit,
-    onStopAudio: () -> Unit
+    onStopAudio: () -> Unit,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -801,7 +823,9 @@ private fun TaalPillarContent(
                 playbackState = playbackState,
                 strings = strings,
                 onPlayTaal = { onPlayTaalGrid("taal_${taal.id}", matras) },
-                onStop = onStopAudio
+                onStop = onStopAudio,
+                notationSystem = notationSystem,
+                onSelectNotation = onSelectNotation
             )
         }
     }
@@ -917,7 +941,9 @@ private fun StudentQuizPillarContent(
     onPlaySwaraTokens: (String, List<SwaraToken>, Boolean) -> Unit,
     onPlaySingleSwara: (SwaraToken, String) -> Unit,
     onStopAudio: () -> Unit,
-    onSelectTonic: (SaTonic) -> Unit
+    onSelectTonic: (SaTonic) -> Unit,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     var selectedCategory by remember { mutableStateOf(QuizCategory.RAAG_RECOGNITION) }
@@ -1153,7 +1179,9 @@ private fun StudentQuizPillarContent(
                                         onPlaySequence = { onPlaySwaraTokens("quiz_q_$qIdx", tokens, true) },
                                         onStop = onStopAudio,
                                         onPlaySingleToken = { onPlaySingleSwara(it, "quiz_q_$qIdx") },
-                                        onSelectTonic = onSelectTonic
+                                        onSelectTonic = onSelectTonic,
+                                        notationSystem = notationSystem,
+                                        onSelectNotation = onSelectNotation
                                     )
                                 }
                             }

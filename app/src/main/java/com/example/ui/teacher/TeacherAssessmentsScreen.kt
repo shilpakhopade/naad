@@ -82,7 +82,7 @@ fun TeacherAssessmentsAndQuizScreen(
         item {
             ExpandableSectionCard(
                 title = "Record Teacher Assessment",
-                summary = "Log formal marks & Guru remarks for a student",
+                summary = "Log formal marks & teacher remarks for a student",
                 expanded = openSection == 0,
                 onToggle = { openSection = if (openSection == 0) -1 else 0 },
                 leadingIcon = Icons.Filled.Assessment
@@ -108,7 +108,7 @@ fun TeacherAssessmentsAndQuizScreen(
                                     scoreStr.toIntOrNull() ?: 40,
                                     maxScoreStr.toIntOrNull() ?: 50,
                                     targetLevel,
-                                    remarks.ifBlank { "Recorded by Guru." }
+                                    remarks.ifBlank { "Recorded by teacher." }
                                 )
                                 asmtTitle = ""
                                 remarks = ""

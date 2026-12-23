@@ -3,6 +3,7 @@ package com.example.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.media.MediaPlayer
 import android.media.MediaRecorder
@@ -37,7 +38,8 @@ data class SwaraToken(
     val durationMs: Int,
     val beatIndex: Int = -1,
     val sustainFromPrevious: Boolean = false,
-    val taalAccent: TaalAccent? = null
+    val taalAccent: TaalAccent? = null,
+    val isRest: Boolean = false
 )
 
 enum class TaalAccent { SAM, TAALI, KHAALI, BEAT }
@@ -56,7 +58,7 @@ data class PlaybackState(
     val activeTokenIndex: Int = -1,
     val activeMatraIndex: Int = -1,
     val isPianoReference: Boolean = false,
-    val activeSaTonic: SaTonic = SaTonic.C,
+    val activeSaTonic: SaTonic = SaTonic.G_SHARP,
     val isTanpuraPlaying: Boolean = false
 )
 
@@ -168,8 +170,44 @@ class NaadAudioEngine(private val context: Context) {
         return builder.build()
     }
 
+    private val isEmulatorAudioPipeline: Boolean by lazy {
+        Build.FINGERPRINT.startsWith("generic") ||
+            Build.FINGERPRINT.startsWith("unknown") ||
+            Build.HARDWARE.contains("goldfish") ||
+            Build.HARDWARE.contains("ranchu") ||
+            Build.MODEL.contains("Emulator") ||
+            Build.MODEL.contains("Android SDK built for") ||
+            Build.PRODUCT.contains("sdk_gphone") ||
+            Build.PRODUCT.contains("emulator")
+    }
+
     private fun playbackHeadFrames(track: AudioTrack): Long =
         track.playbackHeadPosition.toLong() and 0xFFFFFFFFL
+
+    /**
+     * Estimates the audio frame actually reaching the listener's speaker rather than the
+     * AudioFlinger / virtual HAL write pointer (which leads audible sound by buffer + host latency).
+     */
+    private fun audiblePlaybackFrames(track: AudioTrack, timestamp: AudioTimestamp): Long {
+        val head = playbackHeadFrames(track)
+        val hostPipelineCompensationFrames = if (isEmulatorAudioPipeline) {
+            (sampleRate * 0.16).toLong()
+        } else {
+            0L
+        }
+        val hasTimestamp = try {
+            track.getTimestamp(timestamp)
+        } catch (_: Exception) {
+            false
+        }
+        if (hasTimestamp && timestamp.framePosition > 0L) {
+            val elapsedNs = (System.nanoTime() - timestamp.nanoTime).coerceAtLeast(0L)
+            val interpolated = timestamp.framePosition + ((elapsedNs * sampleRate) / 1_000_000_000L)
+            return interpolated.coerceAtMost(head) - hostPipelineCompensationFrames
+        }
+        val bufferDelayFrames = track.bufferSizeInFrames.toLong().coerceAtLeast(0L)
+        return head - bufferDelayFrames - hostPipelineCompensationFrames
+    }
 
     private suspend fun awaitPlaybackHead(
         track: AudioTrack,
@@ -183,7 +221,11 @@ class NaadAudioEngine(private val context: Context) {
             } catch (_: Exception) {
                 break
             }
-            if (head >= targetFrames) break
+            if (head >= targetFrames) {
+                val tailMs = if (isEmulatorAudioPipeline) 220L else 90L
+                delay(tailMs)
+                break
+            }
             delay(16L)
         }
     }
@@ -304,8 +346,8 @@ class NaadAudioEngine(private val context: Context) {
             _playbackState.value = _playbackState.value.copy(
                 isPlaying = true,
                 activeStreamId = streamId,
-                activeTokenIndex = 0,
-                activeMatraIndex = tokens.firstOrNull()?.beatIndex ?: -1,
+                activeTokenIndex = -1,
+                activeMatraIndex = -1,
                 isPianoReference = isPianoReference,
                 activeSaTonic = saTonic
             )
@@ -318,13 +360,18 @@ class NaadAudioEngine(private val context: Context) {
                 var framesWritten = 0L
 
                 cueWatcher = launch {
-                    var lastToken = 0
-                    var lastMatra = tokens.firstOrNull()?.beatIndex ?: 0
+                    var lastToken = -2
+                    var lastMatra = -2
+                    val timestamp = AudioTimestamp()
                     while (isActive && playbackGeneration.get() == gen) {
                         val head = try {
-                            playbackHeadFrames(activeTrack)
+                            audiblePlaybackFrames(activeTrack, timestamp)
                         } catch (_: Exception) {
                             break
+                        }
+                        if (head < 0L) {
+                            delay(16L)
+                            continue
                         }
                         var currentCue: PlaybackFrameCue? = null
                         for (i in cues.indices) {
@@ -354,10 +401,30 @@ class NaadAudioEngine(private val context: Context) {
                 var index = 0
                 while (index < tokens.size && isActive) {
                     val startToken = tokens[index]
+                    if (startToken.isRest) {
+                        val restSamples = ((sampleRate * (startToken.durationMs / 1000.0)).toInt()).coerceAtLeast(1024)
+                        val silence = ShortArray(restSamples)
+                        val startFrame = framesWritten
+                        val endFrame = framesWritten + restSamples
+                        cues.add(
+                            PlaybackFrameCue(
+                                startFrame = startFrame,
+                                endFrame = endFrame,
+                                tokenIndex = -1,
+                                matraIndex = -1
+                            )
+                        )
+                        activeTrack.write(silence, 0, restSamples)
+                        framesWritten = endFrame
+                        index++
+                        continue
+                    }
+
                     var endExclusive = index + 1
                     var totalDurationMs = startToken.durationMs
                     while (
                         endExclusive < tokens.size &&
+                        !tokens[endExclusive].isRest &&
                         tokens[endExclusive].sustainFromPrevious &&
                         tokens[endExclusive].semitoneOffset == startToken.semitoneOffset
                     ) {
@@ -372,7 +439,7 @@ class NaadAudioEngine(private val context: Context) {
                     val saBaseFreq = 440.0 * 2.0.pow((saTonic.midiNote - 69) / 12.0)
 
                     // Slice the continuous waveform per token and record exact frame cues so
-                    // focus highlights follow AudioTrack.playbackHeadPosition rather than write time.
+                    // focus highlights follow audible presentation frames rather than write time.
                     var sampleOffset = 0
                     for (segIdx in index until endExclusive) {
                         if (!isActive) break
@@ -419,7 +486,7 @@ class NaadAudioEngine(private val context: Context) {
 
                     index = endExclusive
                 }
-                val totalMs = ((framesWritten * 1000L) / sampleRate).coerceAtLeast(250L) + 350L
+                val totalMs = ((framesWritten * 1000L) / sampleRate).coerceAtLeast(250L) + 600L
                 awaitPlaybackHead(activeTrack, targetFrames = framesWritten, maxWaitMs = totalMs)
             } catch (e: CancellationException) {
                 throw e
@@ -459,7 +526,7 @@ class NaadAudioEngine(private val context: Context) {
         streamId: String,
         matras: List<TaalMatra>,
         tempoMsPerBeat: Int = 520,
-        saTonic: SaTonic = SaTonic.C
+        saTonic: SaTonic = SaTonic.G_SHARP
     ) {
         if (matras.isEmpty()) return
         stopPlaybackOnly()
@@ -482,9 +549,10 @@ class NaadAudioEngine(private val context: Context) {
 
                 cueWatcher = launch {
                     var lastMatra = 0
+                    val timestamp = AudioTimestamp()
                     while (isActive && playbackGeneration.get() == gen) {
                         val head = try {
-                            playbackHeadFrames(activeTrack)
+                            audiblePlaybackFrames(activeTrack, timestamp)
                         } catch (_: Exception) {
                             break
                         }
@@ -710,6 +778,7 @@ class NaadAudioEngine(private val context: Context) {
         val samples = ShortArray(numSamples)
         val attackSamples = (sampleRate * 0.014).toInt().coerceAtLeast(1)
         val releaseStart = (numSamples * 0.78).toInt()
+        val decayRate = if (durationMs > 1200) 0.95 else 2.2
 
         for (i in 0 until numSamples) {
             val t = i.toDouble() / sampleRate
@@ -724,9 +793,9 @@ class NaadAudioEngine(private val context: Context) {
                 i < attackSamples -> i.toDouble() / attackSamples
                 i > releaseStart -> {
                     val rem = (numSamples - i).toDouble() / (numSamples - releaseStart).coerceAtLeast(1)
-                    rem * exp(-2.2 * t)
+                    rem * exp(-decayRate * t)
                 }
-                else -> exp(-2.2 * t)
+                else -> exp(-decayRate * t)
             }
             samples[i] = (rawWave * env * 22000.0).toInt().coerceIn(-32767, 32767).toShort()
         }

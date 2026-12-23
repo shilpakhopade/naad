@@ -145,11 +145,15 @@ data class AudioRecordingEntity(
     @PrimaryKey val id: String,
     val studentId: String,
     val title: String,
-    val category: String, // RIYAAZ, HOMEWORK, LESSON
+    val category: String, // RIYAAZ, HOMEWORK, LESSON, COMPOSITION
     val raagTag: String,
     val filePath: String,
     val durationMs: Long,
-    val createdAtMs: Long
+    val createdAtMs: Long,
+    val compositionType: String = "", // Bada Khayal, Chhota Khayal, Tarana, Dhrupad, etc.
+    val visibility: String = "PRIVATE", // PUBLIC, RESTRICTED, PRIVATE
+    val ownerRole: String = "STUDENT", // TEACHER, STUDENT, PARENT, ADMIN
+    val ownerId: String = ""
 )
 
 @Entity(tableName = "role_drafts")

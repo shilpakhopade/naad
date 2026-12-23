@@ -121,7 +121,7 @@ internal object NaadSyllabusPrarambhikRaags {
             bodyEn = "Thaat: Kafi | Vadi: Ma | Samvadi: Sa | Jaati: Audav–Shadav/Sampoorna | Time: 2nd Prahar of Night.",
             bodyHi = "थाट: काफ़ी | वादी: म | संवादी: सा | जाति: औडव–षाडव/संपूर्ण | समय: रात्रि द्वितीय प्रहर।",
             bodyMr = "थाट: काफी | वादी: म | संवादी: सा | जाती: औडव–षाडव/संपूर्ण | समय: रात्रीचा दुसरा प्रहर.",
-            arohTokens = "नि़॒|n.|-2|420;सा|S|0|420;ग॒|g|3|420;म|m|5|420;ध|D|9|420;नि॒|n|10|420;सां|S'|12|650",
+            arohTokens = "सा|S|0|420;ग॒|g|3|420;म|m|5|420;ध|D|9|420;नि॒|n|10|420;सां|S'|12|650",
             avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध|D|9|420;म|m|5|420;प|P|7|380;ध|D|9|380;ग॒|g|3|420;रे|R|2|420;सा|S|0|680",
             pakadTokens = "ध़|D.|-3|400;नि़॒|n.|-2|400;सा|S|0|420;म|m|5|480;ग॒|g|3|380;रे|R|2|380;सा|S|0|650",
             palteTokens = "सा|S|0|360;ग॒|g|3|360;म|m|5|360;ध|D|9|360;नि॒|n|10|360;सां|S'|12|600",
@@ -130,7 +130,7 @@ internal object NaadSyllabusPrarambhikRaags {
             bandishLyricsDevanagari = "स्थायी: कौन गत भई मोरी, पिया बिन जिया ना माने।",
             bandishLyricsRoman = "Sthayi: Kaun gat bhai mori, piya bin jiya na maane.",
             sharingTier = "OFFICIAL",
-            contentVersion = 2
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_desh_l1",

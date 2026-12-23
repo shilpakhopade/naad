@@ -88,7 +88,33 @@ enum class SaTonic(val label: String, val midiNote: Int, val labelMr: String, va
             return entries.firstOrNull {
                 it.name.equals(clean, ignoreCase = true) ||
                     it.firestoreSymbol.equals(clean, ignoreCase = true)
-            } ?: C
+            } ?: G_SHARP
         }
     }
 }
+
+/**
+ * Hindustani classical music notation systems supported across Naad.
+ * Default is [BHATKHANDE]; [PALUSKAR] reflects ABGMV / Pt. V. D. Paluskar conventions.
+ */
+enum class NotationSystem(
+    val labelEn: String,
+    val labelMr: String,
+    val shortLabelEn: String,
+    val shortLabelMr: String
+) {
+    BHATKHANDE("Bhatkhande", "भातखंडे", "Bhatkhande", "भातखंडे"),
+    PALUSKAR("Paluskar", "पलुस्कर", "Paluskar", "पलुस्कर");
+
+    fun label(language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) labelMr else labelEn
+
+    fun shortLabel(language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) shortLabelMr else shortLabelEn
+
+    companion object {
+        fun fromName(raw: String?): NotationSystem =
+            entries.firstOrNull { it.name.equals(raw?.trim(), ignoreCase = true) } ?: BHATKHANDE
+    }
+}
+

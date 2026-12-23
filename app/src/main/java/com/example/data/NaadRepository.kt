@@ -25,6 +25,7 @@ import com.example.data.remote.RestoredBackupData
 import com.example.data.remote.UserCloudProfile
 import com.example.model.NaadLanguage
 import com.example.model.NaadThemePalette
+import com.example.model.NotationSystem
 import com.example.model.QuizCategory
 import com.example.model.QuizDifficulty
 import com.example.model.SaTonic
@@ -127,6 +128,7 @@ class NaadRepository(
     suspend fun setLanguage(language: NaadLanguage) = prefsStore.setLanguage(language)
     suspend fun setShowRoman(show: Boolean) = prefsStore.setShowRoman(show)
     suspend fun setSaTonic(tonic: SaTonic) = prefsStore.setSaTonic(tonic)
+    suspend fun setNotationSystem(system: NotationSystem) = prefsStore.setNotationSystem(system)
     suspend fun setActiveStudentId(id: String) = prefsStore.setActiveStudentId(id)
     suspend fun setActiveParentChildId(id: String) = prefsStore.setActiveParentChildId(id)
 

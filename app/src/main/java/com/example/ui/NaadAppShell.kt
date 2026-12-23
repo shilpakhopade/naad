@@ -199,6 +199,14 @@ fun NaadAppShell(
         )
     }
 
+    val parentDestinations = remember(strings) {
+        listOf(
+            NavDestination(UtilityTab.HOME, strings.navHome, Icons.Filled.Home, "nav_parent_home"),
+            NavDestination(UtilityTab.SETTINGS, strings.navSettings, Icons.Filled.Settings, "nav_parent_settings"),
+            NavDestination(UtilityTab.PROFILE, strings.navProfile, Icons.Filled.Person, "nav_parent_profile")
+        )
+    }
+
     val teacherDestinations = remember(strings) {
         listOf(
             NavDestination(TeacherTab.DASHBOARD, strings.navHome, Icons.Filled.Home, "nav_teacher_home"),
@@ -410,7 +418,24 @@ fun NaadAppShell(
                                         )
                                     }
                                 }
-                                UserRole.PARENT, UserRole.ADMIN -> {
+                                UserRole.PARENT -> {
+                                    parentDestinations.forEach { dest ->
+                                        val selected = if (dest.tab == UtilityTab.HOME && activeUtilityTab == UtilityTab.RECORDINGS) {
+                                            true
+                                        } else {
+                                            activeUtilityTab == dest.tab
+                                        }
+                                        NavigationBarItem(
+                                            selected = selected,
+                                            onClick = { activeUtilityTab = dest.tab },
+                                            icon = { Icon(dest.icon, contentDescription = dest.label) },
+                                            label = { Text(dest.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                            colors = navItemColors,
+                                            modifier = Modifier.testTag(dest.testTag)
+                                        )
+                                    }
+                                }
+                                UserRole.ADMIN -> {
                                     utilityDestinations.forEach { dest ->
                                         NavigationBarItem(
                                             selected = activeUtilityTab == dest.tab,
@@ -486,7 +511,24 @@ fun NaadAppShell(
                                     )
                                 }
                             }
-                            UserRole.PARENT, UserRole.ADMIN -> {
+                            UserRole.PARENT -> {
+                                parentDestinations.forEach { dest ->
+                                    val selected = if (dest.tab == UtilityTab.HOME && activeUtilityTab == UtilityTab.RECORDINGS) {
+                                        true
+                                    } else {
+                                        activeUtilityTab == dest.tab
+                                    }
+                                    NavigationRailItem(
+                                        selected = selected,
+                                        onClick = { activeUtilityTab = dest.tab },
+                                        icon = { Icon(dest.icon, contentDescription = dest.label) },
+                                        label = { Text(dest.label, maxLines = 1) },
+                                        colors = railItemColors,
+                                        modifier = Modifier.testTag(dest.testTag)
+                                    )
+                                }
+                            }
+                            UserRole.ADMIN -> {
                                 utilityDestinations.forEach { dest ->
                                     NavigationRailItem(
                                         selected = activeUtilityTab == dest.tab,
@@ -584,6 +626,7 @@ fun NaadAppShell(
                                             if (!isGuest) viewModel.submitStudentQuiz(cat, diff, qs, ans)
                                         },
                                         onResetQuiz = { viewModel.resetStudentQuiz() },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) },
                                         isGuest = isGuest,
                                         onPromptSignIn = promptGuestSignIn
                                     )
@@ -665,14 +708,31 @@ fun NaadAppShell(
                                     )
                                 }
                                 StudentTab.RECORDINGS -> {
+                                    val raagOptions = remember(appState.studentApprovedCurriculum) {
+                                        appState.studentApprovedCurriculum
+                                            .filter { it.pillar == "RAAG" }
+                                            .map { it.raagOrTopic }
+                                            .distinct()
+                                            .sorted()
+                                    }
                                     MyRecordingsScreen(
                                         prefs = prefs,
                                         strings = strings,
-                                        recordings = appState.recordings,
+                                        recordings = appState.visibleRecordingsFor(UserRole.STUDENT, isGuest),
                                         playbackState = playbackState,
                                         onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
                                         onStopAudio = { viewModel.stopAudio() },
-                                        onDeleteRecording = { viewModel.deleteRecording(it) }
+                                        onDeleteRecording = { viewModel.deleteRecording(it) },
+                                        availableRaags = raagOptions,
+                                        onUploadAudio = if (isGuest) null else { title, raag, compType, visibility, uri ->
+                                            viewModel.saveUploadedLibraryAudio(title, raag, compType, visibility, uri)
+                                        },
+                                        onCreatePracticePlan = if (isGuest) null else {
+                                            { activeStudentTab = StudentTab.RIYAAZ }
+                                        },
+                                        onCreateHomework = if (isGuest) null else {
+                                            { activeStudentTab = StudentTab.HOMEWORK }
+                                        }
                                     )
                                 }
                                 StudentTab.SETTINGS -> {
@@ -681,7 +741,8 @@ fun NaadAppShell(
                                         strings = strings,
                                         onSelectTheme = { viewModel.setThemePalette(it) },
                                         onSelectLanguage = { viewModel.setLanguage(it) },
-                                        onSelectTonic = { viewModel.setSaTonic(it) }
+                                        onSelectTonic = { viewModel.setSaTonic(it) },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) }
                                     )
                                 }
                                 StudentTab.PROFILE -> {
@@ -717,7 +778,14 @@ fun NaadAppShell(
                                         onOpenHomeworkReview = { activeTeacherTab = TeacherTab.HOMEWORK },
                                         onOpenStudents = { activeTeacherTab = TeacherTab.STUDENTS },
                                         onOpenRiyaazMgmt = { activeTeacherTab = TeacherTab.RIYAAZ },
-                                        onOpenAssessments = { activeTeacherTab = TeacherTab.ASSESSMENTS }
+                                        onOpenAssessments = { activeTeacherTab = TeacherTab.ASSESSMENTS },
+                                        playbackState = playbackState,
+                                        onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        onMarkReviewed = { hw, fb -> viewModel.markHomeworkReviewed(hw, fb) },
+                                        onCreateHomework = { stuId, title, instr, due, tier ->
+                                            viewModel.createTeacherHomework(stuId, title, instr, due, tier)
+                                        }
                                     )
                                 }
                                 TeacherTab.STUDENTS -> {
@@ -803,14 +871,27 @@ fun NaadAppShell(
                                     )
                                 }
                                 TeacherTab.RECORDINGS -> {
+                                    val raagOptions = remember(appState.allCurriculum) {
+                                        appState.allCurriculum
+                                            .filter { it.pillar == "RAAG" }
+                                            .map { it.raagOrTopic }
+                                            .distinct()
+                                            .sorted()
+                                    }
                                     MyRecordingsScreen(
                                         prefs = prefs,
                                         strings = strings,
-                                        recordings = appState.recordings,
+                                        recordings = appState.visibleRecordingsFor(UserRole.TEACHER, false),
                                         playbackState = playbackState,
                                         onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
                                         onStopAudio = { viewModel.stopAudio() },
-                                        onDeleteRecording = { viewModel.deleteRecording(it) }
+                                        onDeleteRecording = { viewModel.deleteRecording(it) },
+                                        availableRaags = raagOptions,
+                                        onUploadAudio = { title, raag, compType, visibility, uri ->
+                                            viewModel.saveUploadedLibraryAudio(title, raag, compType, visibility, uri)
+                                        },
+                                        onCreatePracticePlan = { activeTeacherTab = TeacherTab.RIYAAZ },
+                                        onCreateHomework = { activeTeacherTab = TeacherTab.HOMEWORK }
                                     )
                                 }
                                 TeacherTab.SETTINGS -> {
@@ -819,7 +900,8 @@ fun NaadAppShell(
                                         strings = strings,
                                         onSelectTheme = { viewModel.setThemePalette(it) },
                                         onSelectLanguage = { viewModel.setLanguage(it) },
-                                        onSelectTonic = { viewModel.setSaTonic(it) }
+                                        onSelectTonic = { viewModel.setSaTonic(it) },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) }
                                     )
                                 }
                                 TeacherTab.PROFILE -> {
@@ -852,22 +934,11 @@ fun NaadAppShell(
                                 }
                             }
                             when (activeUtilityTab) {
-                                UtilityTab.HOME -> {
+                                UtilityTab.HOME, UtilityTab.RECORDINGS -> {
                                     ParentReadOnlyWorkspaceScreen(
                                         state = appState,
                                         strings = strings,
                                         onSelectChild = { viewModel.selectParentChild(it) }
-                                    )
-                                }
-                                UtilityTab.RECORDINGS -> {
-                                    MyRecordingsScreen(
-                                        prefs = prefs,
-                                        strings = strings,
-                                        recordings = appState.recordings,
-                                        playbackState = playbackState,
-                                        onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
-                                        onStopAudio = { viewModel.stopAudio() },
-                                        onDeleteRecording = { viewModel.deleteRecording(it) }
                                     )
                                 }
                                 UtilityTab.SETTINGS -> {
@@ -876,7 +947,9 @@ fun NaadAppShell(
                                         strings = strings,
                                         onSelectTheme = { viewModel.setThemePalette(it) },
                                         onSelectLanguage = { viewModel.setLanguage(it) },
-                                        onSelectTonic = { viewModel.setSaTonic(it) }
+                                        onSelectTonic = { viewModel.setSaTonic(it) },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) },
+                                        showMusicPreferences = false
                                     )
                                 }
                                 UtilityTab.PROFILE -> {
@@ -932,14 +1005,25 @@ fun NaadAppShell(
                                     )
                                 }
                                 UtilityTab.RECORDINGS -> {
+                                    val raagOptions = remember(appState.allCurriculum) {
+                                        appState.allCurriculum
+                                            .filter { it.pillar == "RAAG" }
+                                            .map { it.raagOrTopic }
+                                            .distinct()
+                                            .sorted()
+                                    }
                                     MyRecordingsScreen(
                                         prefs = prefs,
                                         strings = strings,
-                                        recordings = appState.recordings,
+                                        recordings = appState.visibleRecordingsFor(UserRole.ADMIN, false),
                                         playbackState = playbackState,
                                         onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
                                         onStopAudio = { viewModel.stopAudio() },
-                                        onDeleteRecording = { viewModel.deleteRecording(it) }
+                                        onDeleteRecording = { viewModel.deleteRecording(it) },
+                                        availableRaags = raagOptions,
+                                        onUploadAudio = { title, raag, compType, visibility, uri ->
+                                            viewModel.saveUploadedLibraryAudio(title, raag, compType, visibility, uri)
+                                        }
                                     )
                                 }
                                 UtilityTab.SETTINGS -> {
@@ -948,7 +1032,8 @@ fun NaadAppShell(
                                         strings = strings,
                                         onSelectTheme = { viewModel.setThemePalette(it) },
                                         onSelectLanguage = { viewModel.setLanguage(it) },
-                                        onSelectTonic = { viewModel.setSaTonic(it) }
+                                        onSelectTonic = { viewModel.setSaTonic(it) },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) }
                                     )
                                 }
                                 UtilityTab.PROFILE -> {

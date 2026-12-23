@@ -28,7 +28,7 @@ data class AppConfigDoc(
     val featuredRaagId: String = "",
     val announcement: String = "",
     val activeExamTerm: String = "",
-    val defaultSaTonic: String = SaTonic.C.name,
+    val defaultSaTonic: String = SaTonic.G_SHARP.name,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )
