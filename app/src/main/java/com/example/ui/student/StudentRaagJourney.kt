@@ -300,6 +300,7 @@ fun StudentRaagJourney(
     notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     onSelectNotation: (NotationSystem) -> Unit = {},
     isGuest: Boolean = false,
+    showNotation: Boolean = false,
     onPromptSignIn: (String?) -> Unit = {}
 ) {
     val directoryRaags = remember(raags) {
@@ -363,7 +364,8 @@ fun StudentRaagJourney(
                 onStopAudio = onStopAudio,
                 onSelectTonic = onSelectTonic,
                 notationSystem = notationSystem,
-                onSelectNotation = onSelectNotation
+                onSelectNotation = onSelectNotation,
+                showNotation = showNotation
             )
         }
     }
@@ -873,7 +875,8 @@ private fun RaagFocusedDetailScreen(
     onStopAudio: () -> Unit,
     onSelectTonic: (SaTonic) -> Unit,
     notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
-    onSelectNotation: (NotationSystem) -> Unit = {}
+    onSelectNotation: (NotationSystem) -> Unit = {},
+    showNotation: Boolean = false
 ) {
     BackHandler(onBack = onBackToList)
 
@@ -1260,6 +1263,7 @@ private fun RaagFocusedDetailScreen(
                                                 notationSystem = notationSystem,
                                                 playbackState = playbackState,
                                                 strings = strings,
+                                                showNotation = showNotation,
                                                 onPlaySwaraTokens = onPlaySwaraTokens,
                                                 onStopAudio = onStopAudio
                                             )
@@ -1456,6 +1460,7 @@ private fun RaagCompositionItemContent(
     notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     playbackState: PlaybackState,
     strings: NaadStrings,
+    showNotation: Boolean = false,
     onPlaySwaraTokens: (String, List<SwaraToken>, Boolean) -> Unit,
     onStopAudio: () -> Unit
 ) {
@@ -1478,7 +1483,7 @@ private fun RaagCompositionItemContent(
             playbackState.activeStreamId?.startsWith("bandish_cell_${bandish.id}_") == true)
     val isFullPlaying = playbackState.isPlaying && playbackState.activeStreamId == compStreamId
     val activeCellIdx = if (isAnyBandishStreamActive) playbackState.activeMatraIndex else -1
-    val hasNotation = bandish.sections.isNotEmpty()
+    val hasNotation = showNotation && bandish.sections.isNotEmpty()
     val fullTokens = remember(bandish, selectedBpm) {
         buildPlaybackTokensForBandish(bandish, bpm = selectedBpm, includeTablaCue = true)
     }

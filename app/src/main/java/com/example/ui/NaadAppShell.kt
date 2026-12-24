@@ -628,6 +628,8 @@ fun NaadAppShell(
                                         onResetQuiz = { viewModel.resetStudentQuiz() },
                                         onSelectNotation = { viewModel.setNotationSystem(it) },
                                         isGuest = isGuest,
+                                        showNotation = !isGuest &&
+                                            prefs.registeredRole in setOf(UserRole.TEACHER, UserRole.ADMIN),
                                         onPromptSignIn = promptGuestSignIn
                                     )
                                 }

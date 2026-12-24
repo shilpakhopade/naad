@@ -148,6 +148,7 @@ fun StudentStudyHubScreen(
     modifier: Modifier = Modifier,
     onSelectNotation: (NotationSystem) -> Unit = {},
     isGuest: Boolean = false,
+    showNotation: Boolean = false,
     onPromptSignIn: (String?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
@@ -198,6 +199,7 @@ fun StudentStudyHubScreen(
                     notationSystem = state.prefs.notationSystem,
                     onSelectNotation = onSelectNotation,
                     isGuest = isGuest,
+                    showNotation = showNotation,
                     onPromptSignIn = onPromptSignIn
                 )
             } else if (activePillar == StudyPillar.TAALS) {
