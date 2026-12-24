@@ -170,7 +170,7 @@ internal object BhatkhandeUserCatalog {
         ),
         BandishComposition(
             id = "bhupali_b3",
-            title = "Mangala Maya Jaya (Vapi Ga Jana Na)",
+            title = "Mangala Maya Jaya",
             formEn = "Chhota Khayal",
             formMr = "छोटा ख्याल",
             taal = "Teental (16 Matras)",
@@ -184,25 +184,15 @@ internal object BhatkhandeUserCatalog {
                     labelMr = "स्थायी",
                     avartans = listOf(
                         teentalPairLine(
-                            s = listOf("P", "D", "S'+D", "P", "G", "R", "S", "R", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("म", "ं", "ग", "ल", "म", "य", "ज", "य", "वा", "-", "पी", "ग", "जा", "-", "न", "न"),
-                            en = listOf("Ma", "n", "ga", "la", "Ma", "ya", "Ja", "ya", "Va", "-", "pi", "ga", "Ja", "-", "na", "na")
+                            s = listOf("P+D", "S'", "D", "P", "G", "R", "S", "R", "G", "-", "G", "R", "G", "P", "D", "-"),
+                            mr = listOf("म", "ं", "ग", "ल", "म", "य", "ज", "य", "वा", "-", "नि", "ग", "ज", "-", "न", "न"),
+                            en = listOf("Ma", "n", "ga", "la", "Ma", "ya", "Ja", "ya", "Vaa", "-", "ni", "ga", "jaa", "-", "na", "na")
                         ),
                         teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "G", "-", "G", "R", "G", "P", "D", "-"),
-                            mr = listOf("वि", "च", "र", "हु", "नि", "त", "भ", "-", "ग", "-", "ग", "रे", "ग", "प", "ध", "-"),
-                            en = listOf("Vi", "cha", "ra", "hu", "Ni", "ta", "bha", "-", "Ga", "-", "Ga", "Re", "Ga", "Pa", "Dha", "-")
+                            s = listOf("G", "G", "G", "R", "G", "P", "D", "P", "D", "S'", "D", "P", "G", "R", "S", "S"),
+                            mr = listOf("वि", "च", "र", "हु", "नि", "त", "भ", "-", "क", "त", "न", "हृ", "दा", "-", "न", "न"),
+                            en = listOf("Vi", "cha", "ra", "hu", "Ni", "ta", "bha", "-", "K+ta", "na", "hru", "d", "kaa", "-", "na", "na")
                         ),
-                        teentalPairLine(
-                            s = listOf("G", "G", "G", "R", "G", "P", "D", "P", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("ग", "ग", "ग", "रे", "ग", "प", "ध", "प", "क", "न", "ह", "द", "का", "-", "न", "न"),
-                            en = listOf("Ga", "Ga", "Ga", "Re", "Ga", "Pa", "Dha", "Pa", "Ka", "na", "ha", "da", "Ka", "-", "na", "na")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "D", "S'", "D", "P", "G", "R", "S", "S"),
-                            mr = listOf("-", "-", "-", "-", "-", "-", "-", "-", "ध", "सां", "ध", "प", "ग", "रे", "सा", "सा"),
-                            en = listOf("-", "-", "-", "-", "-", "-", "-", "-", "Dha", "Sa'", "Dha", "Pa", "Ga", "Re", "Sa", "Sa")
-                        )
                     )
                 ),
                 BhatkhandeSection(
@@ -210,40 +200,25 @@ internal object BhatkhandeUserCatalog {
                     labelMr = "अंतरा",
                     avartans = listOf(
                         teentalPairLine(
-                            s = listOf("G", "G", "G", "G", "P", "P", "D", "D", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("ग", "ग", "ग", "ग", "प", "प", "ध", "ध", "गा", "-", "व", "त", "रा", "-", "गि", "णी"),
-                            en = listOf("Ga", "Ga", "Ga", "Ga", "Pa", "Pa", "Dha", "Dha", "Ga", "-", "va", "ta", "Ra", "-", "gi", "ni")
+                            s = listOf("G", "G", "G", "G", "P", "P", "D", "D", "S'", "-", "S'", "-", "D", "R'", "S'", "-"),
+                            mr = listOf("वि", "-", "ना", "-", "धा", "-", "रि", "नि", "गा", "-", "व", "त", "रा", "-", "गि", "नि"),
+                            en = listOf("Vi", "-", "naa", "-", "dhaa", "-", "ri", "ni", "gaa", "-", "va", "ta", "raa", "-", "gi", "ni")
                         ),
                         teentalPairLine(
-                            s = listOf("D", "D", "D", "D", "S'", "S'", "R'", "R'", "S'", "-", "S'", "S'", "D", "R'", "S'", "-"),
-                            mr = listOf("ध", "ध", "ध", "ध", "सां", "सां", "रें", "रें", "सां", "-", "सां", "सां", "ध", "रें", "सां", "-"),
-                            en = listOf("Dha", "Dha", "Dha", "Dha", "Sa'", "Sa'", "Re'", "Re'", "Sa'", "-", "Sa'", "Sa'", "Dha", "Re'", "Sa'", "-")
+                            s = listOf("D", "D", "D", "D", "S'", "S'", "R'", "R'", "S'", "R'", "G'", "R'", "S'", "-", "D", "P"),
+                            mr = listOf("भू", "-", "पा", "-", "ली", "-", "र", "स", "शां", "-", "त", "वा", "-", "हि", "नि", "-"),
+                            en = listOf("Bhoo", "-", "paa", "-", "li", "-", "ra", "sa", "Shaa", "-", "nta", "vaa", "-", "hi", "ni", "-")
                         ),
                         teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("क", "र", "हु", "सु", "ल", "भ", "स", "-", "शा", "-", "त", "वा", "-", "हि", "नी", "-"),
-                            en = listOf("Ka", "ra", "hu", "su", "La", "bha", "sa", "-", "Sha", "-", "ta", "va", "-", "hi", "ni", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("G", "G", "G", "R", "G", "P", "D", "P", "S'", "R'", "G'", "R'", "S'", "-", "D", "P"),
-                            mr = listOf("ग", "ग", "ग", "रे", "ग", "प", "ध", "प", "सां", "रें", "गें", "रें", "सां", "-", "ध", "प"),
-                            en = listOf("Ga", "Ga", "Ga", "Re", "Ga", "Pa", "Dha", "Pa", "Sa'", "Re'", "Ga'", "Re'", "Sa'", "-", "Dha", "Pa")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("-", "-", "-", "-", "-", "-", "-", "-", "गी", "-", "त", "क", "ला", "-", "ख", "नी"),
-                            en = listOf("-", "-", "-", "-", "-", "-", "-", "-", "Gi", "-", "ta", "ka", "La", "-", "kha", "ni")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "D", "S'", "D", "P", "G", "R", "S", "S"),
-                            mr = listOf("-", "-", "-", "-", "-", "-", "-", "-", "ध", "सां", "ध", "प", "ग", "रे", "सा", "सा"),
-                            en = listOf("-", "-", "-", "-", "-", "-", "-", "-", "Dha", "Sa'", "Dha", "Pa", "Ga", "Re", "Sa", "Sa")
+                            s = listOf("G", "G", "G", "R", "G", "P", "D", "P", "S'", "S'", "D", "P", "G", "R", "S", "S"),
+                            mr = listOf("क", "र", "हु", "सु", "ल", "भ", "स", "न", "गी", "-", "त", "क", "ल", "-", "ख", "नि"),
+                            en = listOf("Ka", "ra", "hu", "su", "la", "bha", "san", "-", "gee", "-", "t", "ka", "laa", "-", "kha", "ni")
                         )
                     )
                 )
             ),
-            lyricsDevanagari = "स्थायी: मंगल मय जय वापी ग जानन, विचरहु नित भजन कनहद कानन।\nअंतरा: गावत रागिणी करहु सुलभ सशात वाहिनी, गीत कलाखनी।",
-            lyricsRoman = "Sthayi: Mangala maya jaya vapi ga janana, vicharahu nita bhajana kanahada kanana.\nAntara: Gaavata ragini karahu sulabha sashata vahini, geeta kalakhani.",
+            lyricsDevanagari = "स्थायी: मंगल मय जय वापी ग जानन। विचरहु नित भक्तन हृदका नन।\nअंतरा: विनाधरि नि गवत रागिणी। भूपाली रस शांत वाहिनी। करहु सुलभ स न गीत कलाखनी।",
+            lyricsRoman = "Sthayi: Mangala maya jaya vapi ga janana. Vicharahu nit bhaktan hru-daka nan.\nAntara: Vinaa dha ri ni ga vata ragini. Bhoopali ra sa shaanta vahini. Karahu sulabha san geet kalakhani.",
             playTokens = fallbackPlay
         )
     )
