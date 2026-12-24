@@ -167,7 +167,7 @@ data class NaadAppState(
     }
 }
 
-const val STUDENT_MAX_ACTIVE_LEVEL_ORDER = 4 // Madhyama Pratham
+const val STUDENT_MAX_ACTIVE_LEVEL_ORDER = 7 // Visharad Poorna
 private const val TEMP_DISABLE_AUTH_FOR_TESTING = true
 
 class NaadViewModel(application: Application) : AndroidViewModel(application) {

@@ -19,14 +19,14 @@ internal object NaadSyllabusPrarambhikRaags {
             bodyMr = "थाट: कल्याण | वादी: ग | संवादी: ध | जाती: औडव–औडव (म व नि वर्ज्य) | समय: रात्रीचा पहिला प्रहर.",
             arohTokens = "सा|S|0|420;रे|R|2|420;ग|G|4|420;प|P|7|420;ध|D|9|420;सां|S'|12|650",
             avrohTokens = "सां|S'|12|420;ध|D|9|420;प|P|7|420;ग|G|4|420;रे|R|2|420;सा|S|0|680",
-            pakadTokens = "ग|G|4|400;रे|R|2|380;सा|S|0|480;ध़|D.|-3|420;सा|S|0|480;रे|R|2|380;ग|G|4|420;प|P|7|440;ग|G|4|420;रे|R|2|380;सा|S|0|650",
+            pakadTokens = "ग|G|4|400;रे|R|2|380;प|P|7|420;ग|G|4|440;,|,|0|260;प|P|7|420;ग|G|4|400;रे|R|2|420;,|,|0|260;ग|G|4|400;रे|R|2|380;सा|S|0|440;ध़|D.|-3|420;सा|S|0|650",
             palteTokens = "सा|S|0|350;रे|R|2|350;ग|G|4|350;प|P|7|350;रे|R|2|350;ग|G|4|350;प|P|7|350;ध|D|9|350;ग|G|4|350;प|P|7|350;ध|D|9|350;सां|S'|12|620",
             bandishTitle = "Lakshangeet: Bhupali Gunijan Gaavat (Teental)",
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: भूपाली गुनिजन गावत, वर्जित म नि सुहावत।\nअंतरा: ग ध वादी संवादी, कल्याण थाट से आवत।",
             bandishLyricsRoman = "Sthayi: Bhupali gunijan gaavat, varjit Ma Ni suhavat.\nAntara: Ga Dha vadi samvadi, Kalyan thaat se aavat.",
             sharingTier = "OFFICIAL",
-            contentVersion = 2
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_durga_l2",

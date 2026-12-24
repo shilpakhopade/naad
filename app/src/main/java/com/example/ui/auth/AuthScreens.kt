@@ -379,8 +379,12 @@ fun FirstTimeOnboardingScreen(
     var selectedRole by remember(state.uid) { mutableStateOf(UserRole.STUDENT) }
     var selectedLevelOrder by remember(state.uid) { mutableIntStateOf(1) }
 
-    val availableRoles = remember {
-        listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT)
+    val availableRoles = remember(state.isVerifiedAdmin) {
+        if (state.isVerifiedAdmin) {
+            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT, UserRole.ADMIN)
+        } else {
+            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT)
+        }
     }
 
     Scaffold(

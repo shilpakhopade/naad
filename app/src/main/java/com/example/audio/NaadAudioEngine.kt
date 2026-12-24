@@ -81,7 +81,11 @@ object NotationParser {
             val rom = parts[1].trim()
             val semi = parts[2].trim().toIntOrNull() ?: 0
             val dur = parts.getOrNull(3)?.trim()?.toIntOrNull() ?: 450
-            SwaraToken(dev, rom, semi, dur)
+            if (dev == "," || rom == ",") {
+                SwaraToken(",", ",", semi, dur, isRest = true)
+            } else {
+                SwaraToken(dev, rom, semi, dur)
+            }
         }
     }
 

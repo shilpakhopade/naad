@@ -1050,8 +1050,12 @@ fun NaadProfileScreen(
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    val availableRoles = remember {
-        listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT)
+    val availableRoles = remember(authSession.isVerifiedAdmin) {
+        if (authSession.isVerifiedAdmin) {
+            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT, UserRole.ADMIN)
+        } else {
+            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT)
+        }
     }
     var roleDropdownExpanded by remember { mutableStateOf(false) }
     var levelDropdownExpanded by remember { mutableStateOf(false) }
@@ -1132,7 +1136,7 @@ fun NaadProfileScreen(
                             containerColor = ext.tint,
                             contentColor = ext.ink
                         )
-                        if (activeLevel != null) {
+                        if (activeLevel != null && prefs.activeRole != UserRole.TEACHER) {
                             StatusBadge(
                                 label = activeLevel.localizedName(prefs.language).substringBefore(" ("),
                                 containerColor = ext.sageContainer,
@@ -1266,8 +1270,8 @@ fun NaadProfileScreen(
                         }
                     }
 
-                    // ABGMV Level Dropdown
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // ABGMV Level Dropdown (not needed for Teacher profile)
+                    if (prefs.activeRole != UserRole.TEACHER) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Filled.School,
@@ -1359,7 +1363,13 @@ fun NaadProfileScreen(
                     }
 
                     Text(
-                        text = if (isMr) {
+                        text = if (prefs.activeRole == UserRole.TEACHER) {
+                            if (isMr) {
+                                "तुम्ही तुमची भूमिका येथे केव्हाही बदलू शकता."
+                            } else {
+                                "You can update your role here anytime after sign-in."
+                            }
+                        } else if (isMr) {
                             "तुम्ही तुमची भूमिका व स्तर येथे केव्हाही बदलू शकता."
                         } else {
                             "You can update your role and level here anytime after sign-in."

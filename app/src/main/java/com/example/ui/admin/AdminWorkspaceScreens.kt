@@ -1,14 +1,27 @@
 package com.example.ui.admin
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -16,14 +29,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircleOutline
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -32,26 +46,35 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
+import com.example.R
 import com.example.auth.onGoogleSignInClicked
 import com.example.data.local.CurriculumItemEntity
 import com.example.data.local.PublicSubmissionEntity
@@ -61,14 +84,24 @@ import com.example.ui.SharedCloudStatus
 import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.StatusBadge
-import com.example.ui.components.localizedBody
 import com.example.ui.components.localizedName
 import com.example.ui.components.localizedTitle
-import com.example.ui.components.naadCanvasFilterChipBorder
-import com.example.ui.components.naadCanvasFilterChipColors
 import com.example.ui.localization.NaadStrings
 import com.example.ui.theme.NaadTheme
 
+private data class AdminLibraryTile(
+    val pillar: String,
+    val title: String,
+    val countLabel: String,
+    @param:DrawableRes val iconRes: Int,
+    val testTag: String
+)
+
+/**
+ * Clean Curriculum Library mirroring the Student Dashboard tile layout,
+ * where every Raag, Taal, Theory lesson, and Chart is directly editable.
+ * Public Review Queue is intentionally removed.
+ */
 @Composable
 fun AdminWorkspaceScreen(
     state: NaadAppState,
@@ -77,7 +110,7 @@ fun AdminWorkspaceScreen(
     onSaveCurriculumItem: (CurriculumItemEntity) -> Unit,
     onSetItemStatus: (CurriculumItemEntity, String) -> Unit,
     onSaveServerConfig: (announcement: String, featuredRaagId: String, activeExamTerm: String, defaultSaTonic: String) -> Unit,
-    onReviewPublicSubmission: (PublicSubmissionEntity, Boolean, String) -> Unit,
+    onReviewPublicSubmission: (PublicSubmissionEntity, Boolean, String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
@@ -85,14 +118,13 @@ fun AdminWorkspaceScreen(
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
 
-    var activeTab by remember { mutableIntStateOf(0) }
-    var selectedLevelOrder by remember { mutableIntStateOf(3) }
-    var selectedPillar by remember { mutableStateOf("ALL") }
-
+    var activePillar by remember { mutableStateOf<String?>(null) }
+    var raagEditorItem by remember { mutableStateOf<CurriculumItemEntity?>(null) }
+    var itemEditorTarget by remember { mutableStateOf<Pair<String, CurriculumItemEntity?>?>(null) }
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
 
-    // Server Variables form state
+    // Server Variables (collapsed cleanly below the library grid)
     val serverConfig = state.prefs.serverConfig
     var configExpanded by remember { mutableStateOf(false) }
     var cfgAnnouncement by remember { mutableStateOf(serverConfig.announcement) }
@@ -108,736 +140,582 @@ fun AdminWorkspaceScreen(
         }
     }
 
-    // Editing an existing preloaded or cloud item preserves its stable ID so cloud overrides win!
-    var editingItem by remember { mutableStateOf<CurriculumItemEntity?>(null) }
-    var newPillar by remember { mutableStateOf("RAAG") }
-    var newTitleEn by remember { mutableStateOf("") }
-    var newTitleMr by remember { mutableStateOf("") }
-    var newBodyEn by remember { mutableStateOf("") }
-    var newBodyMr by remember { mutableStateOf("") }
-    var newSourceId by remember { mutableStateOf("ABGMV-L3-CUSTOM") }
+    // Track which level accordions are expanded (Prarambhik Level 1 expanded by default)
+    val expandedLevels = remember {
+        mutableStateMapOf(1 to true)
+    }
 
-    // Raag-specific fields
-    var newThaat by remember { mutableStateOf("") }
-    var newAroh by remember { mutableStateOf("") }
-    var newAvroh by remember { mutableStateOf("") }
-    var newPakad by remember { mutableStateOf("") }
-    var newPalte by remember { mutableStateOf("") }
-    var newBandishTitle by remember { mutableStateOf("") }
-    var newBandishTaal by remember { mutableStateOf("") }
-    var newBandishLyricsRoman by remember { mutableStateOf("") }
-    var newBandishLyricsDevanagari by remember { mutableStateOf("") }
-
-    // Taal-specific fields
-    var newTaalBeats by remember { mutableStateOf("") }
-    var newTaalBolGrid by remember { mutableStateOf("") }
-
-    var addEntryExpanded by remember { mutableStateOf(false) }
     val isSignedIn = !sharedCloudStatus.signedInEmail.isNullOrBlank()
-
-    fun resetForm() {
-        editingItem = null
-        newTitleEn = ""
-        newTitleMr = ""
-        newBodyEn = ""
-        newBodyMr = ""
-        newSourceId = "ABGMV-L$selectedLevelOrder-CUSTOM"
-        newThaat = ""
-        newAroh = ""
-        newAvroh = ""
-        newPakad = ""
-        newPalte = ""
-        newBandishTitle = ""
-        newBandishTaal = ""
-        newBandishLyricsRoman = ""
-        newBandishLyricsDevanagari = ""
-        newTaalBeats = ""
-        newTaalBolGrid = ""
+    val allItems = remember(state.allCurriculum) {
+        state.allCurriculum.filter { it.sharingTier != "ONLY_ME" }
     }
 
-    fun startEditing(item: CurriculumItemEntity) {
-        editingItem = item
-        selectedLevelOrder = item.levelOrder
-        newPillar = item.pillar
-        newTitleEn = item.titleEn
-        newTitleMr = item.titleMr
-        newBodyEn = item.bodyEn
-        newBodyMr = item.bodyMr
-        newSourceId = item.sourceId
-        newThaat = item.thaatOrGroup
-        newAroh = item.arohTokens
-        newAvroh = item.avrohTokens
-        newPakad = item.pakadTokens
-        newPalte = item.palteTokens
-        newBandishTitle = item.bandishTitle
-        newBandishTaal = item.bandishTaal
-        newBandishLyricsRoman = item.bandishLyricsRoman
-        newBandishLyricsDevanagari = item.bandishLyricsDevanagari
-        newTaalBeats = if (item.taalBeatsPerCycle > 0) item.taalBeatsPerCycle.toString() else ""
-        newTaalBolGrid = item.taalBolGrid
-        addEntryExpanded = true
+    BackHandler(enabled = activePillar != null) {
+        activePillar = null
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .widthIn(max = 920.dp)
-    ) {
-        val pendingCount = state.publicSubmissions.count { it.status == "PENDING" }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+    if (activePillar == null) {
+        // Home: Clean 2×2 Curriculum Library Grid matching StudentDashboardScreen
+        val raagCount = allItems.count { it.pillar == "RAAG" }
+        val taalCount = allItems.count { it.pillar == "TAALS" }
+        val theoryCount = allItems.count { it.pillar == "THEORY" }
+        val chartCount = allItems.count { it.pillar == "CHARTS" }
+
+        val tileRows = listOf(
+            listOf(
+                AdminLibraryTile(
+                    pillar = "RAAG",
+                    title = "Raags",
+                    countLabel = "$raagCount editable",
+                    iconRes = R.drawable.img_home_raags,
+                    testTag = "admin_library_tile_raag"
+                ),
+                AdminLibraryTile(
+                    pillar = "TAALS",
+                    title = "Taals",
+                    countLabel = "$taalCount editable",
+                    iconRes = R.drawable.img_home_taals,
+                    testTag = "admin_library_tile_taals"
+                )
+            ),
+            listOf(
+                AdminLibraryTile(
+                    pillar = "THEORY",
+                    title = "Theory",
+                    countLabel = "$theoryCount editable",
+                    iconRes = R.drawable.img_home_theory,
+                    testTag = "admin_library_tile_theory"
+                ),
+                AdminLibraryTile(
+                    pillar = "CHARTS",
+                    title = "Charts",
+                    countLabel = "$chartCount editable",
+                    iconRes = R.drawable.img_home_quizzes,
+                    testTag = "admin_library_tile_charts"
+                )
+            )
+        )
+
+        Box(
+            modifier = modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            FilterChip(
-                selected = activeTab == 0,
-                onClick = { activeTab = 0 },
-                label = { Text(strings.adminContentTitle, maxLines = 1) },
-                colors = naadCanvasFilterChipColors(),
-                border = naadCanvasFilterChipBorder(activeTab == 0)
-            )
-            FilterChip(
-                selected = activeTab == 1,
-                onClick = { activeTab = 1 },
-                label = { Text("${strings.adminReviewQueueTitle} ($pendingCount)", maxLines = 1) },
-                colors = naadCanvasFilterChipColors(),
-                border = naadCanvasFilterChipBorder(activeTab == 1)
-            )
-        }
-
-        if (activeTab == 0) {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Live Shared Database status card
-                item {
-                    ManuscriptCard {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                // Slim sync status row
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = ext.card,
+                    border = BorderStroke(1.dp, ext.hairline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                            Icon(
+                                imageVector = if (sharedCloudStatus.isLiveConnected) {
+                                    Icons.Filled.CloudDone
+                                } else {
+                                    Icons.Filled.CloudOff
+                                },
+                                contentDescription = null,
+                                tint = if (sharedCloudStatus.isLiveConnected) ext.sageLogged else ext.saffronToday,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (isSignedIn) {
+                                    "Curriculum Library · Live synced"
+                                } else {
+                                    "Curriculum Library · Local mode"
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                color = ext.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (!isSignedIn) {
+                            OutlinedButton(
+                                onClick = {
+                                    isSigningIn = true
+                                    authError = null
+                                    onGoogleSignInClicked(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        onAuthSuccess = { isSigningIn = false },
+                                        onAuthError = { msg ->
+                                            isSigningIn = false
+                                            authError = msg
+                                        },
+                                        scope = scope,
+                                        onAuthCancelled = { isSigningIn = false }
+                                    )
+                                },
+                                enabled = !isSigningIn,
+                                border = BorderStroke(1.dp, ext.hairline),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                modifier = Modifier.testTag("admin_google_sign_in_button")
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = if (sharedCloudStatus.isLiveConnected) {
-                                            Icons.Filled.CloudDone
-                                        } else {
-                                            Icons.Filled.CloudOff
-                                        },
-                                        contentDescription = null,
-                                        tint = if (sharedCloudStatus.isLiveConnected) {
-                                            ext.sageLogged
-                                        } else {
-                                            ext.saffronToday
-                                        },
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Text(
-                                        text = "Live Shared Database",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = ext.ink
-                                    )
+                                if (isSigningIn) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Text("Sign in")
                                 }
-                                StatusBadge(
-                                    label = if (sharedCloudStatus.isLiveConnected) "Live Synced" else "Local Only",
-                                    containerColor = if (sharedCloudStatus.isLiveConnected) {
-                                        ext.sageContainer
-                                    } else {
-                                        ext.saffronContainer
-                                    },
-                                    contentColor = if (sharedCloudStatus.isLiveConnected) {
-                                        ext.sageLogged
-                                    } else {
-                                        ext.saffronToday
-                                    }
-                                )
                             }
-                            if (isSignedIn) {
-                                Text(
-                                    text = "${sharedCloudStatus.signedInEmail} · ${sharedCloudStatus.syncedCount} cloud entries synced live across devices",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ext.secondaryInk
-                                )
-                            } else {
-                                Text(
-                                    text = "Sign in with Google to publish Raags, Theory, Taals, and Charts live to all signed-in devices.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ext.secondaryInk
-                                )
-                                Button(
-                                    onClick = {
-                                        isSigningIn = true
-                                        authError = null
-                                        onGoogleSignInClicked(
-                                            context = context,
-                                            credentialManager = credentialManager,
-                                            onAuthSuccess = { isSigningIn = false },
-                                            onAuthError = { msg ->
-                                                isSigningIn = false
-                                                authError = msg
-                                            },
-                                            scope = scope,
-                                            onAuthCancelled = { isSigningIn = false }
-                                        )
-                                    },
-                                    enabled = !isSigningIn,
+                        } else {
+                            StatusBadge(
+                                label = "${sharedCloudStatus.syncedCount} synced",
+                                containerColor = ext.sageContainer,
+                                contentColor = ext.sageLogged
+                            )
+                        }
+                    }
+                }
+
+                (authError ?: sharedCloudStatus.errorMessage)?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
+                // 2×2 Curriculum Library tiles matching Student Dashboard
+                tileRows.forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        pair.forEach { tile ->
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 152.dp)
+                                    .clip(RoundedCornerShape(22.dp))
+                                    .clickable { activePillar = tile.pillar }
+                                    .testTag(tile.testTag),
+                                shape = RoundedCornerShape(22.dp),
+                                color = ext.card,
+                                shadowElevation = if (ext.isDarkCanvas) 4.dp else 1.5.dp,
+                                border = BorderStroke(1.dp, if (ext.isDarkCanvas) ext.cardBorder else ext.hairline)
+                            ) {
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .testTag("admin_google_sign_in_button")
+                                        .heightIn(min = 152.dp)
+                                        .padding(horizontal = 16.dp, vertical = 20.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                                 ) {
-                                    if (isSigningIn) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            color = MaterialTheme.colorScheme.onPrimary,
-                                            strokeWidth = 2.dp
-                                        )
-                                    } else {
-                                        Text(strings.signInWithGoogle)
-                                    }
-                                }
-                            }
-                            (authError ?: sharedCloudStatus.errorMessage)?.let { err ->
-                                Text(
-                                    text = err,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    ManuscriptCard(useParchmentTint = true) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("7 ABGMV Levels & 5-Pillar Library", style = MaterialTheme.typography.titleMedium, color = ext.ink)
-                            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                state.levels.forEach { lvl ->
-                                    FilterChip(
-                                        selected = selectedLevelOrder == lvl.levelOrder,
-                                        onClick = {
-                                            selectedLevelOrder = lvl.levelOrder
-                                            if (newSourceId.startsWith("ABGMV-L") && newSourceId.endsWith("-CUSTOM")) {
-                                                newSourceId = "ABGMV-L${lvl.levelOrder}-CUSTOM"
-                                            }
-                                        },
-                                        label = { Text("L${lvl.levelOrder}: ${lvl.localizedName(state.prefs.language).substringBefore(" (")}") }
+                                    Image(
+                                        painter = painterResource(id = tile.iconRes),
+                                        contentDescription = tile.title,
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(56.dp)
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(
+                                        text = tile.title,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = ext.ink,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = tile.countLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
-                            Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("ALL", "RAAG", "THEORY", "TAALS", "CHARTS").forEach { p ->
-                                    FilterChip(selected = selectedPillar == p, onClick = { selectedPillar = p }, label = { Text(p) })
-                                }
-                            }
                         }
                     }
                 }
 
-                // Server Variables (Live Remote Config)
-                item {
-                    val activeRaags = remember(state.allCurriculum) {
-                        state.allCurriculum.filter { it.pillar == "RAAG" && it.contentStatus == "ACTIVE" }
-                    }
-                    ExpandableSectionCard(
-                        title = "Server Variables",
-                        summary = "Config v${serverConfig.curriculumVersion} · Live banner, featured Raag & exam term",
-                        expanded = configExpanded,
-                        onToggle = { configExpanded = !configExpanded },
-                        leadingIcon = Icons.Filled.Tune
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedTextField(
-                                value = cfgAnnouncement,
-                                onValueChange = { cfgAnnouncement = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Announcement Banner (blank = hidden)") },
-                                minLines = 2
+                // Neatly collapsed App Settings (Server Variables)
+                val activeRaags = remember(allItems) {
+                    allItems.filter { it.pillar == "RAAG" && it.contentStatus == "ACTIVE" }
+                }
+                ExpandableSectionCard(
+                    title = "App Settings",
+                    summary = "Banner, featured Raag, exam term & default Sa",
+                    expanded = configExpanded,
+                    onToggle = { configExpanded = !configExpanded },
+                    leadingIcon = Icons.Filled.Tune
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlinedTextField(
+                            value = cfgAnnouncement,
+                            onValueChange = { cfgAnnouncement = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Announcement Banner (blank = hidden)") },
+                            minLines = 2
+                        )
+                        OutlinedTextField(
+                            value = cfgExamTerm,
+                            onValueChange = { cfgExamTerm = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Active Exam Term") },
+                            singleLine = true
+                        )
+                        Text("Featured Raag", style = MaterialTheme.typography.labelLarge, color = ext.ink)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            FilterChip(
+                                selected = cfgFeaturedRaagId.isBlank(),
+                                onClick = { cfgFeaturedRaagId = "" },
+                                label = { Text("None") }
                             )
-                            OutlinedTextField(
-                                value = cfgExamTerm,
-                                onValueChange = { cfgExamTerm = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Active Exam Term (e.g. Dec 2026 Session)") },
-                                singleLine = true
-                            )
-                            Text(
-                                text = "Featured Raag",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = ext.ink
-                            )
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                            activeRaags.forEach { raag ->
                                 FilterChip(
-                                    selected = cfgFeaturedRaagId.isBlank(),
-                                    onClick = { cfgFeaturedRaagId = "" },
-                                    label = { Text("None") }
-                                )
-                                activeRaags.forEach { raag ->
-                                    FilterChip(
-                                        selected = cfgFeaturedRaagId == raag.id,
-                                        onClick = { cfgFeaturedRaagId = raag.id },
-                                        label = { Text(raag.raagOrTopic.ifBlank { raag.titleEn }) }
-                                    )
-                                }
-                            }
-                            Text(
-                                text = "Default Sa Tonic",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = ext.ink
-                            )
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                SaTonic.entries.forEach { tonic ->
-                                    FilterChip(
-                                        selected = cfgDefaultTonic == tonic.name,
-                                        onClick = { cfgDefaultTonic = tonic.name },
-                                        label = { Text(tonic.label) }
-                                    )
-                                }
-                            }
-                            Button(
-                                onClick = {
-                                    onSaveServerConfig(
-                                        cfgAnnouncement,
-                                        cfgFeaturedRaagId,
-                                        cfgExamTerm,
-                                        cfgDefaultTonic
-                                    )
-                                    configExpanded = false
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("admin_save_server_config_button")
-                            ) {
-                                Text(
-                                    if (isSignedIn) {
-                                        "Publish Server Variables"
-                                    } else {
-                                        "Save Variables Locally"
-                                    }
+                                    selected = cfgFeaturedRaagId == raag.id,
+                                    onClick = { cfgFeaturedRaagId = raag.id },
+                                    label = { Text(raag.raagOrTopic.ifBlank { raag.titleEn }) }
                                 )
                             }
                         }
-                    }
-                }
-
-                // Collapsible Add / Edit Official Curriculum Entry
-                item {
-                    val activeEdit = editingItem
-                    ExpandableSectionCard(
-                        title = if (activeEdit != null) {
-                            "Edit Entry (v${activeEdit.contentVersion + 1})"
-                        } else {
-                            "Add Official Curriculum Entry"
-                        },
-                        summary = when {
-                            activeEdit != null -> "Overriding ${activeEdit.raagOrTopic.ifBlank { activeEdit.titleEn }} (stable ID: ${activeEdit.id})"
-                            isSignedIn -> "Publish live Raag, Theory, Taal, or Chart for Level $selectedLevelOrder"
-                            else -> "Add local Raag, Theory, Taal, or Chart for Level $selectedLevelOrder"
-                        },
-                        expanded = addEntryExpanded,
-                        onToggle = { addEntryExpanded = !addEntryExpanded },
-                        leadingIcon = if (activeEdit != null) Icons.Filled.Edit else Icons.Filled.AddCircleOutline
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            if (activeEdit != null) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    StatusBadge(
-                                        label = "Editing ${activeEdit.contentSource} · v${activeEdit.contentVersion} → v${activeEdit.contentVersion + 1}",
-                                        containerColor = ext.saffronContainer,
-                                        contentColor = ext.saffronToday
-                                    )
-                                    TextButton(
-                                        onClick = {
-                                            resetForm()
-                                            addEntryExpanded = false
-                                        }
-                                    ) {
-                                        Text("Cancel Edit")
-                                    }
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                listOf("RAAG", "THEORY", "TAALS", "CHARTS").forEach { p ->
-                                    FilterChip(
-                                        selected = newPillar == p,
-                                        onClick = { newPillar = p },
-                                        label = { Text(p) }
-                                    )
-                                }
-                            }
-                            OutlinedTextField(
-                                value = newTitleEn,
-                                onValueChange = { newTitleEn = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Title (English) *") },
-                                singleLine = true
-                            )
-                            OutlinedTextField(
-                                value = newTitleMr,
-                                onValueChange = { newTitleMr = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Title (Marathi, optional)") },
-                                singleLine = true
-                            )
-                            OutlinedTextField(
-                                value = newBodyEn,
-                                onValueChange = { newBodyEn = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Description / Content (English) *") },
-                                minLines = 2
-                            )
-                            OutlinedTextField(
-                                value = newBodyMr,
-                                onValueChange = { newBodyMr = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Description / Content (Marathi, optional)") },
-                                minLines = 2
-                            )
-
-                            if (newPillar == "RAAG") {
-                                HorizontalDivider(color = ext.hairline)
-                                Text(
-                                    text = "Raag Details",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = ext.ink
-                                )
-                                OutlinedTextField(
-                                    value = newThaat,
-                                    onValueChange = { newThaat = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Thaat (e.g. Kalyan, Bilawal)") },
-                                    singleLine = true
-                                )
-                                OutlinedTextField(
-                                    value = newAroh,
-                                    onValueChange = { newAroh = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Aroh (space-separated, e.g. S R G M P D N S')") },
-                                    singleLine = true
-                                )
-                                OutlinedTextField(
-                                    value = newAvroh,
-                                    onValueChange = { newAvroh = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Avroh (space-separated, e.g. S' N D P M G R S)") },
-                                    singleLine = true
-                                )
-                                OutlinedTextField(
-                                    value = newPakad,
-                                    onValueChange = { newPakad = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Pakad") },
-                                    singleLine = true
-                                )
-                                OutlinedTextField(
-                                    value = newPalte,
-                                    onValueChange = { newPalte = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Palte (optional)") },
-                                    minLines = 2
-                                )
-                                OutlinedTextField(
-                                    value = newBandishTitle,
-                                    onValueChange = { newBandishTitle = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Bandish Title (optional)") },
-                                    singleLine = true
-                                )
-                                OutlinedTextField(
-                                    value = newBandishTaal,
-                                    onValueChange = { newBandishTaal = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Bandish Taal (e.g. Teentaal)") },
-                                    singleLine = true
-                                )
-                                OutlinedTextField(
-                                    value = newBandishLyricsRoman,
-                                    onValueChange = { newBandishLyricsRoman = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Bandish Lyrics (Roman, optional)") },
-                                    minLines = 2
-                                )
-                                OutlinedTextField(
-                                    value = newBandishLyricsDevanagari,
-                                    onValueChange = { newBandishLyricsDevanagari = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Bandish Lyrics (Marathi/Devanagari, optional)") },
-                                    minLines = 2
-                                )
-                            } else if (newPillar == "TAALS") {
-                                HorizontalDivider(color = ext.hairline)
-                                Text(
-                                    text = "Taal Details",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = ext.ink
-                                )
-                                OutlinedTextField(
-                                    value = newTaalBeats,
-                                    onValueChange = { input -> newTaalBeats = input.filter { it.isDigit() } },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Beats per cycle (e.g. 16)") },
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    singleLine = true
-                                )
-                                OutlinedTextField(
-                                    value = newTaalBolGrid,
-                                    onValueChange = { newTaalBolGrid = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Taal Bol Grid (e.g. Dha Dhin Dhin Dha | ...)") },
-                                    minLines = 2
-                                )
-                            }
-
-                            OutlinedTextField(
-                                value = newSourceId,
-                                onValueChange = { newSourceId = it },
-                                modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Authorized Quiz Source ID") },
-                                singleLine = true
-                            )
-                            Button(
-                                onClick = {
-                                    if (newTitleEn.isNotBlank() && newBodyEn.isNotBlank()) {
-                                        val isRaag = newPillar == "RAAG"
-                                        val isTaal = newPillar == "TAALS"
-                                        val computedSubType = when (newPillar) {
-                                            "RAAG" -> "RAAG_COMPLETE"
-                                            "TAALS" -> "TAAL_BOL"
-                                            "CHARTS" -> "MEMORY_AID"
-                                            else -> "CONCEPT"
-                                        }
-                                        val thaatOrGroupVal = if (isRaag && newThaat.isNotBlank()) {
-                                            newThaat.trim()
-                                        } else {
-                                            "ABGMV Level $selectedLevelOrder"
-                                        }
-                                        val currentEdit = editingItem
-                                        onSaveCurriculumItem(
-                                            CurriculumItemEntity(
-                                                id = currentEdit?.id ?: "adm_${System.currentTimeMillis()}",
-                                                levelOrder = selectedLevelOrder,
-                                                pillar = newPillar,
-                                                subType = computedSubType,
-                                                raagOrTopic = newTitleEn.trim(),
-                                                thaatOrGroup = thaatOrGroupVal,
-                                                sourceId = newSourceId.trim().ifBlank { "ABGMV-L$selectedLevelOrder-ADM" },
-                                                sourceCitation = currentEdit?.sourceCitation?.ifBlank { "Official ABGMV Admin Curriculum" }
-                                                    ?: "Official ABGMV Admin Curriculum",
-                                                titleEn = newTitleEn.trim(),
-                                                titleHi = newTitleMr.trim().ifBlank { newTitleEn.trim() },
-                                                titleMr = newTitleMr.trim().ifBlank { newTitleEn.trim() },
-                                                bodyEn = newBodyEn.trim(),
-                                                bodyHi = newBodyMr.trim().ifBlank { newBodyEn.trim() },
-                                                bodyMr = newBodyMr.trim().ifBlank { newBodyEn.trim() },
-                                                arohTokens = if (isRaag) newAroh.trim() else "",
-                                                avrohTokens = if (isRaag) newAvroh.trim() else "",
-                                                pakadTokens = if (isRaag) newPakad.trim() else "",
-                                                palteTokens = if (isRaag) newPalte.trim() else "",
-                                                bandishTitle = if (isRaag) newBandishTitle.trim() else "",
-                                                bandishTaal = if (isRaag) newBandishTaal.trim() else "",
-                                                bandishLyricsDevanagari = if (isRaag) newBandishLyricsDevanagari.trim() else "",
-                                                bandishLyricsRoman = if (isRaag) newBandishLyricsRoman.trim() else "",
-                                                taalBolGrid = if (isTaal) newTaalBolGrid.trim() else "",
-                                                taalBeatsPerCycle = if (isTaal) newTaalBeats.toIntOrNull()?.coerceIn(0, 64) ?: 0 else 0,
-                                                sharingTier = currentEdit?.sharingTier ?: "OFFICIAL",
-                                                createdByRole = "ADMIN",
-                                                studentNote = currentEdit?.studentNote.orEmpty(),
-                                                contentVersion = (currentEdit?.contentVersion ?: 0) + 1,
-                                                contentStatus = currentEdit?.contentStatus ?: "ACTIVE"
-                                            )
-                                        )
-                                        resetForm()
-                                        addEntryExpanded = false
-                                    }
-                                },
-                                enabled = newTitleEn.isNotBlank() && newBodyEn.isNotBlank(),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("admin_publish_curriculum_button")
-                            ) {
-                                Text(
-                                    when {
-                                        editingItem != null && isSignedIn -> "Publish Override Live"
-                                        editingItem != null -> "Save Override Locally"
-                                        isSignedIn -> "Publish Live to Shared Library"
-                                        else -> "Save to This Device"
-                                    }
+                        Text("Default Sa Tonic", style = MaterialTheme.typography.labelLarge, color = ext.ink)
+                        Row(
+                            modifier = Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SaTonic.entries.forEach { tonic ->
+                                FilterChip(
+                                    selected = cfgDefaultTonic == tonic.name,
+                                    onClick = { cfgDefaultTonic = tonic.name },
+                                    label = { Text(tonic.label) }
                                 )
                             }
                         }
-                    }
-                }
-
-                val filtered = state.allCurriculum.filter {
-                    it.levelOrder == selectedLevelOrder &&
-                        (selectedPillar == "ALL" || it.pillar == selectedPillar) &&
-                        it.sharingTier != "ONLY_ME"
-                }
-                items(filtered, key = { it.id }) { item ->
-                    val isHidden = item.contentStatus != "ACTIVE"
-                    ManuscriptCard {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    StatusBadge(
-                                        label = "${item.pillar} · ${item.contentSource} v${item.contentVersion}",
-                                        containerColor = when (item.contentSource) {
-                                            "CLOUD" -> ext.sageContainer
-                                            "LOCAL_ADMIN" -> ext.saffronContainer
-                                            else -> ext.tint
-                                        },
-                                        contentColor = when (item.contentSource) {
-                                            "CLOUD" -> ext.sageLogged
-                                            "LOCAL_ADMIN" -> ext.saffronToday
-                                            else -> ext.ink
-                                        }
-                                    )
-                                    if (isHidden) {
-                                        StatusBadge(
-                                            label = item.contentStatus,
-                                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                                            contentColor = MaterialTheme.colorScheme.onErrorContainer
-                                        )
-                                    }
-                                }
-                                Text(item.sourceId, style = MaterialTheme.typography.labelSmall, color = ext.secondaryInk)
-                            }
-                            Text(item.localizedTitle(state.prefs.language), style = MaterialTheme.typography.titleSmall, color = ext.ink)
-                            Text(item.localizedBody(state.prefs.language), style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk, maxLines = 3)
-                            HorizontalDivider(color = ext.hairline)
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
-                                    onClick = { startEditing(item) },
-                                    modifier = Modifier.testTag("admin_edit_${item.id}"),
-                                    border = BorderStroke(1.dp, ext.hairline)
-                                ) {
-                                    Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text("Edit")
-                                }
-                                OutlinedButton(
-                                    onClick = {
-                                        onSetItemStatus(item, if (isHidden) "ACTIVE" else "HIDDEN")
-                                    },
-                                    modifier = Modifier.testTag("admin_toggle_${item.id}"),
-                                    border = BorderStroke(1.dp, ext.hairline)
-                                ) {
-                                    Icon(
-                                        imageVector = if (isHidden) Icons.Filled.Restore else Icons.Filled.VisibilityOff,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(if (isHidden) "Restore" else "Hide")
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            // Public Content Review Queue (excludes private notes, group-only items, and homework)
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                item {
-                    ManuscriptCard(useParchmentTint = true) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Public Naad Library Review Queue", style = MaterialTheme.typography.titleMedium, color = ext.ink)
-                            Text(
-                                text = "Private teacher notes, group-only resources, and private homework bypass this queue and are never shown here.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.secondaryInk
-                            )
-                        }
-                    }
-                }
-
-                items(state.publicSubmissions, key = { it.id }) { sub ->
-                    var reviewNote by remember(sub.id) { mutableStateOf(sub.reviewerNote) }
-                    ManuscriptCard {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                Text(sub.title, style = MaterialTheme.typography.titleSmall, color = ext.ink, modifier = Modifier.weight(1f))
-                                StatusBadge(
-                                    label = sub.status,
-                                    containerColor = when (sub.status) {
-                                        "APPROVED" -> ext.sageContainer
-                                        "RETURNED" -> MaterialTheme.colorScheme.primaryContainer
-                                        else -> ext.saffronContainer
-                                    },
-                                    contentColor = when (sub.status) {
-                                        "APPROVED" -> ext.sageLogged
-                                        "RETURNED" -> MaterialTheme.colorScheme.onPrimaryContainer
-                                        else -> ext.saffronToday
-                                    }
-                                )
-                            }
-                            Text("Contributor: ${sub.teacherName} · Level ${sub.levelOrder} · ${sub.pillar}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                            Text(sub.contentSummary, style = MaterialTheme.typography.bodyMedium, color = ext.ink)
-                            Text("Attribution / Source: ${sub.sourceCitation}", style = MaterialTheme.typography.labelSmall, color = ext.secondaryInk)
-
-                            if (sub.status == "PENDING") {
-                                HorizontalDivider(color = ext.hairline)
-                                OutlinedTextField(
-                                    value = reviewNote,
-                                    onValueChange = { reviewNote = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Accuracy & Attribution Review Note") }
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Button(
-                                        onClick = { onReviewPublicSubmission(sub, true, reviewNote.ifBlank { "Verified against ABGMV source." }) },
-                                        modifier = Modifier.weight(1f).testTag("admin_approve_${sub.id}")
-                                    ) {
-                                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Approve")
-                                    }
-                                    OutlinedButton(
-                                        onClick = { onReviewPublicSubmission(sub, false, reviewNote.ifBlank { "Please verify source citation." }) },
-                                        modifier = Modifier.weight(1f),
-                                        border = BorderStroke(1.dp, ext.hairline)
-                                    ) {
-                                        Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(4.dp))
-                                        Text("Return")
-                                    }
-                                }
-                            }
+                        Button(
+                            onClick = {
+                                onSaveServerConfig(cfgAnnouncement, cfgFeaturedRaagId, cfgExamTerm, cfgDefaultTonic)
+                                configExpanded = false
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("admin_save_server_config_button")
+                        ) {
+                            Text(if (isSignedIn) "Publish App Settings" else "Save Locally")
                         }
                     }
                 }
             }
         }
+    } else {
+        // Inside selected Pillar: clean collapsible ABGMV Levels (L1 expanded by default)
+        val pillar = activePillar!!
+        val pillarTitle = when (pillar) {
+            "RAAG" -> "Raags"
+            "TAALS" -> "Taals"
+            "THEORY" -> "Theory"
+            "CHARTS" -> "Charts"
+            else -> pillar
+        }
+        val itemsForPillar = remember(allItems, pillar) {
+            allItems.filter { it.pillar == pillar }
+        }
+
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .widthIn(max = 920.dp)
+        ) {
+            // Clean header bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    IconButton(onClick = { activePillar = null }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back to library",
+                            tint = ext.onCanvas
+                        )
+                    }
+                    Text(
+                        text = pillarTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ext.onCanvas,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Button(
+                    onClick = {
+                        if (pillar == "RAAG") {
+                            raagEditorItem = CurriculumItemEntity(
+                                id = "raag_adm_${System.currentTimeMillis()}",
+                                levelOrder = 1,
+                                pillar = "RAAG",
+                                subType = "RAAG_COMPLETE",
+                                raagOrTopic = "New Raag",
+                                thaatOrGroup = "Bilawal Thaat",
+                                sourceId = "ABGMV-L1-CUSTOM",
+                                sourceCitation = "Official ABGMV Admin Curriculum",
+                                titleEn = "New Raag",
+                                titleHi = "New Raag",
+                                titleMr = "New Raag",
+                                bodyEn = "Thaat: Bilawal | Vadi: Sa | Samvadi: Pa | Jaati: Sampoorna–Sampoorna | Time: Morning (1st Prahar).",
+                                bodyHi = "",
+                                bodyMr = "",
+                                sharingTier = "OFFICIAL",
+                                createdByRole = "ADMIN",
+                                contentVersion = 0
+                            )
+                        } else {
+                            itemEditorTarget = pillar to null
+                        }
+                    },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .padding(end = 8.dp)
+                        .testTag("admin_add_pillar_item")
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add")
+                }
+            }
+
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(state.levels, key = { it.levelOrder }) { level ->
+                    val levelItems = itemsForPillar.filter { it.levelOrder == level.levelOrder }
+                    val isExpanded = expandedLevels[level.levelOrder] == true
+                    val chevronRotation by animateFloatAsState(
+                        targetValue = if (isExpanded) 180f else 0f,
+                        label = "admin_level_chevron_${level.levelOrder}"
+                    )
+
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { expandedLevels[level.levelOrder] = !isExpanded }
+                                .padding(horizontal = 4.dp, vertical = 10.dp)
+                                .testTag("admin_level_accordion_${level.levelOrder}"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = "L${level.levelOrder}: ${level.localizedName(state.prefs.language).substringBefore(" (")}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ext.onCanvas,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                StatusBadge(
+                                    label = "${levelItems.size}",
+                                    containerColor = if (levelItems.isNotEmpty()) ext.tint else ext.canvasChipContainer,
+                                    contentColor = if (levelItems.isNotEmpty()) ext.ink else ext.onCanvasMuted
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                tint = ext.onCanvas,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .rotate(chevronRotation)
+                            )
+                        }
+
+                        AnimatedVisibility(
+                            visible = isExpanded,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp, bottom = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                if (levelItems.isEmpty()) {
+                                    Text(
+                                        text = "No $pillarTitle in this level yet.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ext.onCanvasMuted,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
+                                    )
+                                } else {
+                                    levelItems.forEach { item ->
+                                        val isHidden = item.contentStatus != "ACTIVE"
+                                        val summaryLine = if (item.pillar == "RAAG") {
+                                            val meta = parseRaagMetadata(item.bodyEn, item.thaatOrGroup)
+                                            "${meta.thaat} · ${meta.vadi}/${meta.samvadi} · ${meta.jaati}"
+                                        } else {
+                                            item.bodyEn.lineSequence().firstOrNull().orEmpty()
+                                        }
+                                        ManuscriptCard {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clickable {
+                                                        if (item.pillar == "RAAG") {
+                                                            raagEditorItem = item
+                                                        } else {
+                                                            itemEditorTarget = item.pillar to item
+                                                        }
+                                                    }
+                                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                                                    .testTag("admin_edit_${item.id}"),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Text(
+                                                        text = if (item.pillar == "RAAG") {
+                                                            item.raagOrTopic.ifBlank { item.localizedTitle(state.prefs.language) }
+                                                        } else {
+                                                            item.localizedTitle(state.prefs.language)
+                                                        },
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = ext.ink,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = summaryLine,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = ext.secondaryInk,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                        StatusBadge(
+                                                            label = "${item.contentSource} v${item.contentVersion}",
+                                                            containerColor = ext.tint,
+                                                            contentColor = ext.ink
+                                                        )
+                                                        if (isHidden) {
+                                                            StatusBadge(
+                                                                label = "HIDDEN",
+                                                                containerColor = MaterialTheme.colorScheme.errorContainer,
+                                                                contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        if (item.pillar == "RAAG") {
+                                                            raagEditorItem = item
+                                                        } else {
+                                                            itemEditorTarget = item.pillar to item
+                                                        }
+                                                    }
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.Edit,
+                                                        contentDescription = "Edit ${item.raagOrTopic}",
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        onSetItemStatus(item, if (isHidden) "ACTIVE" else "HIDDEN")
+                                                    },
+                                                    modifier = Modifier.testTag("admin_toggle_${item.id}")
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (isHidden) Icons.Filled.Restore else Icons.Filled.VisibilityOff,
+                                                        contentDescription = if (isHidden) "Restore" else "Hide",
+                                                        tint = ext.secondaryInk,
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(color = ext.onCanvas.copy(alpha = 0.14f))
+                    }
+                }
+            }
+        }
+    }
+
+    raagEditorItem?.let { raagToEdit ->
+        AdminRaagEditorDialog(
+            raag = raagToEdit,
+            levels = state.levels,
+            language = state.prefs.language,
+            notationSystem = state.prefs.notationSystem,
+            isSignedIn = isSignedIn,
+            onDismiss = { raagEditorItem = null },
+            onConfirmSave = { updated ->
+                onSaveCurriculumItem(updated)
+                raagEditorItem = null
+            }
+        )
+    }
+
+    itemEditorTarget?.let { (pillar, existing) ->
+        AdminItemEditorDialog(
+            existingItem = existing,
+            pillar = pillar,
+            defaultLevelOrder = 1,
+            levels = state.levels,
+            language = state.prefs.language,
+            isSignedIn = isSignedIn,
+            onDismiss = { itemEditorTarget = null },
+            onConfirmSave = { updated ->
+                onSaveCurriculumItem(updated)
+                itemEditorTarget = null
+            }
+        )
     }
 }

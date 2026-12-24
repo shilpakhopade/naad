@@ -86,7 +86,8 @@ data class BhatkhandeSwara(
     val isKomal: Boolean = false,
     val isTeevra: Boolean = false,
     val octave: Int = 0, // -1 mandra (dot below), 0 madhya, +1 taar (dot above)
-    val isSustain: Boolean = false
+    val isSustain: Boolean = false,
+    val isRest: Boolean = false
 )
 
 data class BhatkhandeCell(
@@ -190,7 +191,7 @@ private fun inferCompositionCategoryFromText(text: String, taalText: String): Co
  * Exact semitone offset relative to Madhya Sa = 0 (null for sustain `–`).
  */
 fun BhatkhandeSwara.toSemitoneOffset(): Int? {
-    if (isSustain) return null
+    if (isSustain || isRest) return null
     val base = when (glyphEn) {
         "Sa" -> 0
         "Re" -> if (isKomal) 1 else 2
@@ -235,7 +236,20 @@ fun buildTokensForCell(
         val dur = if (idx == count - 1) (beatMs - (subDuration * (count - 1))).coerceAtLeast(45) else subDuration
         val semi = swara.toSemitoneOffset()
         val accent = if (includeTablaCue && idx == 0) taalAccentForSign(cell.taalSign) else null
-        if (semi == null) {
+        if (swara.isRest) {
+            out.add(
+                SwaraToken(
+                    devanagari = ",",
+                    roman = ",",
+                    semitoneOffset = lastSemi,
+                    durationMs = dur,
+                    beatIndex = beatIndex,
+                    sustainFromPrevious = false,
+                    taalAccent = accent,
+                    isRest = true
+                )
+            )
+        } else if (semi == null) {
             out.add(
                 SwaraToken(
                     devanagari = "–",
@@ -243,7 +257,7 @@ fun buildTokensForCell(
                     semitoneOffset = lastSemi,
                     durationMs = dur,
                     beatIndex = beatIndex,
-                    sustainFromPrevious = true,
+                    sustainFromPrevious = false,
                     taalAccent = accent
                 )
             )
@@ -376,6 +390,7 @@ fun previousSemitoneBeforeCell(bandish: BandishComposition, targetCellIndex: Int
  * in English and सा/रे/ग/म/प/ध/नि in Marathi with authentic notation signs.
  */
 fun swaraFromToken(token: SwaraToken): BhatkhandeSwara {
+    if (token.isRest) return BhatkhandeSwara(",", ",", isRest = true)
     val raw = token.roman.trim()
     val parsed = parseSwaraAtom(raw)
     if (parsed.glyphEn != raw || raw == "-") return parsed
@@ -418,7 +433,10 @@ fun swaraFromToken(token: SwaraToken): BhatkhandeSwara {
 
 private fun parseSwaraAtom(raw: String): BhatkhandeSwara {
     val t = raw.trim()
-    if (t == "-" || t.isEmpty() || t == "ऽ") {
+    if (t == ",") {
+        return BhatkhandeSwara(glyphMr = ",", glyphEn = ",", isRest = true)
+    }
+    if (t == "-" || t.isEmpty() || t == "ऽ" || t == "–") {
         return BhatkhandeSwara(glyphMr = "–", glyphEn = "–", isSustain = true)
     }
     return when (t) {
@@ -942,7 +960,7 @@ object BhatkhandeBandishCatalog {
                 "ग|G|4|320;रे|R|2|320;सा|S|0|340;ध़|D.|-3|340;सा|S|0|320;रे|R|2|320;ग|G|4|420;प|P|7|340;ग|G|4|320;रे|R|2|320;सा|S|0|540"
             ).ifEmpty { fallbackPlay }
         )
-    )
+    ) + BhatkhandeUserCatalog.bhupaliCompositions(fallbackPlay)
 
     private fun durgaBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
         BandishComposition(
@@ -1026,7 +1044,7 @@ object BhatkhandeBandishCatalog {
             lyricsRoman = "Sthayi: Durga gunijan gaavat, Ga Ni varjit suhavat.\nAntara: Ma Sa vadi samvadi, Bilawal thaat se aavat.",
             playTokens = fallbackPlay
         )
-    )
+    ) + BhatkhandeUserCatalog.durgaCompositions(fallbackPlay)
 
     private fun bhimpalasiBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
         BandishComposition(
@@ -1110,7 +1128,7 @@ object BhatkhandeBandishCatalog {
             lyricsRoman = "Sthayi: Ja ja re apne mandirva, sun paavegi mori nanadiya.\nAntara: Abke bichhure na milo kabahun, main to bhai baavariya.",
             playTokens = fallbackPlay
         )
-    )
+    ) + BhatkhandeUserCatalog.bhimpalasiCompositions(fallbackPlay)
 
     private fun bhairavBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
         BandishComposition(
@@ -1421,9 +1439,16 @@ fun buildBandishesForRaag(
     fallbackPlay: List<SwaraToken>
 ): List<BandishComposition> {
     val result = mutableListOf<BandishComposition>()
+    val savedFromJson = if (raag.compositionsJson.isNotBlank()) {
+        BandishJsonCodec.decode(raag.compositionsJson)
+    } else {
+        emptyList()
+    }
     val curated = BhatkhandeBandishCatalog.curatedForRaag(raag.id, fallbackPlay)
 
-    if (curated.isNotEmpty() && raag.contentSource == "SEED") {
+    if (savedFromJson.isNotEmpty()) {
+        result.addAll(savedFromJson)
+    } else if (curated.isNotEmpty() && raag.contentSource == "SEED") {
         result.addAll(curated)
     } else if (raag.bandishTitle.isNotBlank()) {
         val cleanTitle = raag.bandishTitle
@@ -1504,6 +1529,17 @@ fun BhatkhandeSwaraGlyph(
 ) {
     val isMr = language == NaadLanguage.MR
     val isPaluskar = notationSystem == NotationSystem.PALUSKAR
+    if (swara.isRest) {
+        Text(
+            text = ",",
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            color = color.copy(alpha = 0.65f),
+            textAlign = TextAlign.Center,
+            modifier = modifier
+        )
+        return
+    }
     if (swara.isSustain) {
         Text(
             text = "–",

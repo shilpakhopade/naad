@@ -1466,6 +1466,11 @@ private fun RaagCompositionItemContent(
     var selectedBpm by remember(bandish.id) { mutableIntStateOf(category.defaultBpm) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var previewNotation by remember(bandish.id, notationSystem) { mutableStateOf(notationSystem) }
+    var isExpanded by remember(bandish.id) { mutableStateOf(false) }
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (isExpanded) 180f else 0f,
+        label = "bandish_item_chevron_${bandish.id}"
+    )
 
     val isAnyBandishStreamActive = playbackState.isPlaying &&
         (playbackState.activeStreamId == compStreamId ||
@@ -1511,10 +1516,14 @@ private fun RaagCompositionItemContent(
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Composition Title Band spanning the top of the card
+        // Collapsible composition header band spanning the top of the card
         Surface(
             color = MaterialTheme.colorScheme.primaryContainer,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .clickable { isExpanded = !isExpanded }
+                .testTag("toggle_bandish_${bandish.id}")
         ) {
             Row(
                 modifier = Modifier
@@ -1529,9 +1538,11 @@ private fun RaagCompositionItemContent(
                 ) {
                     Text(
                         text = bandish.title,
-                        style = MaterialTheme.typography.titleLarge,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                     if (metaLine.isNotBlank()) {
                         Text(
@@ -1542,49 +1553,72 @@ private fun RaagCompositionItemContent(
                     }
                 }
 
-                if (fullTokens.isNotEmpty()) {
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(
-                        onClick = {
-                            if (isFullPlaying) {
-                                onStopAudio()
-                            } else {
-                                onPlaySwaraTokens(compStreamId, fullTokens, true)
-                            }
-                        },
-                        modifier = Modifier.testTag("play_bandish_${bandish.id}")
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = if (isFullPlaying) ext.ink else MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    if (fullTokens.isNotEmpty()) {
+                        IconButton(
+                            onClick = {
+                                if (isFullPlaying) {
+                                    onStopAudio()
+                                } else {
+                                    onPlaySwaraTokens(compStreamId, fullTokens, true)
+                                }
+                            },
+                            modifier = Modifier.testTag("play_bandish_${bandish.id}")
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (isFullPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                    contentDescription = if (isFullPlaying) strings.stopPreview else strings.playPreview,
-                                    tint = if (isFullPlaying) {
-                                        if (ext.isDarkCardTheme) ext.canvas else Color.White
-                                    } else {
-                                        MaterialTheme.colorScheme.onPrimary
-                                    },
-                                    modifier = Modifier.size(22.dp)
-                                )
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isFullPlaying) ext.ink else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = if (isFullPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
+                                        contentDescription = if (isFullPlaying) strings.stopPreview else strings.playPreview,
+                                        tint = if (isFullPlaying) {
+                                            if (ext.isDarkCardTheme) ext.canvas else Color.White
+                                        } else {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        },
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
                         }
                     }
+
+                    Icon(
+                        imageVector = Icons.Filled.KeyboardArrowDown,
+                        contentDescription = if (isExpanded) {
+                            if (isMr) "बंद करा" else "Collapse"
+                        } else {
+                            if (isMr) "उघडा" else "Expand"
+                        },
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .size(22.dp)
+                            .rotate(chevronRotation)
+                    )
                 }
             }
         }
 
-        HorizontalDivider(color = ext.hairline)
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        AnimatedVisibility(
+            visible = isExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
         ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                HorizontalDivider(color = ext.hairline)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
             if (hasNotation) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1803,6 +1837,8 @@ private fun RaagCompositionItemContent(
                     style = if (isMr) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
                     color = ext.ink
                 )
+                }
+            }
             }
         }
     }
@@ -1834,6 +1870,22 @@ private fun RaagPhraseRow(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             tokens.forEachIndexed { index, token ->
+                if (token.isRest) {
+                    Box(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .padding(horizontal = 2.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = ",",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = ext.secondaryInk
+                        )
+                    }
+                    return@forEachIndexed
+                }
                 val isHighlighted = isThisPlaying && playbackState.activeTokenIndex == index
                 val bhatkhandeSwara = remember(token) { swaraFromToken(token) }
                 val swaraRole = remember(bhatkhandeSwara, vadiMatcher, samvadiMatcher) {

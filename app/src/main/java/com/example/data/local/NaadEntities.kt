@@ -47,7 +47,8 @@ data class CurriculumItemEntity(
     val contentSource: String = "SEED", // SEED, CLOUD, LOCAL_ADMIN
     val contentVersion: Int = 1,
     val contentStatus: String = "ACTIVE", // ACTIVE, HIDDEN, DELETED
-    val updatedAtMs: Long = 0L
+    val updatedAtMs: Long = 0L,
+    val compositionsJson: String = ""
 )
 
 @Entity(tableName = "student_profiles")

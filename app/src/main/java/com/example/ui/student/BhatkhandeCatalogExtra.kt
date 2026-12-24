@@ -10,7 +10,8 @@ import com.example.audio.SwaraToken
 internal object BhatkhandeCatalogExtra {
 
     private fun atom(raw: String): BhatkhandeSwara = when (val t = raw.trim()) {
-        "-", "", "ऽ" -> BhatkhandeSwara("–", "–", isSustain = true)
+        "," -> BhatkhandeSwara(",", ",", isRest = true)
+        "-", "", "ऽ", "–" -> BhatkhandeSwara("–", "–", isSustain = true)
         "S" -> BhatkhandeSwara("सा", "Sa")
         "r" -> BhatkhandeSwara("रे", "Re", isKomal = true)
         "R" -> BhatkhandeSwara("रे", "Re")
@@ -114,7 +115,7 @@ internal object BhatkhandeCatalogExtra {
                 lyricsMr = "स्थायी: देश गुनिजन गावत, रे प वादी संवादी।\nअंतरा: खमाज थाट से उपज्यो, कोमल नि अवरोह सोहत।",
                 lyricsEn = "Sthayi: Desh gunijan gaavat, Re Pa vadi samvadi.\nAntara: Khamaj thaat se upjyo, komal Ni avroh sohat.",
                 fallbackPlay = fallbackPlay
-            )
+            ) + BhatkhandeUserCatalog.deshCompositions(fallbackPlay)
 
             "raag_khamaj_l1" -> simpleBandish(
                 id = "khamaj_b1",
