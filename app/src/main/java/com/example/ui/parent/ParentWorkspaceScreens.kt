@@ -1,36 +1,50 @@
 package com.example.ui.parent
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.Assignment
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.local.HomeworkEntity
+import com.example.model.NaadLanguage
 import com.example.ui.NaadAppState
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.StatusBadge
-import com.example.ui.components.localizedName
 import com.example.ui.components.naadCanvasFilterChipBorder
 import com.example.ui.components.naadCanvasFilterChipColors
 import com.example.ui.localization.NaadStrings
@@ -44,186 +58,317 @@ fun ParentReadOnlyWorkspaceScreen(
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
-    val lang = state.prefs.language
-    val isMr = lang == com.example.model.NaadLanguage.MR
-    // Verified linked children for Smt. Kavita Sharma (Ananya & Aarav)
-    val linkedChildren = state.students.filter { it.id == "stu_ananya" || it.id == "stu_aarav" }
+    val isMr = state.prefs.language == NaadLanguage.MR
+
+    // Verified linked children for parent account
+    val linkedChildren = remember(state.students) {
+        state.students.filter { it.id == "stu_ananya" || it.id == "stu_aarav" }
+            .ifEmpty { state.students.take(2) }
+    }
     val activeChild = linkedChildren.firstOrNull { it.id == state.prefs.activeParentChildId }
         ?: linkedChildren.firstOrNull()
     val childId = activeChild?.id ?: "stu_ananya"
-    val level = state.levels.firstOrNull { it.levelOrder == (activeChild?.approvedLevelOrder ?: 3) }
-    val childLogs = state.riyaazLogs.filter { it.studentId == childId }
-    val childHw = state.homework.filter { it.studentId == childId }
-    val childQuizzes = state.quizAttempts.filter { it.studentId == childId }
-    val totalPracticeMins = childLogs.sumOf { it.loggedSeconds } / 60
 
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .widthIn(max = 860.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+    val childHw = remember(state.homework, childId) {
+        state.homework.filter { it.studentId == childId }
+            .sortedWith(
+                compareBy<HomeworkEntity> {
+                    when (it.status) {
+                        "ASSIGNED" -> 0
+                        "SUBMITTED" -> 1
+                        else -> 2
+                    }
+                }.thenBy { it.dueDateIso }
+            )
+    }
+
+    val pendingCount = remember(childHw) { childHw.count { it.status == "ASSIGNED" } }
+    val submittedCount = remember(childHw) { childHw.count { it.status == "SUBMITTED" } }
+    val reviewedCount = remember(childHw) { childHw.count { it.status == "REVIEWED" } }
+
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        // Explicit Read-Only Banner (zero edit controls)
-        item {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .widthIn(max = 680.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            // Child switcher (clean names only)
+            if (linkedChildren.size > 1) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        linkedChildren.forEach { child ->
+                            val isSelected = child.id == childId
+                            FilterChip(
+                                selected = isSelected,
+                                onClick = { onSelectChild(child.id) },
+                                label = {
+                                    Text(
+                                        text = child.name,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                },
+                                colors = naadCanvasFilterChipColors(),
+                                border = naadCanvasFilterChipBorder(isSelected),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("parent_select_child_${child.id}")
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Kid's Name Header Card + Slim Homework Counts
+            item {
+                val childName = activeChild?.name ?: (if (isMr) "विद्यार्थी" else "Student")
+                val initials = activeChild?.avatarInitials?.ifBlank { null }
+                    ?: childName.split(" ").take(2)
+                        .mapNotNull { it.firstOrNull()?.uppercaseChar() }
+                        .joinToString("")
+                        .ifBlank { "S" }
+
+                ManuscriptCard {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(ext.tint)
+                                .padding(horizontal = 18.dp, vertical = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(46.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = initials,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimary
+                                    )
+                                }
+                            }
+                            Text(
+                                text = childName,
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = ext.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+
+                        HorizontalDivider(color = ext.hairline)
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 68.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ParentHomeworkStatCell(
+                                count = pendingCount,
+                                label = if (isMr) "प्रलंबित" else "Pending",
+                                accentColor = ext.saffronToday,
+                                modifier = Modifier.weight(1f)
+                            )
+                            VerticalDivider(
+                                modifier = Modifier.height(34.dp),
+                                color = ext.hairline
+                            )
+                            ParentHomeworkStatCell(
+                                count = submittedCount,
+                                label = if (isMr) "सादर" else "Submitted",
+                                accentColor = ext.slateInfo,
+                                modifier = Modifier.weight(1f)
+                            )
+                            VerticalDivider(
+                                modifier = Modifier.height(34.dp),
+                                color = ext.hairline
+                            )
+                            ParentHomeworkStatCell(
+                                count = reviewedCount,
+                                label = if (isMr) "तपासलेले" else "Reviewed",
+                                accentColor = ext.sageLogged,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Homework Overview Header
+            item {
+                Text(
+                    text = if (isMr) "गृहपाठ आढावा" else "Homework Overview",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ext.onCanvas
+                )
+            }
+
+            // Homework Overview List
+            if (childHw.isEmpty()) {
+                item {
+                    ManuscriptCard {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Assignment,
+                                contentDescription = null,
+                                tint = ext.secondaryInk,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = if (isMr) "सध्या कोणताही गृहपाठ नाही." else "No homework assigned yet.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = ext.secondaryInk,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            } else {
+                item {
+                    ManuscriptCard {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            childHw.forEachIndexed { idx, hw ->
+                                if (idx > 0) {
+                                    HorizontalDivider(color = ext.hairline)
+                                }
+                                ParentHomeworkRow(homework = hw, isMr = isMr)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(12.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ParentHomeworkStatCell(
+    count: Int,
+    label: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier
+) {
+    val ext = NaadTheme.colors
+    Column(
+        modifier = modifier.padding(horizontal = 6.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = count.toString(),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = accentColor
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = ext.secondaryInk,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ParentHomeworkRow(
+    homework: HomeworkEntity,
+    isMr: Boolean
+) {
+    val ext = NaadTheme.colors
+    val statusLabel = when (homework.status) {
+        "SUBMITTED" -> if (isMr) "सादर" else "Submitted"
+        "REVIEWED" -> if (isMr) "तपासलेले" else "Reviewed"
+        else -> if (isMr) "प्रलंबित" else "Pending"
+    }
+    val statusContainer = when (homework.status) {
+        "SUBMITTED" -> ext.slateContainer
+        "REVIEWED" -> ext.sageContainer
+        else -> ext.saffronContainer
+    }
+    val statusContent = when (homework.status) {
+        "SUBMITTED" -> ext.slateInfo
+        "REVIEWED" -> ext.sageLogged
+        else -> ext.saffronToday
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Text(
+                text = homework.title,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = ext.ink,
+                modifier = Modifier.weight(1f)
+            )
+            StatusBadge(
+                label = statusLabel,
+                containerColor = statusContainer,
+                contentColor = statusContent
+            )
+        }
+        Text(
+            text = if (isMr) "अंतिम दिनांक: ${homework.dueDateIso}" else "Due ${homework.dueDateIso}",
+            style = MaterialTheme.typography.bodySmall,
+            color = ext.secondaryInk
+        )
+        if (homework.teacherFeedback.isNotBlank()) {
             Surface(
-                shape = MaterialTheme.shapes.medium,
-                color = ext.slateContainer,
+                shape = RoundedCornerShape(10.dp),
+                color = ext.tint,
+                border = BorderStroke(1.dp, ext.hairline),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier.padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Icon(Icons.Filled.Visibility, contentDescription = null, tint = ext.slateInfo, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
                     Text(
-                        text = strings.readOnlyParentBanner,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.slateInfo
+                        text = if (isMr) "गुरू अभिप्राय" else "Teacher Feedback",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ext.sageLogged
                     )
-                }
-            }
-        }
-
-        // Child selector
-        item {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                linkedChildren.forEach { child ->
-                    val isSelected = child.id == childId
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onSelectChild(child.id) },
-                        label = { Text("${child.name} · L${child.approvedLevelOrder}") },
-                        colors = naadCanvasFilterChipColors(),
-                        border = naadCanvasFilterChipBorder(isSelected),
-                        modifier = Modifier.testTag("parent_select_child_${child.id}")
-                    )
-                }
-            }
-        }
-
-        // Child Progress Summary
-        item {
-            ManuscriptCard(useParchmentTint = true) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(activeChild?.name ?: "Student", style = MaterialTheme.typography.headlineSmall, color = ext.ink)
-                            Text(activeChild?.groupName.orEmpty(), style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                        }
-                        StatusBadge(
-                            label = level?.localizedName(lang) ?: "Level ${activeChild?.approvedLevelOrder ?: 3}",
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ManuscriptCard(modifier = Modifier.weight(1f)) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text("${childLogs.size}", style = MaterialTheme.typography.headlineSmall, color = ext.sageLogged)
-                                Text(if (isMr) "सराव दिवस" else "Practice Days", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                            }
-                        }
-                        ManuscriptCard(modifier = Modifier.weight(1f)) {
-                            Column(modifier = Modifier.padding(14.dp)) {
-                                Text("$totalPracticeMins", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-                                Text(if (isMr) "एकूण मिनिटे" else "Minutes Logged", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                            }
-                        }
-                    }
-                    activeChild?.teacherNote?.takeIf { it.isNotBlank() }?.let { note ->
-                        Text(
-                            text = if (isMr) "गुरू निरीक्षण: $note" else "Guru Observation: $note",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.ink
-                        )
-                    }
-                }
-            }
-        }
-
-        // Homework (3 statuses, read-only)
-        item {
-            Text(
-                text = if (isMr) "गृहपाठ आढावा" else "Homework Overview",
-                style = MaterialTheme.typography.titleMedium,
-                color = ext.onCanvas
-            )
-        }
-        items(childHw, key = { it.id }) { hw ->
-            ManuscriptCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(hw.title, style = MaterialTheme.typography.titleSmall, color = ext.ink, modifier = Modifier.weight(1f))
-                        StatusBadge(
-                            label = hw.status,
-                            containerColor = when (hw.status) {
-                                "ASSIGNED" -> ext.saffronContainer
-                                "SUBMITTED" -> ext.slateContainer
-                                else -> ext.sageContainer
-                            },
-                            contentColor = when (hw.status) {
-                                "ASSIGNED" -> ext.saffronToday
-                                "SUBMITTED" -> ext.slateInfo
-                                else -> ext.sageLogged
-                            }
-                        )
-                    }
-                    Text("Due: ${hw.dueDateIso}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                    if (hw.teacherFeedback.isNotBlank()) {
-                        Text(
-                            text = if (isMr) "गुरू अभिप्राय: ${hw.teacherFeedback}" else "Guru Feedback: ${hw.teacherFeedback}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            }
-        }
-
-        // Practice Quizzes (no official ABGMV exam records stored for privacy)
-        item {
-            Text(
-                text = if (isMr) "सराव प्रश्नमंजुषा" else "Practice Quizzes",
-                style = MaterialTheme.typography.titleMedium,
-                color = ext.onCanvas
-            )
-        }
-        if (childQuizzes.isEmpty()) {
-            item {
-                ManuscriptCard {
                     Text(
-                        text = if (isMr) "अद्याप कोणतीही प्रश्नमंजुषा सोडवलेली नाही." else "No practice quizzes completed yet.",
+                        text = homework.teacherFeedback,
                         style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryInk,
-                        modifier = Modifier.padding(14.dp)
+                        color = ext.ink
                     )
-                }
-            }
-        } else {
-            items(childQuizzes, key = { it.id }) { attempt ->
-                ManuscriptCard {
-                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            StatusBadge(
-                                label = if (isMr) "सराव प्रश्नमंजुषा" else "Practice Quiz",
-                                containerColor = ext.sageContainer,
-                                contentColor = ext.sageLogged
-                            )
-                            Text("${attempt.score}/${attempt.questionCount}", style = MaterialTheme.typography.titleMedium, color = ext.ink)
-                        }
-                        Text(attempt.category.replace('_', ' '), style = MaterialTheme.typography.titleSmall, color = ext.ink)
-                    }
                 }
             }
         }

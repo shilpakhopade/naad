@@ -22,8 +22,10 @@ import com.example.data.remote.NaadAppConfigRepository
 import com.example.data.remote.NaadCloudBackupRepository
 import com.example.data.remote.NaadSharedCurriculumRepository
 import com.example.data.remote.RestoredBackupData
+import com.example.data.remote.UserCloudProfile
 import com.example.model.NaadLanguage
 import com.example.model.NaadThemePalette
+import com.example.model.NotationSystem
 import com.example.model.QuizCategory
 import com.example.model.QuizDifficulty
 import com.example.model.SaTonic
@@ -121,11 +123,107 @@ class NaadRepository(
     }
 
     suspend fun setActiveRole(role: UserRole) = prefsStore.setActiveRole(role)
+    suspend fun setRegisteredRole(role: UserRole) = prefsStore.setRegisteredRole(role)
     suspend fun setThemePalette(palette: NaadThemePalette) = prefsStore.setThemePalette(palette)
     suspend fun setLanguage(language: NaadLanguage) = prefsStore.setLanguage(language)
     suspend fun setShowRoman(show: Boolean) = prefsStore.setShowRoman(show)
     suspend fun setSaTonic(tonic: SaTonic) = prefsStore.setSaTonic(tonic)
+    suspend fun setNotationSystem(system: NotationSystem) = prefsStore.setNotationSystem(system)
+    suspend fun setActiveStudentId(id: String) = prefsStore.setActiveStudentId(id)
     suspend fun setActiveParentChildId(id: String) = prefsStore.setActiveParentChildId(id)
+
+    suspend fun fetchCloudUserProfile(userId: String): Result<UserCloudProfile?> =
+        cloudBackupRepo.fetchUserProfile(userId)
+
+    suspend fun createOrUpdateCloudUserProfile(
+        displayName: String,
+        role: UserRole,
+        approvedLevelOrder: Int,
+        prefs: NaadUserPreferences
+    ): Result<UserCloudProfile> =
+        cloudBackupRepo.createOrUpdateOnboardedProfile(
+            displayName = displayName,
+            role = role,
+            approvedLevelOrder = approvedLevelOrder,
+            prefs = prefs
+        )
+
+    suspend fun applyCloudProfileToLocal(
+        profile: UserCloudProfile,
+        forceFullAccess: Boolean = false
+    ) {
+        val studentEntityId = "user_${profile.userId}"
+        val existing = dao.getStudentById(studentEntityId)
+        val effectiveLevelOrder = profile.approvedLevelOrder.coerceIn(1, 7)
+        val initials = computeInitials(profile.displayName)
+        val updatedStudent = existing?.copy(
+            name = profile.displayName,
+            approvedLevelOrder = effectiveLevelOrder,
+            avatarInitials = initials
+        ) ?: StudentProfileEntity(
+            id = studentEntityId,
+            name = profile.displayName,
+            groupName = batchLabelForLevel(effectiveLevelOrder),
+            approvedLevelOrder = effectiveLevelOrder,
+            requestedLevelOrder = null,
+            levelRequestStatus = "NONE",
+            parentName = "Naad Family Account",
+            avatarInitials = initials,
+            teacherNote = "Registered Naad learner profile."
+        )
+        dao.upsertStudent(updatedStudent)
+        prefsStore.setActiveStudentId(studentEntityId)
+        prefsStore.setRegisteredRole(profile.activeRole)
+        prefsStore.setActiveRole(profile.activeRole)
+        prefsStore.setThemePalette(profile.theme)
+        prefsStore.setLanguage(profile.language)
+        prefsStore.setShowRoman(profile.showRoman)
+        prefsStore.setSaTonic(profile.saTonic)
+    }
+
+    suspend fun updateLocalDisplayName(displayName: String, userId: String?) {
+        val cleanName = displayName.trim().take(80).ifBlank { return }
+        val targetId = if (!userId.isNullOrBlank()) "user_$userId" else null
+        val existing = (targetId?.let { dao.getStudentById(it) })
+            ?: dao.getStudentById("stu_ananya")
+        if (existing != null) {
+            dao.upsertStudent(
+                existing.copy(
+                    name = cleanName,
+                    avatarInitials = computeInitials(cleanName)
+                )
+            )
+        }
+    }
+
+    suspend fun updateLocalApprovedLevel(levelOrder: Int, userId: String?) {
+        val cleanLevel = levelOrder.coerceIn(1, 7)
+        val targetId = if (!userId.isNullOrBlank()) "user_$userId" else null
+        val existing = (targetId?.let { dao.getStudentById(it) })
+            ?: dao.getStudentById("stu_ananya")
+        if (existing != null) {
+            dao.upsertStudent(
+                existing.copy(
+                    approvedLevelOrder = cleanLevel,
+                    groupName = batchLabelForLevel(cleanLevel)
+                )
+            )
+        }
+    }
+
+    private fun computeInitials(displayName: String): String =
+        displayName
+            .split(Regex("\\s+"))
+            .filter { it.isNotBlank() }
+            .take(2)
+            .joinToString("") { it.first().uppercaseChar().toString() }
+            .ifBlank { "NS" }
+
+    private fun batchLabelForLevel(levelOrder: Int): String = when (levelOrder) {
+        1, 2 -> "Prarambhik & Praveshika Batch"
+        3, 4 -> "Madhyama Batch"
+        else -> "Visharad Batch"
+    }
 
     suspend fun updateStudentNote(itemId: String, note: String) {
         dao.updateStudentNote(itemId, note)

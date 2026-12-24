@@ -54,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import com.example.audio.PlaybackState
 import com.example.audio.RecordingState
 import com.example.data.local.AudioRecordingEntity
-import com.example.data.local.CurriculumItemEntity
 import com.example.data.local.HomeworkEntity
 import com.example.data.local.RiyaazLogEntity
 import com.example.data.local.RoleDraftEntity
@@ -64,145 +63,10 @@ import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.MicRecorderControls
 import com.example.ui.components.StatusBadge
-import com.example.ui.components.localizedTitle
 import com.example.ui.components.naadCanvasFilterChipBorder
 import com.example.ui.components.naadCanvasFilterChipColors
 import com.example.ui.localization.NaadStrings
 import com.example.ui.theme.NaadTheme
-
-@Composable
-fun TeacherDashboardScreen(
-    state: NaadAppState,
-    strings: NaadStrings,
-    onOpenHomeworkReview: () -> Unit,
-    onOpenStudents: () -> Unit,
-    onOpenRiyaazMgmt: () -> Unit,
-    onVerifyCurriculumItem: (CurriculumItemEntity) -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val ext = NaadTheme.colors
-    val awaitingReview = state.homework.filter { it.status == "SUBMITTED" }
-    val flaggedLogs = state.riyaazLogs.filter { it.flaggedForAttention }
-    val levelRequests = state.students.filter { it.levelRequestStatus == "PENDING" }
-    val pendingCompositions = state.allCurriculum.filter {
-        it.pillar == "RAAG" && it.sharingTier == "TO_BE_VERIFIED" && it.contentStatus == "ACTIVE"
-    }
-
-    LazyColumn(
-        modifier = modifier
-            .fillMaxSize()
-            .widthIn(max = 900.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            ManuscriptCard(useParchmentTint = true) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(strings.teacherDashboardTitle, style = MaterialTheme.typography.headlineMedium, color = ext.ink)
-                    Text(
-                        text = "Assigned Roster Only · Isolated Teacher Workspace",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryInk
-                    )
-                }
-            }
-        }
-
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ManuscriptCard(modifier = Modifier.weight(1f)) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text("${state.students.size}", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.primary)
-                        Text("Assigned Students", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                    }
-                }
-                ManuscriptCard(modifier = Modifier.weight(1f)) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text("${awaitingReview.size}", style = MaterialTheme.typography.displaySmall, color = ext.saffronToday)
-                        Text("Homework Queue", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                    }
-                }
-                ManuscriptCard(modifier = Modifier.weight(1f)) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text("${flaggedLogs.size + levelRequests.size}", style = MaterialTheme.typography.displaySmall, color = ext.sageLogged)
-                        Text("Needs Attention", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                    }
-                }
-            }
-        }
-
-        item {
-            ManuscriptCard {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Quick Actions", style = MaterialTheme.typography.titleMedium, color = ext.ink)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onOpenHomeworkReview, modifier = Modifier.weight(1f)) {
-                            Text("Review Queue (${awaitingReview.size})")
-                        }
-                        OutlinedButton(onClick = onOpenStudents, modifier = Modifier.weight(1f), border = BorderStroke(1.dp, ext.hairline)) {
-                            Text("My Students")
-                        }
-                    }
-                    OutlinedButton(onClick = onOpenRiyaazMgmt, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, ext.hairline)) {
-                        Text("Manage Weekly Riyaaz Schedules")
-                    }
-                }
-            }
-        }
-
-        if (pendingCompositions.isNotEmpty()) {
-            item { Text("Raag Compositions To Be Verified", style = MaterialTheme.typography.titleSmall, color = ext.onCanvas) }
-            items(pendingCompositions, key = { it.id }) { item ->
-                ManuscriptCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(item.localizedTitle(state.prefs.language), style = MaterialTheme.typography.titleSmall, color = ext.ink)
-                            Text("Raag · ${item.levelOrder}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                        }
-                        OutlinedButton(
-                            onClick = { onVerifyCurriculumItem(item) },
-                            modifier = Modifier.testTag("teacher_verify_${item.id}"),
-                            border = BorderStroke(1.dp, ext.hairline)
-                        ) {
-                            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Verified")
-                        }
-                    }
-                }
-            }
-        }
-
-        if (awaitingReview.isNotEmpty()) {
-            item { Text("Submitted Homework Awaiting Review", style = MaterialTheme.typography.titleSmall, color = ext.onCanvas) }
-            items(awaitingReview, key = { it.id }) { hw ->
-                val stuName = state.students.firstOrNull { it.id == hw.studentId }?.name ?: hw.studentId
-                ManuscriptCard {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenHomeworkReview() }
-                            .padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(hw.title, style = MaterialTheme.typography.titleSmall, color = ext.ink)
-                            Text("Student: $stuName · Due ${hw.dueDateIso}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
-                        }
-                        StatusBadge("Submitted", ext.slateContainer, ext.slateInfo)
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 fun TeacherStudentsScreen(
@@ -646,7 +510,7 @@ fun TeacherRiyaazMgmtScreen(
                             value = fbDraft,
                             onValueChange = { fbDraft = it },
                             modifier = Modifier.weight(1f),
-                            label = { Text("Encouraging Guru feedback") },
+                            label = { Text("Teacher feedback") },
                             singleLine = true
                         )
                         Button(onClick = { onSaveLogFeedback(log, fbDraft) }) {

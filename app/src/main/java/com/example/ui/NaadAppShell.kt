@@ -27,9 +27,9 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Quiz
-import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -66,10 +66,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.model.NaadLanguage
 import com.example.model.StudyPillar
 import com.example.model.UserRole
 import com.example.ui.admin.AdminWorkspaceScreen
+import com.example.ui.components.GuestUnlockDialog
 import com.example.ui.components.LanguagePillToggle
+import com.example.ui.components.MyRecordingsScreen
+import com.example.ui.components.NaadProfileScreen
+import com.example.ui.components.NaadSettingsScreen
 import com.example.ui.components.ProfileWorkspaceSheet
 import com.example.ui.components.StatusBadge
 import com.example.ui.localization.localizedName
@@ -92,7 +97,17 @@ private enum class StudentTab {
     STUDY,
     RIYAAZ,
     HOMEWORK,
-    PROGRESS
+    PROGRESS,
+    RECORDINGS,
+    SETTINGS,
+    PROFILE
+}
+
+private enum class UtilityTab {
+    HOME,
+    RECORDINGS,
+    SETTINGS,
+    PROFILE
 }
 
 private enum class TeacherTab {
@@ -100,7 +115,10 @@ private enum class TeacherTab {
     STUDENTS,
     RIYAAZ,
     HOMEWORK,
-    ASSESSMENTS
+    ASSESSMENTS,
+    RECORDINGS,
+    SETTINGS,
+    PROFILE
 }
 
 private data class NavDestination<T>(
@@ -112,7 +130,10 @@ private data class NavDestination<T>(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NaadAppShell(viewModel: NaadViewModel) {
+fun NaadAppShell(
+    viewModel: NaadViewModel,
+    authSession: AuthSessionState
+) {
     val appState by viewModel.appState.collectAsStateWithLifecycle()
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val recordingState by viewModel.recordingState.collectAsStateWithLifecycle()
@@ -126,15 +147,25 @@ fun NaadAppShell(viewModel: NaadViewModel) {
 
     val ext = NaadTheme.colors
     val prefs = appState.prefs
+    val isGuest = authSession is AuthSessionState.Guest
+    val effectiveRole = if (isGuest) UserRole.STUDENT else prefs.activeRole
     val strings = remember(prefs.language) { stringsFor(prefs.language) }
     val snackbarHostState = remember { SnackbarHostState() }
 
     var activeStudentTab by rememberSaveable { mutableStateOf(StudentTab.HOME) }
+    var activeUtilityTab by rememberSaveable { mutableStateOf(UtilityTab.HOME) }
     var activeTeacherTab by rememberSaveable { mutableStateOf(TeacherTab.DASHBOARD) }
     var selectedPillar by rememberSaveable { mutableStateOf(StudyPillar.RAAG) }
     var studyHubShowingGrid by rememberSaveable { mutableStateOf(true) }
     var selectedRaagItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var showProfileSheet by remember { mutableStateOf(false) }
+    var showGuestSignInDialog by remember { mutableStateOf(false) }
+    var guestLockFeatureTitle by remember { mutableStateOf<String?>(null) }
+
+    val promptGuestSignIn: (String?) -> Unit = { featureTitle ->
+        guestLockFeatureTitle = featureTitle
+        showGuestSignInDialog = true
+    }
 
     LaunchedEffect(statusBanner) {
         val msg = statusBanner
@@ -144,22 +175,44 @@ fun NaadAppShell(viewModel: NaadViewModel) {
         }
     }
 
-    val studentDestinations = remember(strings) {
+    val studentDestinations = remember(strings, isGuest) {
+        if (isGuest) {
+            listOf(
+                NavDestination(StudentTab.HOME, strings.navHome, Icons.Filled.Home, "nav_student_home")
+            )
+        } else {
+            listOf(
+                NavDestination(StudentTab.HOME, strings.navHome, Icons.Filled.Home, "nav_student_home"),
+                NavDestination(StudentTab.RECORDINGS, strings.navRecordings, Icons.Filled.LibraryMusic, "nav_student_recordings"),
+                NavDestination(StudentTab.SETTINGS, strings.navSettings, Icons.Filled.Settings, "nav_student_settings"),
+                NavDestination(StudentTab.PROFILE, strings.navProfile, Icons.Filled.Person, "nav_student_profile")
+            )
+        }
+    }
+
+    val utilityDestinations = remember(strings) {
         listOf(
-            NavDestination(StudentTab.HOME, strings.navHome, Icons.Filled.Home, "nav_student_home"),
-            NavDestination(StudentTab.RIYAAZ, strings.navRiyaaz, Icons.Filled.Timer, "nav_student_riyaaz"),
-            NavDestination(StudentTab.HOMEWORK, strings.navHomework, Icons.Filled.Assignment, "nav_student_homework"),
-            NavDestination(StudentTab.PROGRESS, strings.navProgress, Icons.Filled.Quiz, "nav_student_quizzes")
+            NavDestination(UtilityTab.HOME, strings.navHome, Icons.Filled.Home, "nav_utility_home"),
+            NavDestination(UtilityTab.RECORDINGS, strings.navRecordings, Icons.Filled.LibraryMusic, "nav_utility_recordings"),
+            NavDestination(UtilityTab.SETTINGS, strings.navSettings, Icons.Filled.Settings, "nav_utility_settings"),
+            NavDestination(UtilityTab.PROFILE, strings.navProfile, Icons.Filled.Person, "nav_utility_profile")
+        )
+    }
+
+    val parentDestinations = remember(strings) {
+        listOf(
+            NavDestination(UtilityTab.HOME, strings.navHome, Icons.Filled.Home, "nav_parent_home"),
+            NavDestination(UtilityTab.SETTINGS, strings.navSettings, Icons.Filled.Settings, "nav_parent_settings"),
+            NavDestination(UtilityTab.PROFILE, strings.navProfile, Icons.Filled.Person, "nav_parent_profile")
         )
     }
 
     val teacherDestinations = remember(strings) {
         listOf(
-            NavDestination(TeacherTab.DASHBOARD, "Dashboard", Icons.Filled.Dashboard, "nav_teacher_dashboard"),
-            NavDestination(TeacherTab.STUDENTS, "Students", Icons.Filled.Groups, "nav_teacher_students"),
-            NavDestination(TeacherTab.RIYAAZ, "Riyaaz", Icons.Filled.Schedule, "nav_teacher_riyaaz"),
-            NavDestination(TeacherTab.HOMEWORK, "Homework", Icons.Filled.Assignment, "nav_teacher_homework"),
-            NavDestination(TeacherTab.ASSESSMENTS, "Marks/Quiz", Icons.Filled.Assessment, "nav_teacher_assessments")
+            NavDestination(TeacherTab.DASHBOARD, strings.navHome, Icons.Filled.Home, "nav_teacher_home"),
+            NavDestination(TeacherTab.RECORDINGS, strings.navRecordings, Icons.Filled.LibraryMusic, "nav_teacher_recordings"),
+            NavDestination(TeacherTab.SETTINGS, strings.navSettings, Icons.Filled.Settings, "nav_teacher_settings"),
+            NavDestination(TeacherTab.PROFILE, strings.navProfile, Icons.Filled.Person, "nav_teacher_profile")
         )
     }
 
@@ -201,7 +254,28 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                             .clip(CircleShape)
                                     )
                                 }
-                                if (prefs.activeRole == UserRole.STUDENT) {
+                                if (isGuest) {
+                                    Text(
+                                        text = strings.appTitle,
+                                        style = MaterialTheme.typography.titleLarge,
+                                        color = ext.topBarContent,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    StatusBadge(
+                                        label = if (prefs.language == NaadLanguage.MR) "पाहुणे" else "Guest",
+                                        containerColor = when {
+                                            ext.isDarkCardTheme -> MaterialTheme.colorScheme.primaryContainer
+                                            ext.isDarkCanvas -> ext.card.copy(alpha = 0.2f)
+                                            else -> ext.saffronContainer
+                                        },
+                                        contentColor = when {
+                                            ext.isDarkCardTheme -> MaterialTheme.colorScheme.onPrimaryContainer
+                                            ext.isDarkCanvas -> ext.topBarContent
+                                            else -> ext.saffronToday
+                                        }
+                                    )
+                                } else if (effectiveRole == UserRole.STUDENT) {
                                     Text(
                                         text = appState.currentStudent?.name?.ifBlank { strings.appTitle }
                                             ?: strings.appTitle,
@@ -219,7 +293,7 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     StatusBadge(
-                                        label = prefs.activeRole.localizedName(prefs.language),
+                                        label = effectiveRole.localizedName(prefs.language),
                                         containerColor = when {
                                             ext.isDarkCardTheme -> MaterialTheme.colorScheme.primaryContainer
                                             ext.isDarkCanvas -> ext.card.copy(alpha = 0.2f)
@@ -241,22 +315,42 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                             )
                             Spacer(Modifier.width(4.dp))
                             IconButton(
-                                onClick = { showProfileSheet = true },
+                                onClick = {
+                                    if (isGuest) {
+                                        showProfileSheet = true
+                                    } else {
+                                        viewModel.stopAudio()
+                                        when (effectiveRole) {
+                                            UserRole.STUDENT -> activeStudentTab = StudentTab.PROFILE
+                                            UserRole.TEACHER -> activeTeacherTab = TeacherTab.PROFILE
+                                            UserRole.PARENT, UserRole.ADMIN -> activeUtilityTab = UtilityTab.PROFILE
+                                        }
+                                    }
+                                },
                                 modifier = Modifier.testTag("profile_menu_button")
                             ) {
+                                val isOnProfileTab = !isGuest && when (effectiveRole) {
+                                    UserRole.STUDENT -> activeStudentTab == StudentTab.PROFILE
+                                    UserRole.TEACHER -> activeTeacherTab == TeacherTab.PROFILE
+                                    UserRole.PARENT, UserRole.ADMIN -> activeUtilityTab == UtilityTab.PROFILE
+                                }
                                 Surface(
                                     shape = CircleShape,
-                                    color = ext.card,
+                                    color = if (isOnProfileTab) MaterialTheme.colorScheme.primaryContainer else ext.card,
                                     border = BorderStroke(
-                                        1.dp,
-                                        if (ext.isDarkCardTheme) ext.hairline else ext.cardBorder
+                                        width = if (isOnProfileTab) 1.5.dp else 1.dp,
+                                        color = when {
+                                            isOnProfileTab -> MaterialTheme.colorScheme.primary
+                                            ext.isDarkCardTheme -> ext.hairline
+                                            else -> ext.cardBorder
+                                        }
                                     ),
                                     modifier = Modifier.size(36.dp)
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Filled.AccountCircle,
-                                            contentDescription = "Open workspace switcher and settings",
+                                            contentDescription = "Open profile",
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -269,7 +363,7 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                 }
             },
             bottomBar = {
-                if (!useRail && (prefs.activeRole == UserRole.STUDENT || prefs.activeRole == UserRole.TEACHER)) {
+                if (!useRail) {
                     Column {
                         HorizontalDivider(color = ext.hairline)
                         val navItemColors = NavigationBarItemDefaults.colors(
@@ -284,14 +378,20 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                             contentColor = ext.navBarSelectedContent,
                             tonalElevation = 0.dp
                         ) {
-                            when (prefs.activeRole) {
+                            when (effectiveRole) {
                                 UserRole.STUDENT -> {
                                     studentDestinations.forEach { dest ->
+                                        val isHomeSelected = dest.tab == StudentTab.HOME &&
+                                            activeStudentTab != StudentTab.RECORDINGS &&
+                                            activeStudentTab != StudentTab.SETTINGS &&
+                                            activeStudentTab != StudentTab.PROFILE
                                         NavigationBarItem(
-                                            selected = activeStudentTab == dest.tab,
+                                            selected = isHomeSelected || activeStudentTab == dest.tab,
                                             onClick = {
-                                                if (dest.tab == StudentTab.STUDY && activeStudentTab == StudentTab.STUDY) {
+                                                if (dest.tab == StudentTab.HOME) {
+                                                    viewModel.stopAudio()
                                                     studyHubShowingGrid = true
+                                                    selectedRaagItemId = null
                                                 }
                                                 activeStudentTab = dest.tab
                                             },
@@ -304,8 +404,12 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                 }
                                 UserRole.TEACHER -> {
                                     teacherDestinations.forEach { dest ->
+                                        val isHomeSelected = dest.tab == TeacherTab.DASHBOARD &&
+                                            activeTeacherTab != TeacherTab.RECORDINGS &&
+                                            activeTeacherTab != TeacherTab.SETTINGS &&
+                                            activeTeacherTab != TeacherTab.PROFILE
                                         NavigationBarItem(
-                                            selected = activeTeacherTab == dest.tab,
+                                            selected = isHomeSelected || activeTeacherTab == dest.tab,
                                             onClick = { activeTeacherTab = dest.tab },
                                             icon = { Icon(dest.icon, contentDescription = dest.label) },
                                             label = { Text(dest.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -314,7 +418,35 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                         )
                                     }
                                 }
-                                else -> Unit
+                                UserRole.PARENT -> {
+                                    parentDestinations.forEach { dest ->
+                                        val selected = if (dest.tab == UtilityTab.HOME && activeUtilityTab == UtilityTab.RECORDINGS) {
+                                            true
+                                        } else {
+                                            activeUtilityTab == dest.tab
+                                        }
+                                        NavigationBarItem(
+                                            selected = selected,
+                                            onClick = { activeUtilityTab = dest.tab },
+                                            icon = { Icon(dest.icon, contentDescription = dest.label) },
+                                            label = { Text(dest.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                            colors = navItemColors,
+                                            modifier = Modifier.testTag(dest.testTag)
+                                        )
+                                    }
+                                }
+                                UserRole.ADMIN -> {
+                                    utilityDestinations.forEach { dest ->
+                                        NavigationBarItem(
+                                            selected = activeUtilityTab == dest.tab,
+                                            onClick = { activeUtilityTab = dest.tab },
+                                            icon = { Icon(dest.icon, contentDescription = dest.label) },
+                                            label = { Text(dest.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                            colors = navItemColors,
+                                            modifier = Modifier.testTag(dest.testTag)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -326,7 +458,7 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                if (useRail && (prefs.activeRole == UserRole.STUDENT || prefs.activeRole == UserRole.TEACHER)) {
+                if (useRail) {
                     val railItemColors = NavigationRailItemDefaults.colors(
                         selectedIconColor = ext.navBarSelectedContent,
                         selectedTextColor = ext.navBarSelectedContent,
@@ -339,14 +471,20 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                         contentColor = ext.navBarSelectedContent,
                         modifier = Modifier.fillMaxHeight()
                     ) {
-                        when (prefs.activeRole) {
+                        when (effectiveRole) {
                             UserRole.STUDENT -> {
                                 studentDestinations.forEach { dest ->
+                                    val isHomeSelected = dest.tab == StudentTab.HOME &&
+                                        activeStudentTab != StudentTab.RECORDINGS &&
+                                        activeStudentTab != StudentTab.SETTINGS &&
+                                        activeStudentTab != StudentTab.PROFILE
                                     NavigationRailItem(
-                                        selected = activeStudentTab == dest.tab,
+                                        selected = isHomeSelected || activeStudentTab == dest.tab,
                                         onClick = {
-                                            if (dest.tab == StudentTab.STUDY && activeStudentTab == StudentTab.STUDY) {
+                                            if (dest.tab == StudentTab.HOME) {
+                                                viewModel.stopAudio()
                                                 studyHubShowingGrid = true
+                                                selectedRaagItemId = null
                                             }
                                             activeStudentTab = dest.tab
                                         },
@@ -359,8 +497,12 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                             }
                             UserRole.TEACHER -> {
                                 teacherDestinations.forEach { dest ->
+                                    val isHomeSelected = dest.tab == TeacherTab.DASHBOARD &&
+                                        activeTeacherTab != TeacherTab.RECORDINGS &&
+                                        activeTeacherTab != TeacherTab.SETTINGS &&
+                                        activeTeacherTab != TeacherTab.PROFILE
                                     NavigationRailItem(
-                                        selected = activeTeacherTab == dest.tab,
+                                        selected = isHomeSelected || activeTeacherTab == dest.tab,
                                         onClick = { activeTeacherTab = dest.tab },
                                         icon = { Icon(dest.icon, contentDescription = dest.label) },
                                         label = { Text(dest.label, maxLines = 1) },
@@ -369,7 +511,35 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                     )
                                 }
                             }
-                            else -> Unit
+                            UserRole.PARENT -> {
+                                parentDestinations.forEach { dest ->
+                                    val selected = if (dest.tab == UtilityTab.HOME && activeUtilityTab == UtilityTab.RECORDINGS) {
+                                        true
+                                    } else {
+                                        activeUtilityTab == dest.tab
+                                    }
+                                    NavigationRailItem(
+                                        selected = selected,
+                                        onClick = { activeUtilityTab = dest.tab },
+                                        icon = { Icon(dest.icon, contentDescription = dest.label) },
+                                        label = { Text(dest.label, maxLines = 1) },
+                                        colors = railItemColors,
+                                        modifier = Modifier.testTag(dest.testTag)
+                                    )
+                                }
+                            }
+                            UserRole.ADMIN -> {
+                                utilityDestinations.forEach { dest ->
+                                    NavigationRailItem(
+                                        selected = activeUtilityTab == dest.tab,
+                                        onClick = { activeUtilityTab = dest.tab },
+                                        icon = { Icon(dest.icon, contentDescription = dest.label) },
+                                        label = { Text(dest.label, maxLines = 1) },
+                                        colors = railItemColors,
+                                        modifier = Modifier.testTag(dest.testTag)
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -380,7 +550,7 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                         .fillMaxHeight(),
                     contentAlignment = Alignment.TopCenter
                 ) {
-                    when (prefs.activeRole) {
+                    when (effectiveRole) {
                         UserRole.STUDENT -> {
                             BackHandler(enabled = activeStudentTab != StudentTab.HOME) {
                                 when {
@@ -409,7 +579,9 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                         },
                                         onOpenRiyaaz = { activeStudentTab = StudentTab.RIYAAZ },
                                         onOpenHomework = { activeStudentTab = StudentTab.HOMEWORK },
-                                        onOpenAssessment = { activeStudentTab = StudentTab.PROGRESS }
+                                        onOpenAssessment = { activeStudentTab = StudentTab.PROGRESS },
+                                        isGuest = isGuest,
+                                        onPromptSignIn = promptGuestSignIn
                                     )
                                 }
                                 StudentTab.STUDY -> {
@@ -446,10 +618,17 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                         onToggleTanpura = { viewModel.toggleTanpura() },
                                         onStopAudio = { viewModel.stopAudio() },
                                         onSelectTonic = { viewModel.setSaTonic(it) },
-                                        onSaveNote = { itemId, note -> viewModel.saveStudentNote(itemId, note) },
+                                        onSaveNote = { itemId, note ->
+                                            if (!isGuest) viewModel.saveStudentNote(itemId, note)
+                                        },
                                         onGenerateQuiz = { cat, diff, cnt -> viewModel.generateStudentQuiz(cat, diff, cnt) },
-                                        onSubmitQuiz = { cat, diff, qs, ans -> viewModel.submitStudentQuiz(cat, diff, qs, ans) },
-                                        onResetQuiz = { viewModel.resetStudentQuiz() }
+                                        onSubmitQuiz = { cat, diff, qs, ans ->
+                                            if (!isGuest) viewModel.submitStudentQuiz(cat, diff, qs, ans)
+                                        },
+                                        onResetQuiz = { viewModel.resetStudentQuiz() },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) },
+                                        isGuest = isGuest,
+                                        onPromptSignIn = promptGuestSignIn
                                     )
                                 }
                                 StudentTab.RIYAAZ -> {
@@ -462,14 +641,18 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                         onStartTimer = { viewModel.startRiyaazTimer() },
                                         onPauseTimer = { viewModel.pauseRiyaazTimer() },
                                         onLogSession = { routineTitle, targetMins, day, notes, recId ->
-                                            viewModel.logRiyaazSession(routineTitle, targetMins, day, notes, recId)
+                                            if (!isGuest) {
+                                                viewModel.logRiyaazSession(routineTitle, targetMins, day, notes, recId)
+                                            }
                                         },
                                         onStartMic = { viewModel.startMicRecording() },
                                         onStopMicAndSave = { title, cat, raag, onSaved ->
                                             viewModel.stopAndSaveMicRecording(title, cat, raag, onSaved)
                                         },
                                         onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
-                                        onStopAudio = { viewModel.stopAudio() }
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        isGuest = isGuest,
+                                        onPromptSignIn = promptGuestSignIn
                                     )
                                 }
                                 StudentTab.HOMEWORK -> {
@@ -499,24 +682,86 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                             }
                                         },
                                         onSubmitHomeworkFinal = { hw, note ->
-                                            viewModel.submitHomeworkFinal(hw, note)
+                                            if (!isGuest) viewModel.submitHomeworkFinal(hw, note)
                                         },
                                         onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
-                                        onStopAudio = { viewModel.stopAudio() }
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        isGuest = isGuest,
+                                        onPromptSignIn = promptGuestSignIn
                                     )
                                 }
                                 StudentTab.PROGRESS -> {
                                     StudentQuizzesScreen(
                                         state = appState,
                                         onQuizCompleted = { quiz, score, answersJson ->
-                                            viewModel.savePreloadedQuizAttempt(
-                                                quizId = quiz.id,
-                                                score = score,
-                                                questionCount = quiz.questions.size,
-                                                answersJson = answersJson
-                                            )
+                                            if (!isGuest) {
+                                                viewModel.savePreloadedQuizAttempt(
+                                                    quizId = quiz.id,
+                                                    score = score,
+                                                    questionCount = quiz.questions.size,
+                                                    answersJson = answersJson
+                                                )
+                                            }
+                                        },
+                                        isGuest = isGuest,
+                                        onPromptSignIn = promptGuestSignIn
+                                    )
+                                }
+                                StudentTab.RECORDINGS -> {
+                                    val raagOptions = remember(appState.studentApprovedCurriculum) {
+                                        appState.studentApprovedCurriculum
+                                            .filter { it.pillar == "RAAG" }
+                                            .map { it.raagOrTopic }
+                                            .distinct()
+                                            .sorted()
+                                    }
+                                    MyRecordingsScreen(
+                                        prefs = prefs,
+                                        strings = strings,
+                                        recordings = appState.visibleRecordingsFor(UserRole.STUDENT, isGuest),
+                                        playbackState = playbackState,
+                                        onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        onDeleteRecording = { viewModel.deleteRecording(it) },
+                                        availableRaags = raagOptions,
+                                        onUploadAudio = if (isGuest) null else { title, raag, compType, visibility, uri ->
+                                            viewModel.saveUploadedLibraryAudio(title, raag, compType, visibility, uri)
+                                        },
+                                        onCreatePracticePlan = if (isGuest) null else {
+                                            { activeStudentTab = StudentTab.RIYAAZ }
+                                        },
+                                        onCreateHomework = if (isGuest) null else {
+                                            { activeStudentTab = StudentTab.HOMEWORK }
                                         }
                                     )
+                                }
+                                StudentTab.SETTINGS -> {
+                                    NaadSettingsScreen(
+                                        prefs = prefs,
+                                        strings = strings,
+                                        onSelectTheme = { viewModel.setThemePalette(it) },
+                                        onSelectLanguage = { viewModel.setLanguage(it) },
+                                        onSelectTonic = { viewModel.setSaTonic(it) },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) }
+                                    )
+                                }
+                                StudentTab.PROFILE -> {
+                                    if (authSession is AuthSessionState.Ready) {
+                                        NaadProfileScreen(
+                                            prefs = prefs,
+                                            strings = strings,
+                                            authSession = authSession,
+                                            student = appState.currentStudent,
+                                            levels = appState.levels,
+                                            cloudSyncState = cloudSyncState,
+                                            onUpdateDisplayName = { viewModel.updateDisplayName(it) },
+                                            onSelectLevel = { viewModel.updateApprovedLevel(it) },
+                                            onSelectRole = { role -> viewModel.switchWorkspace(role) },
+                                            onBackUpNow = { viewModel.backUpToCloud() },
+                                            onRestoreNow = { viewModel.restoreFromCloud() },
+                                            onBeforeSignOut = { viewModel.prepareForSignOut() }
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -533,8 +778,13 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                         onOpenHomeworkReview = { activeTeacherTab = TeacherTab.HOMEWORK },
                                         onOpenStudents = { activeTeacherTab = TeacherTab.STUDENTS },
                                         onOpenRiyaazMgmt = { activeTeacherTab = TeacherTab.RIYAAZ },
-                                        onVerifyCurriculumItem = { item ->
-                                            viewModel.verifyCurriculumItem(item)
+                                        onOpenAssessments = { activeTeacherTab = TeacherTab.ASSESSMENTS },
+                                        playbackState = playbackState,
+                                        onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        onMarkReviewed = { hw, fb -> viewModel.markHomeworkReviewed(hw, fb) },
+                                        onCreateHomework = { stuId, title, instr, due, tier ->
+                                            viewModel.createTeacherHomework(stuId, title, instr, due, tier)
                                         }
                                     )
                                 }
@@ -620,47 +870,194 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                         }
                                     )
                                 }
+                                TeacherTab.RECORDINGS -> {
+                                    val raagOptions = remember(appState.allCurriculum) {
+                                        appState.allCurriculum
+                                            .filter { it.pillar == "RAAG" }
+                                            .map { it.raagOrTopic }
+                                            .distinct()
+                                            .sorted()
+                                    }
+                                    MyRecordingsScreen(
+                                        prefs = prefs,
+                                        strings = strings,
+                                        recordings = appState.visibleRecordingsFor(UserRole.TEACHER, false),
+                                        playbackState = playbackState,
+                                        onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        onDeleteRecording = { viewModel.deleteRecording(it) },
+                                        availableRaags = raagOptions,
+                                        onUploadAudio = { title, raag, compType, visibility, uri ->
+                                            viewModel.saveUploadedLibraryAudio(title, raag, compType, visibility, uri)
+                                        },
+                                        onCreatePracticePlan = { activeTeacherTab = TeacherTab.RIYAAZ },
+                                        onCreateHomework = { activeTeacherTab = TeacherTab.HOMEWORK }
+                                    )
+                                }
+                                TeacherTab.SETTINGS -> {
+                                    NaadSettingsScreen(
+                                        prefs = prefs,
+                                        strings = strings,
+                                        onSelectTheme = { viewModel.setThemePalette(it) },
+                                        onSelectLanguage = { viewModel.setLanguage(it) },
+                                        onSelectTonic = { viewModel.setSaTonic(it) },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) }
+                                    )
+                                }
+                                TeacherTab.PROFILE -> {
+                                    if (authSession is AuthSessionState.Ready) {
+                                        NaadProfileScreen(
+                                            prefs = prefs,
+                                            strings = strings,
+                                            authSession = authSession,
+                                            student = appState.currentStudent,
+                                            levels = appState.levels,
+                                            cloudSyncState = cloudSyncState,
+                                            onUpdateDisplayName = { viewModel.updateDisplayName(it) },
+                                            onSelectLevel = { viewModel.updateApprovedLevel(it) },
+                                            onSelectRole = { role -> viewModel.switchWorkspace(role) },
+                                            onBackUpNow = { viewModel.backUpToCloud() },
+                                            onRestoreNow = { viewModel.restoreFromCloud() },
+                                            onBeforeSignOut = { viewModel.prepareForSignOut() }
+                                        )
+                                    }
+                                }
                             }
                         }
 
                         UserRole.PARENT -> {
-                            BackHandler(enabled = true) {
-                                viewModel.switchWorkspace(UserRole.STUDENT)
+                            BackHandler(enabled = activeUtilityTab != UtilityTab.HOME || prefs.registeredRole != UserRole.PARENT) {
+                                if (activeUtilityTab != UtilityTab.HOME) {
+                                    activeUtilityTab = UtilityTab.HOME
+                                } else {
+                                    viewModel.switchWorkspace(prefs.registeredRole)
+                                }
                             }
-                            ParentReadOnlyWorkspaceScreen(
-                                state = appState,
-                                strings = strings,
-                                onSelectChild = { viewModel.selectParentChild(it) }
-                            )
+                            when (activeUtilityTab) {
+                                UtilityTab.HOME, UtilityTab.RECORDINGS -> {
+                                    ParentReadOnlyWorkspaceScreen(
+                                        state = appState,
+                                        strings = strings,
+                                        onSelectChild = { viewModel.selectParentChild(it) }
+                                    )
+                                }
+                                UtilityTab.SETTINGS -> {
+                                    NaadSettingsScreen(
+                                        prefs = prefs,
+                                        strings = strings,
+                                        onSelectTheme = { viewModel.setThemePalette(it) },
+                                        onSelectLanguage = { viewModel.setLanguage(it) },
+                                        onSelectTonic = { viewModel.setSaTonic(it) },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) },
+                                        showMusicPreferences = false
+                                    )
+                                }
+                                UtilityTab.PROFILE -> {
+                                    if (authSession is AuthSessionState.Ready) {
+                                        NaadProfileScreen(
+                                            prefs = prefs,
+                                            strings = strings,
+                                            authSession = authSession,
+                                            student = appState.currentStudent,
+                                            levels = appState.levels,
+                                            cloudSyncState = cloudSyncState,
+                                            onUpdateDisplayName = { viewModel.updateDisplayName(it) },
+                                            onSelectLevel = { viewModel.updateApprovedLevel(it) },
+                                            onSelectRole = { role -> viewModel.switchWorkspace(role) },
+                                            onBackUpNow = { viewModel.backUpToCloud() },
+                                            onRestoreNow = { viewModel.restoreFromCloud() },
+                                            onBeforeSignOut = { viewModel.prepareForSignOut() }
+                                        )
+                                    }
+                                }
+                            }
                         }
 
                         UserRole.ADMIN -> {
                             BackHandler(enabled = true) {
-                                viewModel.switchWorkspace(UserRole.STUDENT)
-                            }
-                            AdminWorkspaceScreen(
-                                state = appState,
-                                strings = strings,
-                                sharedCloudStatus = sharedCloudStatus,
-                                onSaveCurriculumItem = { viewModel.saveAdminCurriculumItem(it) },
-                                onSetItemStatus = { item, status ->
-                                    viewModel.setCurriculumItemStatus(item, status)
-                                },
-                                onVerifyItem = { item ->
-                                    viewModel.verifyCurriculumItem(item)
-                                },
-                                onSaveServerConfig = { announcement, featuredRaagId, examTerm, defaultTonic ->
-                                    viewModel.saveServerAppConfig(
-                                        announcement = announcement,
-                                        featuredRaagId = featuredRaagId,
-                                        activeExamTerm = examTerm,
-                                        defaultSaTonic = defaultTonic
-                                    )
-                                },
-                                onReviewPublicSubmission = { sub, approve, note ->
-                                    viewModel.reviewPublicSubmission(sub, approve, note)
+                                if (activeUtilityTab != UtilityTab.HOME) {
+                                    activeUtilityTab = UtilityTab.HOME
+                                } else {
+                                    viewModel.switchWorkspace(UserRole.STUDENT)
                                 }
-                            )
+                            }
+                            when (activeUtilityTab) {
+                                UtilityTab.HOME -> {
+                                    AdminWorkspaceScreen(
+                                        state = appState,
+                                        strings = strings,
+                                        sharedCloudStatus = sharedCloudStatus,
+                                        onSaveCurriculumItem = { viewModel.saveAdminCurriculumItem(it) },
+                                        onSetItemStatus = { item, status ->
+                                            viewModel.setCurriculumItemStatus(item, status)
+                                        },
+                                        onVerifyItem = { item ->
+                                            viewModel.verifyCurriculumItem(item)
+                                        },
+                                        onSaveServerConfig = { announcement, featuredRaagId, examTerm, defaultTonic ->
+                                            viewModel.saveServerAppConfig(
+                                                announcement = announcement,
+                                                featuredRaagId = featuredRaagId,
+                                                activeExamTerm = examTerm,
+                                                defaultSaTonic = defaultTonic
+                                            )
+                                        },
+                                        onReviewPublicSubmission = { sub, approve, note ->
+                                            viewModel.reviewPublicSubmission(sub, approve, note)
+                                        }
+                                    )
+                                }
+                                UtilityTab.RECORDINGS -> {
+                                    val raagOptions = remember(appState.allCurriculum) {
+                                        appState.allCurriculum
+                                            .filter { it.pillar == "RAAG" }
+                                            .map { it.raagOrTopic }
+                                            .distinct()
+                                            .sorted()
+                                    }
+                                    MyRecordingsScreen(
+                                        prefs = prefs,
+                                        strings = strings,
+                                        recordings = appState.visibleRecordingsFor(UserRole.ADMIN, false),
+                                        playbackState = playbackState,
+                                        onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        onDeleteRecording = { viewModel.deleteRecording(it) },
+                                        availableRaags = raagOptions,
+                                        onUploadAudio = { title, raag, compType, visibility, uri ->
+                                            viewModel.saveUploadedLibraryAudio(title, raag, compType, visibility, uri)
+                                        }
+                                    )
+                                }
+                                UtilityTab.SETTINGS -> {
+                                    NaadSettingsScreen(
+                                        prefs = prefs,
+                                        strings = strings,
+                                        onSelectTheme = { viewModel.setThemePalette(it) },
+                                        onSelectLanguage = { viewModel.setLanguage(it) },
+                                        onSelectTonic = { viewModel.setSaTonic(it) },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) }
+                                    )
+                                }
+                                UtilityTab.PROFILE -> {
+                                    if (authSession is AuthSessionState.Ready) {
+                                        NaadProfileScreen(
+                                            prefs = prefs,
+                                            strings = strings,
+                                            authSession = authSession,
+                                            student = appState.currentStudent,
+                                            levels = appState.levels,
+                                            cloudSyncState = cloudSyncState,
+                                            onUpdateDisplayName = { viewModel.updateDisplayName(it) },
+                                            onSelectLevel = { viewModel.updateApprovedLevel(it) },
+                                            onSelectRole = { role -> viewModel.switchWorkspace(role) },
+                                            onBackUpNow = { viewModel.backUpToCloud() },
+                                            onRestoreNow = { viewModel.restoreFromCloud() },
+                                            onBeforeSignOut = { viewModel.prepareForSignOut() }
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -671,19 +1068,18 @@ fun NaadAppShell(viewModel: NaadViewModel) {
     if (showProfileSheet) {
         ProfileWorkspaceSheet(
             prefs = prefs,
-            strings = strings,
-            recordings = appState.recordings,
-            playbackState = playbackState,
-            cloudSyncState = cloudSyncState,
+            authSession = authSession,
             onDismiss = { showProfileSheet = false },
-            onSwitchWorkspace = { role -> viewModel.switchWorkspace(role) },
-            onSelectTheme = { viewModel.setThemePalette(it) },
-            onSelectLanguage = { viewModel.setLanguage(it) },
-            onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
-            onStopAudio = { viewModel.stopAudio() },
-            onDeleteRecording = { viewModel.deleteRecording(it) },
-            onBackUpNow = { viewModel.backUpToCloud() },
-            onRestoreNow = { viewModel.restoreFromCloud() }
+            onExitGuestToSignIn = { viewModel.exitGuestModeToSignIn() }
+        )
+    }
+
+    if (showGuestSignInDialog && isGuest) {
+        GuestUnlockDialog(
+            language = prefs.language,
+            lockedFeatureTitle = guestLockFeatureTitle,
+            onDismiss = { showGuestSignInDialog = false },
+            onSignedIn = { showGuestSignInDialog = false }
         )
     }
 }

@@ -4,8 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -53,16 +55,9 @@ import com.example.audio.SwaraToken
 import com.example.audio.TaalAccent
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
+import com.example.model.NotationSystem
 import com.example.ui.theme.NaadTheme
 import com.example.ui.theme.NotoSansDevanagariFamily
-
-/**
- * Notation system identifier. Kept extensible so Paluskar notation
- * can be added cleanly later without restructuring Bandish screens.
- */
-enum class NotationSystem {
-    BHATKHANDE
-}
 
 /**
  * Traditional Hindustani Laya (tempo) presets for Bandish playback.
@@ -91,7 +86,8 @@ data class BhatkhandeSwara(
     val isKomal: Boolean = false,
     val isTeevra: Boolean = false,
     val octave: Int = 0, // -1 mandra (dot below), 0 madhya, +1 taar (dot above)
-    val isSustain: Boolean = false
+    val isSustain: Boolean = false,
+    val isRest: Boolean = false
 )
 
 data class BhatkhandeCell(
@@ -142,10 +138,60 @@ fun inferBandishLaya(layaText: String): BandishLaya {
 }
 
 /**
+ * Standard Hindustani classical vocal composition forms displayed on the Raag page.
+ */
+enum class CompositionCategory(
+    val labelEn: String,
+    val labelMr: String,
+    val defaultBpm: Int
+) {
+    SARGAMGEET("Sargamgeet", "सरगमगीत", 120),
+    LAKSHANGEET("Lakshangeet", "लक्षणगीत", 120),
+    VILAMBIT_KHYAL("Vilambit Khyal", "विलंबित ख्याल", 20),
+    DHRUT_KHYAL("Dhrut Khyal", "द्रुत ख्याल", 120),
+    DHRUPAD("Dhrupad", "ध्रुपद", 60),
+    DHAMAR("Dhamar", "धमार", 60),
+    TARANA("Tarana", "तराणा", 175);
+
+    fun localizedLabel(language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) labelMr else labelEn
+}
+
+fun beatMsForBpm(bpm: Int): Int =
+    (60_000 / bpm.coerceIn(15, 240)).coerceAtLeast(200)
+
+fun BandishComposition.compositionCategory(): CompositionCategory {
+    val form = formEn.lowercase()
+    return when {
+        form.contains("sargam") -> CompositionCategory.SARGAMGEET
+        form.contains("lakshan") -> CompositionCategory.LAKSHANGEET
+        form.contains("dhrupad") -> CompositionCategory.DHRUPAD
+        form.contains("dhamar") || form.contains("dhamaar") -> CompositionCategory.DHAMAR
+        form.contains("tarana") -> CompositionCategory.TARANA
+        form.contains("vilambit") || form.contains("bada") || layaTag == BandishLaya.VILAMBIT ->
+            CompositionCategory.VILAMBIT_KHYAL
+        else -> CompositionCategory.DHRUT_KHYAL
+    }
+}
+
+private fun inferCompositionCategoryFromText(text: String, taalText: String): CompositionCategory {
+    val combined = "$text $taalText".lowercase()
+    return when {
+        combined.contains("sargam") -> CompositionCategory.SARGAMGEET
+        combined.contains("lakshan") -> CompositionCategory.LAKSHANGEET
+        combined.contains("dhrupad") -> CompositionCategory.DHRUPAD
+        combined.contains("dhamar") || combined.contains("dhamaar") -> CompositionCategory.DHAMAR
+        combined.contains("tarana") -> CompositionCategory.TARANA
+        combined.contains("vilambit") || combined.contains("bada kh") -> CompositionCategory.VILAMBIT_KHYAL
+        else -> CompositionCategory.DHRUT_KHYAL
+    }
+}
+
+/**
  * Exact semitone offset relative to Madhya Sa = 0 (null for sustain `–`).
  */
 fun BhatkhandeSwara.toSemitoneOffset(): Int? {
-    if (isSustain) return null
+    if (isSustain || isRest) return null
     val base = when (glyphEn) {
         "Sa" -> 0
         "Re" -> if (isKomal) 1 else 2
@@ -183,22 +229,35 @@ fun buildTokensForCell(
 ): Pair<List<SwaraToken>, Int> {
     val out = mutableListOf<SwaraToken>()
     val count = cell.notes.size.coerceAtLeast(1)
-    val subDuration = (beatMs / count).coerceAtLeast(120)
+    val subDuration = (beatMs / count).coerceAtLeast(45)
     var lastSemi = previousSemitone
 
     cell.notes.forEachIndexed { idx, swara ->
-        val dur = if (idx == count - 1) beatMs - (subDuration * (count - 1)) else subDuration
+        val dur = if (idx == count - 1) (beatMs - (subDuration * (count - 1))).coerceAtLeast(45) else subDuration
         val semi = swara.toSemitoneOffset()
         val accent = if (includeTablaCue && idx == 0) taalAccentForSign(cell.taalSign) else null
-        if (semi == null) {
+        if (swara.isRest) {
+            out.add(
+                SwaraToken(
+                    devanagari = ",",
+                    roman = ",",
+                    semitoneOffset = lastSemi,
+                    durationMs = dur,
+                    beatIndex = beatIndex,
+                    sustainFromPrevious = false,
+                    taalAccent = accent,
+                    isRest = true
+                )
+            )
+        } else if (semi == null) {
             out.add(
                 SwaraToken(
                     devanagari = "–",
                     roman = "–",
                     semitoneOffset = lastSemi,
-                    durationMs = dur.coerceAtLeast(120),
+                    durationMs = dur,
                     beatIndex = beatIndex,
-                    sustainFromPrevious = true,
+                    sustainFromPrevious = false,
                     taalAccent = accent
                 )
             )
@@ -209,7 +268,7 @@ fun buildTokensForCell(
                     devanagari = swara.glyphMr,
                     roman = swara.glyphEn,
                     semitoneOffset = semi,
-                    durationMs = dur.coerceAtLeast(120),
+                    durationMs = dur,
                     beatIndex = beatIndex,
                     sustainFromPrevious = false,
                     taalAccent = accent
@@ -226,10 +285,11 @@ fun buildTokensForCell(
  */
 fun buildPlaybackTokensForSection(
     section: BhatkhandeSection,
-    laya: BandishLaya,
+    bpm: Int,
     startCellIndex: Int = 0,
-    includeTablaCue: Boolean = false
+    includeTablaCue: Boolean = true
 ): List<SwaraToken> {
+    val beatMs = beatMsForBpm(bpm)
     val out = mutableListOf<SwaraToken>()
     var cellIdx = startCellIndex
     var lastSemi = 0
@@ -239,7 +299,7 @@ fun buildPlaybackTokensForSection(
                 val (cellTokens, nextSemi) = buildTokensForCell(
                     cell = cell,
                     previousSemitone = lastSemi,
-                    beatMs = laya.beatMs,
+                    beatMs = beatMs,
                     beatIndex = cellIdx,
                     includeTablaCue = includeTablaCue
                 )
@@ -253,26 +313,41 @@ fun buildPlaybackTokensForSection(
 }
 
 /**
- * Converts the entire Bandish (all sections) into a playable keyboard sequence
- * at the selected Laya (Vilambit, Madhya, or Drut).
+ * Converts the entire Bandish (all sections) into a playable sequence at [bpm],
+ * inserting a 2-second pause between Sthayi and Antara (each subsequent section).
  */
 fun buildPlaybackTokensForBandish(
     bandish: BandishComposition,
-    laya: BandishLaya,
-    includeTablaCue: Boolean = false
+    bpm: Int,
+    includeTablaCue: Boolean = true
 ): List<SwaraToken> {
     if (bandish.sections.isEmpty()) return bandish.playTokens
+    val beatMs = beatMsForBpm(bpm)
     val out = mutableListOf<SwaraToken>()
     var cellOffset = 0
     var lastSemi = 0
-    bandish.sections.forEach { section ->
+    bandish.sections.forEachIndexed { secIdx, section ->
+        if (secIdx > 0) {
+            out.add(
+                SwaraToken(
+                    devanagari = "",
+                    roman = "",
+                    semitoneOffset = 0,
+                    durationMs = 2000,
+                    beatIndex = -1,
+                    sustainFromPrevious = false,
+                    taalAccent = null,
+                    isRest = true
+                )
+            )
+        }
         section.avartans.forEach { avartan ->
             avartan.vibhags.forEach { vibhag ->
                 vibhag.forEach { cell ->
                     val (cellTokens, nextSemi) = buildTokensForCell(
                         cell = cell,
                         previousSemitone = lastSemi,
-                        beatMs = laya.beatMs,
+                        beatMs = beatMs,
                         beatIndex = cellOffset,
                         includeTablaCue = includeTablaCue
                     )
@@ -315,6 +390,7 @@ fun previousSemitoneBeforeCell(bandish: BandishComposition, targetCellIndex: Int
  * in English and सा/रे/ग/म/प/ध/नि in Marathi with authentic notation signs.
  */
 fun swaraFromToken(token: SwaraToken): BhatkhandeSwara {
+    if (token.isRest) return BhatkhandeSwara(",", ",", isRest = true)
     val raw = token.roman.trim()
     val parsed = parseSwaraAtom(raw)
     if (parsed.glyphEn != raw || raw == "-") return parsed
@@ -357,7 +433,10 @@ fun swaraFromToken(token: SwaraToken): BhatkhandeSwara {
 
 private fun parseSwaraAtom(raw: String): BhatkhandeSwara {
     val t = raw.trim()
-    if (t == "-" || t.isEmpty() || t == "ऽ") {
+    if (t == ",") {
+        return BhatkhandeSwara(glyphMr = ",", glyphEn = ",", isRest = true)
+    }
+    if (t == "-" || t.isEmpty() || t == "ऽ" || t == "–") {
         return BhatkhandeSwara(glyphMr = "–", glyphEn = "–", isSustain = true)
     }
     return when (t) {
@@ -376,7 +455,6 @@ private fun parseSwaraAtom(raw: String): BhatkhandeSwara {
         "N" -> BhatkhandeSwara("नि", "Ni")
         // Mandra saptak (lower octave — dot below)
         "P." -> BhatkhandeSwara("प", "Pa", octave = -1)
-        "R." -> BhatkhandeSwara("रे", "Re", octave = -1)
         "d." -> BhatkhandeSwara("ध", "Dha", isKomal = true, octave = -1)
         "D." -> BhatkhandeSwara("ध", "Dha", octave = -1)
         "n." -> BhatkhandeSwara("नि", "Ni", isKomal = true, octave = -1)
@@ -410,13 +488,81 @@ private fun cell(
     isMeend = isMeend
 )
 
+private fun toDevanagariDigits(value: String): String =
+    value
+        .replace('0', '०')
+        .replace('1', '१')
+        .replace('2', '२')
+        .replace('3', '३')
+        .replace('4', '४')
+        .replace('5', '५')
+        .replace('6', '६')
+        .replace('7', '७')
+        .replace('8', '८')
+        .replace('9', '९')
+
+private fun toWesternDigits(value: String): String =
+    value
+        .replace('०', '0')
+        .replace('१', '1')
+        .replace('२', '2')
+        .replace('३', '3')
+        .replace('४', '4')
+        .replace('५', '5')
+        .replace('६', '6')
+        .replace('७', '7')
+        .replace('८', '8')
+        .replace('९', '9')
+
+/**
+ * Formats a Taal structural marker according to the active notation system:
+ * - Bhatkhande: Sam = ×, Khaali = 0/०, Taali = sequential clap count (2, 3, 4 / २, ३, ४)
+ * - Paluskar: Sam = 1/१, Khaali = +, Taali = exact matra beat number (e.g., 5, 13 / ५, १३)
+ */
+fun formatTaalSign(
+    bhatkhandeSign: String,
+    matraNumber: Int,
+    notationSystem: NotationSystem,
+    language: NaadLanguage
+): String {
+    val clean = bhatkhandeSign.trim()
+    if (clean.isEmpty()) return ""
+    val normalized = toWesternDigits(clean).uppercase()
+    val rawOut = when (notationSystem) {
+        NotationSystem.BHATKHANDE -> when (normalized) {
+            "X", "×" -> "×"
+            else -> normalized
+        }
+        NotationSystem.PALUSKAR -> when (normalized) {
+            "X", "×" -> "1"
+            "0" -> "+"
+            "2", "3", "4", "5" -> "$matraNumber"
+            else -> normalized
+        }
+    }
+    return if (language == NaadLanguage.MR) toDevanagariDigits(rawOut) else rawOut
+}
+
+/**
+ * Adapts Bandish starting-cue text (e.g. "Sam (×)" / "Khaali 0") to match the active notation system.
+ */
+fun formatNotationStartCue(
+    cue: String,
+    notationSystem: NotationSystem
+): String {
+    if (notationSystem == NotationSystem.BHATKHANDE || cue.isBlank()) return cue
+    return cue
+        .replace("×", "1")
+        .replace("X", "1")
+        .replace("Khaali 0", "Khaali +")
+        .replace("खाली ०", "खाली +")
+        .replace("(0)", "(+)")
+        .replace("(०)", "(+)")
+}
+
 private fun localizeTaalSign(sign: String, language: NaadLanguage): String {
     if (language == NaadLanguage.MR) return sign
-    return sign
-        .replace("०", "0")
-        .replace("२", "2")
-        .replace("३", "3")
-        .replace("४", "4")
+    return toWesternDigits(sign)
 }
 
 /**
@@ -759,10 +905,10 @@ object BhatkhandeBandishCatalog {
                     )
                 )
             ),
-            lyricsDevanagari = "स्थायी: भूपाली गुनिजन गावत, वर्जित म नि सुहावत।\nअंतरा: ग ध वादी संवादी, बिलावल थाट से आवत।",
-            lyricsRoman = "Sthayi: Bhupali gunijan gaavat, varjit Ma Ni suhavat.\nAntara: Ga Dha vadi samvadi, Bilawal thaat se aavat.",
+            lyricsDevanagari = "स्थायी: भूपाली गुनिजन गावत, वर्जित म नि सुहावत।\nअंतरा: ग ध वादी संवादी, कल्याण थाट से आवत।",
+            lyricsRoman = "Sthayi: Bhupali gunijan gaavat, varjit Ma Ni suhavat.\nAntara: Ga Dha vadi samvadi, Kalyan thaat se aavat.",
             playTokens = NotationParser.parseSwaraTokens(
-                "ग|G|4|400;रे|R|2|380;प|P|7|440;ग|G|4|420;प|P|7|440;ग|G|4|420;रे|R|2|380;ग|G|4|420;रे|R|2|380;सा|S|0|480;ध़|D.|-3|420;सा|S|0|650"
+                "ग|G|4|380;ग|G|4|360;रे|R|2|360;सा|S|0|420;ध़|D.|-3|380;सा|S|0|380;रे|R|2|380;ग|G|4|420;प|P|7|420;ग|G|4|380;रे|R|2|380;सा|S|0|560"
             ).ifEmpty { fallbackPlay }
         ),
         BandishComposition(
@@ -814,7 +960,7 @@ object BhatkhandeBandishCatalog {
                 "ग|G|4|320;रे|R|2|320;सा|S|0|340;ध़|D.|-3|340;सा|S|0|320;रे|R|2|320;ग|G|4|420;प|P|7|340;ग|G|4|320;रे|R|2|320;सा|S|0|540"
             ).ifEmpty { fallbackPlay }
         )
-    )
+    ) + BhatkhandeUserCatalog.bhupaliCompositions(fallbackPlay)
 
     private fun durgaBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
         BandishComposition(
@@ -894,11 +1040,11 @@ object BhatkhandeBandishCatalog {
                     )
                 )
             ),
-            lyricsDevanagari = "स्थायी: दुर्गा गुनिजन गावत, ग नि वर्जित सुहावत।\nअंतरा: ध रे वादी संवादी, बिलावल थाट से आवत।",
-            lyricsRoman = "Sthayi: Durga gunijan gaavat, Ga Ni varjit suhavat.\nAntara: Dha Re vadi samvadi, Bilawal thaat se aavat.",
+            lyricsDevanagari = "स्थायी: दुर्गा गुनिजन गावत, ग नि वर्जित सुहावत।\nअंतरा: म सा वादी संवादी, बिलावल थाट से आवत।",
+            lyricsRoman = "Sthayi: Durga gunijan gaavat, Ga Ni varjit suhavat.\nAntara: Ma Sa vadi samvadi, Bilawal thaat se aavat.",
             playTokens = fallbackPlay
         )
-    )
+    ) + BhatkhandeUserCatalog.durgaCompositions(fallbackPlay)
 
     private fun bhimpalasiBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
         BandishComposition(
@@ -982,7 +1128,7 @@ object BhatkhandeBandishCatalog {
             lyricsRoman = "Sthayi: Ja ja re apne mandirva, sun paavegi mori nanadiya.\nAntara: Abke bichhure na milo kabahun, main to bhai baavariya.",
             playTokens = fallbackPlay
         )
-    )
+    ) + BhatkhandeUserCatalog.bhimpalasiCompositions(fallbackPlay)
 
     private fun bhairavBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
         BandishComposition(
@@ -1293,37 +1439,47 @@ fun buildBandishesForRaag(
     fallbackPlay: List<SwaraToken>
 ): List<BandishComposition> {
     val result = mutableListOf<BandishComposition>()
+    val savedFromJson = if (raag.compositionsJson.isNotBlank()) {
+        BandishJsonCodec.decode(raag.compositionsJson)
+    } else {
+        emptyList()
+    }
     val curated = BhatkhandeBandishCatalog.curatedForRaag(raag.id, fallbackPlay)
 
-    if (extraBandishItems.isEmpty() && curated.isNotEmpty() && raag.contentSource == "SEED") {
+    if (savedFromJson.isNotEmpty() &&
+        (extraBandishItems.isEmpty() || raag.sharingTier == "PUBLIC_APPROVED")
+    ) {
+        result.addAll(savedFromJson)
+    } else if (extraBandishItems.isEmpty() &&
+        curated.isNotEmpty() &&
+        raag.contentSource == "SEED"
+    ) {
         result.addAll(curated)
     } else if (raag.bandishTitle.isNotBlank() &&
         (extraBandishItems.isEmpty() || raag.sharingTier == "PUBLIC_APPROVED")
     ) {
         val cleanTitle = raag.bandishTitle
             .substringAfter("Bandish:")
+            .substringAfter("Sargamgeet:")
             .substringAfter("Lakshangeet:")
+            .substringAfter("Vilambit Khyal:")
+            .substringAfter("Dhrut Khyal:")
+            .substringAfter("Dhrupad:")
+            .substringAfter("Dhamar:")
+            .substringAfter("Dhamaar:")
             .substringAfter("Tarana:")
             .trim()
             .ifBlank { raag.bandishTitle }
-        val formEn = when {
-            raag.bandishTitle.contains("Lakshangeet", ignoreCase = true) -> "Lakshangeet"
-            raag.bandishTitle.contains("Tarana", ignoreCase = true) -> "Tarana"
-            else -> "Bandish"
-        }
-        val formMr = when (formEn) {
-            "Lakshangeet" -> "लक्षणगीत"
-            "Tarana" -> "तराणा"
-            else -> "बंदिश"
-        }
+        val category = inferCompositionCategoryFromText(raag.bandishTitle, raag.bandishTaal)
         result.add(
             BandishComposition(
                 id = "${raag.id}_primary",
                 title = cleanTitle,
-                formEn = formEn,
-                formMr = formMr,
+                formEn = category.labelEn,
+                formMr = category.labelMr,
                 taal = raag.bandishTaal,
-                laya = "",
+                laya = if (category == CompositionCategory.VILAMBIT_KHYAL) "Vilambit" else "Madhya",
+                layaTag = if (category == CompositionCategory.VILAMBIT_KHYAL) BandishLaya.VILAMBIT else BandishLaya.MADHYA,
                 lyricsDevanagari = raag.bandishLyricsDevanagari,
                 lyricsRoman = raag.bandishLyricsRoman,
                 playTokens = fallbackPlay
@@ -1333,24 +1489,17 @@ fun buildBandishesForRaag(
 
     extraBandishItems.forEach { item ->
         val extraPlay = NotationParser.parseSwaraTokens(item.arohTokens).ifEmpty { fallbackPlay }
-        val formEn = when {
-            item.bandishTitle.contains("Sargam Geet", ignoreCase = true) -> "Sargam Geet"
-            item.bandishTitle.contains("Tarana", ignoreCase = true) -> "Tarana"
-            else -> "Bandish"
-        }
-        val formMr = when (formEn) {
-            "Sargam Geet" -> "सरगम गीत"
-            "Tarana" -> "तराणा"
-            else -> "बंदिश"
-        }
+        val rawTitle = item.bandishTitle.ifBlank { item.titleEn }
+        val category = inferCompositionCategoryFromText("${item.bandishTitle} ${item.titleEn}", item.bandishTaal)
         result.add(
             BandishComposition(
                 id = item.id,
-                title = item.bandishTitle.ifBlank { item.titleEn },
-                formEn = formEn,
-                formMr = formMr,
+                title = rawTitle,
+                formEn = category.labelEn,
+                formMr = category.labelMr,
                 taal = item.bandishTaal,
-                laya = "",
+                laya = if (category == CompositionCategory.VILAMBIT_KHYAL) "Vilambit" else "Madhya",
+                layaTag = if (category == CompositionCategory.VILAMBIT_KHYAL) BandishLaya.VILAMBIT else BandishLaya.MADHYA,
                 lyricsDevanagari = item.bandishLyricsDevanagari.ifBlank { item.bodyMr },
                 lyricsRoman = item.bandishLyricsRoman.ifBlank { item.bodyEn },
                 playTokens = extraPlay
@@ -1362,13 +1511,19 @@ fun buildBandishesForRaag(
 }
 
 /**
- * Renders a single Bhatkhande swara glyph with authentic Pt. Bhatkhande signs:
- * - English mode: full syllable (Sa, Re, Ga, Ma, Pa, Dha, Ni)
- * - Marathi mode: Devanagari (सा, रे, ग, म, प, ध, नि)
+ * Renders a single swara glyph in either Pt. Bhatkhande or Pt. V. D. Paluskar notation:
+ *
+ * Bhatkhande (default):
  * - Komal: crisp horizontal underline directly beneath the glyph
  * - Teevra Ma: crisp vertical tick above the glyph
  * - Mandra (octave -1): dot BELOW the glyph (and below the komal line when komal)
  * - Taar (octave +1): dot ABOVE the glyph
+ *
+ * Paluskar:
+ * - Komal: slanted halant stroke (\) beneath the glyph
+ * - Teevra Ma: inverted/reverse slanting stroke (/) beneath the glyph
+ * - Mandra (octave -1): dot ABOVE the glyph
+ * - Taar (octave +1): vertical stroke (|) ABOVE the glyph
  */
 @Composable
 fun BhatkhandeSwaraGlyph(
@@ -1376,9 +1531,22 @@ fun BhatkhandeSwaraGlyph(
     language: NaadLanguage,
     color: Color,
     fontSize: TextUnit = 14.sp,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     modifier: Modifier = Modifier
 ) {
     val isMr = language == NaadLanguage.MR
+    val isPaluskar = notationSystem == NotationSystem.PALUSKAR
+    if (swara.isRest) {
+        Text(
+            text = ",",
+            fontSize = fontSize,
+            fontWeight = FontWeight.Bold,
+            color = color.copy(alpha = 0.65f),
+            textAlign = TextAlign.Center,
+            modifier = modifier
+        )
+        return
+    }
     if (swara.isSustain) {
         Text(
             text = "–",
@@ -1399,31 +1567,53 @@ fun BhatkhandeSwaraGlyph(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        // Upper sign slot: Teevra vertical stroke OR Taar saptak dot
+        // Upper sign slot
         Box(
             modifier = Modifier.height(6.dp),
             contentAlignment = Alignment.Center
         ) {
-            when {
-                swara.isTeevra -> {
-                    Box(
-                        modifier = Modifier
-                            .width(1.6.dp)
-                            .height(5.5.dp)
-                            .background(color, RoundedCornerShape(1.dp))
-                    )
+            if (isPaluskar) {
+                when {
+                    swara.octave > 0 -> {
+                        // Paluskar Taar saptak: vertical stroke above
+                        Box(
+                            modifier = Modifier
+                                .width(1.6.dp)
+                                .height(5.5.dp)
+                                .background(color, RoundedCornerShape(1.dp))
+                        )
+                    }
+                    swara.octave < 0 -> {
+                        // Paluskar Mandra saptak: dot above
+                        Box(
+                            modifier = Modifier
+                                .size(dotSize)
+                                .background(color, CircleShape)
+                        )
+                    }
                 }
-                swara.octave > 0 -> {
-                    Box(
-                        modifier = Modifier
-                            .size(dotSize)
-                            .background(color, CircleShape)
-                    )
+            } else {
+                when {
+                    swara.isTeevra -> {
+                        Box(
+                            modifier = Modifier
+                                .width(1.6.dp)
+                                .height(5.5.dp)
+                                .background(color, RoundedCornerShape(1.dp))
+                        )
+                    }
+                    swara.octave > 0 -> {
+                        Box(
+                            modifier = Modifier
+                                .size(dotSize)
+                                .background(color, CircleShape)
+                        )
+                    }
                 }
             }
         }
 
-        // Swara text + crisp Komal underline drawn immediately below
+        // Swara text + Bhatkhande komal underline OR Paluskar halant / reverse-halant
         Text(
             text = glyphText,
             fontFamily = if (isMr) NotoSansDevanagariFamily else MaterialTheme.typography.titleSmall.fontFamily,
@@ -1434,34 +1624,64 @@ fun BhatkhandeSwaraGlyph(
             maxLines = 1,
             softWrap = false,
             textAlign = TextAlign.Center,
-            modifier = if (swara.isKomal) {
-                Modifier
-                    .padding(bottom = 1.dp)
-                    .drawBehind {
-                        val y = size.height - 0.5.dp.toPx()
-                        drawLine(
-                            color = color,
-                            start = Offset(0.dp.toPx(), y),
-                            end = Offset(size.width, y),
-                            strokeWidth = 1.4.dp.toPx()
-                        )
-                    }
-            } else {
-                Modifier
+            modifier = when {
+                !isPaluskar && swara.isKomal -> {
+                    Modifier
+                        .padding(bottom = 1.dp)
+                        .drawBehind {
+                            val y = size.height - 0.5.dp.toPx()
+                            drawLine(
+                                color = color,
+                                start = Offset(0.dp.toPx(), y),
+                                end = Offset(size.width, y),
+                                strokeWidth = 1.4.dp.toPx()
+                            )
+                        }
+                }
+                else -> Modifier
             }
         )
 
-        // Lower sign slot: Mandra saptak dot (always cleanly below komal underline)
+        // Lower sign slot
         Box(
             modifier = Modifier.height(6.dp),
             contentAlignment = Alignment.Center
         ) {
-            if (swara.octave < 0) {
-                Box(
-                    modifier = Modifier
-                        .size(dotSize)
-                        .background(color, CircleShape)
-                )
+            if (isPaluskar) {
+                when {
+                    swara.isKomal -> {
+                        // Paluskar Komal: slanted halant stroke (\) below swara
+                        Canvas(modifier = Modifier.size(width = 7.dp, height = 6.dp)) {
+                            drawLine(
+                                color = color,
+                                start = Offset(size.width * 0.2f, 0.5.dp.toPx()),
+                                end = Offset(size.width * 0.8f, size.height - 0.5.dp.toPx()),
+                                strokeWidth = 1.5.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                    swara.isTeevra -> {
+                        // Paluskar Teevra Ma: inverted/reverse slant stroke (/) below swara
+                        Canvas(modifier = Modifier.size(width = 7.dp, height = 6.dp)) {
+                            drawLine(
+                                color = color,
+                                start = Offset(size.width * 0.8f, 0.5.dp.toPx()),
+                                end = Offset(size.width * 0.2f, size.height - 0.5.dp.toPx()),
+                                strokeWidth = 1.5.dp.toPx(),
+                                cap = StrokeCap.Round
+                            )
+                        }
+                    }
+                }
+            } else {
+                if (swara.octave < 0) {
+                    Box(
+                        modifier = Modifier
+                            .size(dotSize)
+                            .background(color, CircleShape)
+                    )
+                }
             }
         }
     }
@@ -1501,6 +1721,7 @@ private fun BhatkhandeArc(
 fun BhatkhandeSectionGrid(
     section: BhatkhandeSection,
     language: NaadLanguage,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     startCellIndex: Int = 0,
     activeCellIndex: Int = -1,
     isSectionPlaying: Boolean = false,
@@ -1510,6 +1731,7 @@ fun BhatkhandeSectionGrid(
 ) {
     val ext = NaadTheme.colors
     val isMr = language == NaadLanguage.MR
+    val isPaluskar = notationSystem == NotationSystem.PALUSKAR
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1579,131 +1801,200 @@ fun BhatkhandeSectionGrid(
             if (avIdx > 0) {
                 HorizontalDivider(color = ext.hairline.copy(alpha = 0.6f))
             }
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                avartan.vibhags.forEach { vibhag ->
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = ext.tint,
-                        border = BorderStroke(1.dp, ext.hairline)
-                    ) {
+            val startIndexForAvartan = runningCellIndex
+            runningCellIndex += avartan.vibhags.sumOf { it.size }
+
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val containerWidthDp = maxWidth.value
+                val cellWidthDp: (BhatkhandeCell) -> Float = { cell ->
+                    val isMulti = cell.notes.size > 1
+                    when {
+                        isMulti && !isMr -> 50f
+                        isMulti -> 44f
+                        !isMr -> 34f
+                        else -> 32f
+                    }
+                }
+                val vibhagMinWidthDp: (List<BhatkhandeCell>) -> Float = { vibhag ->
+                    val cellsSum = vibhag.sumOf { cellWidthDp(it).toDouble() }.toFloat()
+                    val gaps = ((vibhag.size - 1).coerceAtLeast(0)) * 2f
+                    cellsSum + gaps + 10f
+                }
+                val fullWidthRequiredDp = avartan.vibhags.sumOf { vibhagMinWidthDp(it).toDouble() }.toFloat() +
+                    ((avartan.vibhags.size - 1).coerceAtLeast(0)) * 6f
+
+                val avartanRows: List<List<List<BhatkhandeCell>>> = if (
+                    containerWidthDp >= fullWidthRequiredDp || avartan.vibhags.size <= 1
+                ) {
+                    listOf(avartan.vibhags)
+                } else {
+                    val splitAt = (avartan.vibhags.size + 1) / 2
+                    listOf(
+                        avartan.vibhags.take(splitAt),
+                        avartan.vibhags.drop(splitAt)
+                    ).filter { it.isNotEmpty() }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    var rowCellIndex = startIndexForAvartan
+                    avartanRows.forEach { rowVibhags ->
+                        val rowStartCellIndex = rowCellIndex
+                        rowCellIndex += rowVibhags.sumOf { it.size }
+
+                        val rowMinWidthDp = rowVibhags.sumOf { vibhagMinWidthDp(it).toDouble() }.toFloat() +
+                            ((rowVibhags.size - 1).coerceAtLeast(0)) * 6f
+                        val fitsRowWidth = containerWidthDp >= rowMinWidthDp
+
+                        val rowModifier = if (fitsRowWidth) {
+                            Modifier.fillMaxWidth()
+                        } else {
+                            Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                        }
+
                         Row(
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.Top
+                            modifier = rowModifier,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            vibhag.forEachIndexed { idx, cell ->
-                                val thisCellIndex = runningCellIndex++
-                                val isActive = activeCellIndex == thisCellIndex
-                                if (idx > 0) {
-                                    Spacer(Modifier.width(2.dp))
-                                }
-                                val isMultiNote = cell.notes.size > 1
-                                val minCellWidth = when {
-                                    isMultiNote && !isMr -> 52.dp
-                                    isMultiNote -> 44.dp
-                                    !isMr -> 34.dp
-                                    else -> 32.dp
-                                }
-                                val cellFg = if (isActive) MaterialTheme.colorScheme.onPrimary else ext.ink
-                                val cellSubFg = if (isActive) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f) else ext.secondaryInk
+                            var vibhagCellIndex = rowStartCellIndex
+                            rowVibhags.forEach { vibhag ->
+                                val currentVibhagStart = vibhagCellIndex
+                                vibhagCellIndex += vibhag.size
+                                val vibhagWeight = vibhag.sumOf {
+                                    if (it.notes.size > 1) 1.35 else 1.0
+                                }.toFloat().coerceAtLeast(1f)
 
-                                Column(
-                                    modifier = Modifier
-                                        .widthIn(min = minCellWidth)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isActive) ext.activeNoteFill else Color.Transparent)
-                                        .let { base ->
-                                            if (onCellTap != null) {
-                                                base.clickable { onCellTap(cell, thisCellIndex) }
-                                            } else {
-                                                base
-                                            }
-                                        }
-                                        .padding(horizontal = 3.dp, vertical = 3.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                                Surface(
+                                    modifier = if (fitsRowWidth) {
+                                        Modifier.weight(vibhagWeight)
+                                    } else {
+                                        Modifier.widthIn(min = vibhagMinWidthDp(vibhag).dp)
+                                    },
+                                    shape = RoundedCornerShape(if (isPaluskar) 4.dp else 10.dp),
+                                    color = ext.tint,
+                                    border = if (isPaluskar) null else BorderStroke(1.dp, ext.hairline)
                                 ) {
-                                    // Row 1: Matra number (subtle)
-                                    Text(
-                                        text = "${cell.matra}",
-                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
-                                        color = if (isActive) cellSubFg else ext.secondaryInk.copy(alpha = 0.65f),
-                                        maxLines = 1
-                                    )
-
-                                    // Optional Meend upper arc
-                                    if (cell.isMeend && isMultiNote) {
-                                        BhatkhandeArc(
-                                            color = if (isActive) cellFg else MaterialTheme.colorScheme.primary,
-                                            isLower = false,
-                                            modifier = Modifier.width(if (isMr) 34.dp else 44.dp)
-                                        )
-                                    } else {
-                                        Spacer(Modifier.height(2.dp))
-                                    }
-
-                                    // Row 2: Bhatkhande Swara(s)
                                     Row(
-                                        horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        modifier = Modifier.height(31.dp)
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 3.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.Top
                                     ) {
-                                        cell.notes.forEach { swara ->
-                                            BhatkhandeSwaraGlyph(
-                                                swara = swara,
-                                                language = language,
-                                                color = cellFg,
-                                                fontSize = if (isMultiNote && !isMr) 12.sp else if (isMr) 14.sp else 13.sp
-                                            )
-                                        }
-                                    }
+                                        vibhag.forEachIndexed { idx, cell ->
+                                            val thisCellIndex = currentVibhagStart + idx
+                                            val isActive = activeCellIndex == thisCellIndex
+                                            if (idx > 0) {
+                                                Spacer(Modifier.width(2.dp))
+                                            }
+                                            val isMultiNote = cell.notes.size > 1
+                                            val cellWeight = if (isMultiNote) 1.35f else 1f
+                                            val cellFg = if (isActive) MaterialTheme.colorScheme.onPrimary else ext.ink
+                                            val cellSubFg = if (isActive) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f) else ext.secondaryInk
 
-                                    // Authentic Bhatkhande lower arc grouping multi-swara beats into 1 matra
-                                    if (isMultiNote) {
-                                        BhatkhandeArc(
-                                            color = cellFg.copy(alpha = 0.85f),
-                                            isLower = true,
-                                            modifier = Modifier.width(if (isMr) 34.dp else 44.dp)
-                                        )
-                                    } else {
-                                        Spacer(Modifier.height(3.dp))
-                                    }
+                                            Column(
+                                                modifier = (if (fitsRowWidth) {
+                                                    Modifier.weight(cellWeight)
+                                                } else {
+                                                    Modifier.widthIn(min = cellWidthDp(cell).dp)
+                                                })
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .background(if (isActive) ext.activeNoteFill else Color.Transparent)
+                                                    .let { base ->
+                                                        if (onCellTap != null) {
+                                                            base.clickable { onCellTap(cell, thisCellIndex) }
+                                                        } else {
+                                                            base
+                                                        }
+                                                    }
+                                                    .padding(horizontal = 2.dp, vertical = 3.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(1.dp)
+                                            ) {
+                                                Text(
+                                                    text = "${cell.matra}",
+                                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp),
+                                                    color = if (isActive) cellSubFg else ext.secondaryInk.copy(alpha = 0.65f),
+                                                    maxLines = 1
+                                                )
 
-                                    // Row 3: Lyric syllable (Bol)
-                                    Text(
-                                        text = if (isMr) cell.lyricDevanagari else cell.lyricRoman,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = if (isMr) NotoSansDevanagariFamily else MaterialTheme.typography.labelSmall.fontFamily,
-                                            fontSize = 11.sp
-                                        ),
-                                        color = cellSubFg,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        textAlign = TextAlign.Center
-                                    )
-
-                                    // Row 4: Taal sign (×, 2, 0, 3, 4 / ×, २, ०, ३, ४)
-                                    Box(
-                                        modifier = Modifier.height(15.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        val displaySign = localizeTaalSign(cell.taalSign, language)
-                                        if (displaySign.isNotBlank()) {
-                                            Text(
-                                                text = displaySign,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold
-                                                ),
-                                                color = when {
-                                                    isActive -> cellFg
-                                                    displaySign == "×" -> MaterialTheme.colorScheme.primary
-                                                    else -> ext.saffronToday
+                                                if (cell.isMeend && isMultiNote) {
+                                                    BhatkhandeArc(
+                                                        color = if (isActive) cellFg else MaterialTheme.colorScheme.primary,
+                                                        isLower = false,
+                                                        modifier = Modifier.width(if (isMr) 30.dp else 38.dp)
+                                                    )
+                                                } else {
+                                                    Spacer(Modifier.height(2.dp))
                                                 }
-                                            )
+
+                                                Row(
+                                                    horizontalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterHorizontally),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    modifier = Modifier.height(31.dp)
+                                                ) {
+                                                    cell.notes.forEach { swara ->
+                                                        BhatkhandeSwaraGlyph(
+                                                            swara = swara,
+                                                            language = language,
+                                                            color = cellFg,
+                                                            fontSize = if (isMultiNote && !isMr) 12.sp else if (isMr) 14.sp else 13.sp,
+                                                            notationSystem = notationSystem
+                                                        )
+                                                    }
+                                                }
+
+                                                if (isMultiNote) {
+                                                    BhatkhandeArc(
+                                                        color = cellFg.copy(alpha = 0.85f),
+                                                        isLower = true,
+                                                        modifier = Modifier.width(if (isMr) 30.dp else 38.dp)
+                                                    )
+                                                } else {
+                                                    Spacer(Modifier.height(3.dp))
+                                                }
+
+                                                Text(
+                                                    text = if (isMr) cell.lyricDevanagari else cell.lyricRoman,
+                                                    style = MaterialTheme.typography.labelSmall.copy(
+                                                        fontFamily = if (isMr) NotoSansDevanagariFamily else MaterialTheme.typography.labelSmall.fontFamily,
+                                                        fontSize = 11.sp
+                                                    ),
+                                                    color = cellSubFg,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    textAlign = TextAlign.Center
+                                                )
+
+                                                Box(
+                                                    modifier = Modifier.height(15.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    val displaySign = formatTaalSign(
+                                                        bhatkhandeSign = cell.taalSign,
+                                                        matraNumber = cell.matra,
+                                                        notationSystem = notationSystem,
+                                                        language = language
+                                                    )
+                                                    if (displaySign.isNotBlank()) {
+                                                        Text(
+                                                            text = displaySign,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontSize = 11.sp,
+                                                                fontWeight = FontWeight.Bold
+                                                            ),
+                                                            color = when {
+                                                                isActive -> cellFg
+                                                                cell.taalSign.trim() in setOf("×", "X", "x") -> MaterialTheme.colorScheme.primary
+                                                                else -> ext.saffronToday
+                                                            }
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1717,22 +2008,29 @@ fun BhatkhandeSectionGrid(
 }
 
 /**
- * Clean visual reference sheet for every Pt. Bhatkhande Swaralipi sign used in Naad.
+ * Clean visual reference sheet for Pt. Bhatkhande or Pt. V. D. Paluskar Swaralipi signs.
  */
 @Composable
 fun BhatkhandeLegendDialog(
     language: NaadLanguage,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     onDismiss: () -> Unit
 ) {
     val ext = NaadTheme.colors
     val isMr = language == NaadLanguage.MR
+    val isPaluskar = notationSystem == NotationSystem.PALUSKAR
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = ext.card,
         title = {
             Text(
-                text = if (isMr) "भातखंडे स्वरलिपी चिन्हे" else "Bhatkhande Notation Signs",
+                text = when {
+                    isPaluskar && isMr -> "पलुस्कर स्वरलिपी चिन्हे"
+                    isPaluskar -> "Paluskar Notation Signs"
+                    isMr -> "भातखंडे स्वरलिपी चिन्हे"
+                    else -> "Bhatkhande Notation Signs"
+                },
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
                 color = ext.ink
@@ -1746,9 +2044,9 @@ fun BhatkhandeLegendDialog(
                 LegendGlyphRow(
                     example = {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BhatkhandeSwaraGlyph(BhatkhandeSwara("सा", "Sa"), language, ext.ink)
-                            BhatkhandeSwaraGlyph(BhatkhandeSwara("रे", "Re"), language, ext.ink)
-                            BhatkhandeSwaraGlyph(BhatkhandeSwara("ग", "Ga"), language, ext.ink)
+                            BhatkhandeSwaraGlyph(BhatkhandeSwara("सा", "Sa"), language, ext.ink, notationSystem = notationSystem)
+                            BhatkhandeSwaraGlyph(BhatkhandeSwara("रे", "Re"), language, ext.ink, notationSystem = notationSystem)
+                            BhatkhandeSwaraGlyph(BhatkhandeSwara("ग", "Ga"), language, ext.ink, notationSystem = notationSystem)
                         }
                     },
                     label = if (isMr) "शुद्ध स्वर" else "Shuddha (natural note)",
@@ -1757,43 +2055,63 @@ fun BhatkhandeLegendDialog(
                 LegendGlyphRow(
                     example = {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            BhatkhandeSwaraGlyph(BhatkhandeSwara("रे", "Re", isKomal = true), language, ext.ink)
-                            BhatkhandeSwaraGlyph(BhatkhandeSwara("ग", "Ga", isKomal = true), language, ext.ink)
+                            BhatkhandeSwaraGlyph(BhatkhandeSwara("रे", "Re", isKomal = true), language, ext.ink, notationSystem = notationSystem)
+                            BhatkhandeSwaraGlyph(BhatkhandeSwara("ग", "Ga", isKomal = true), language, ext.ink, notationSystem = notationSystem)
                         }
                     },
                     label = if (isMr) "कोमल स्वर" else "Komal (flat note)",
-                    desc = if (isMr) "स्वराखाली आडवी रेघ" else "Horizontal line underneath"
+                    desc = when {
+                        isPaluskar && isMr -> "स्वराखाली तिरपी हलंत रेघ"
+                        isPaluskar -> "Slanted halant stroke below"
+                        isMr -> "स्वराखाली आडवी रेघ"
+                        else -> "Horizontal line underneath"
+                    }
                 )
                 LegendGlyphRow(
                     example = {
-                        BhatkhandeSwaraGlyph(BhatkhandeSwara("म", "Ma", isTeevra = true), language, ext.ink)
+                        BhatkhandeSwaraGlyph(BhatkhandeSwara("म", "Ma", isTeevra = true), language, ext.ink, notationSystem = notationSystem)
                     },
                     label = if (isMr) "तीव्र मध्यम" else "Teevra Ma (sharp)",
-                    desc = if (isMr) "म वर उभी रेघ" else "Vertical tick above Ma"
+                    desc = when {
+                        isPaluskar && isMr -> "म खाली उलटी तिरपी रेघ"
+                        isPaluskar -> "Reverse slant stroke below Ma"
+                        isMr -> "म वर उभी रेघ"
+                        else -> "Vertical tick above Ma"
+                    }
                 )
                 LegendGlyphRow(
                     example = {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            BhatkhandeSwaraGlyph(BhatkhandeSwara("नि", "Ni", octave = -1), language, ext.ink)
-                            BhatkhandeSwaraGlyph(BhatkhandeSwara("ध", "Dha", isKomal = true, octave = -1), language, ext.ink)
+                            BhatkhandeSwaraGlyph(BhatkhandeSwara("नि", "Ni", octave = -1), language, ext.ink, notationSystem = notationSystem)
+                            BhatkhandeSwaraGlyph(BhatkhandeSwara("ध", "Dha", isKomal = true, octave = -1), language, ext.ink, notationSystem = notationSystem)
                         }
                     },
                     label = if (isMr) "मंद्र सप्तक" else "Mandra (lower octave)",
-                    desc = if (isMr) "स्वराखाली टिंब" else "Dot below (under komal line)"
+                    desc = when {
+                        isPaluskar && isMr -> "स्वरावर टिंब"
+                        isPaluskar -> "Dot above the swara"
+                        isMr -> "स्वराखाली टिंब"
+                        else -> "Dot below (under komal line)"
+                    }
                 )
                 LegendGlyphRow(
                     example = {
-                        BhatkhandeSwaraGlyph(BhatkhandeSwara("सा", "Sa", octave = 1), language, ext.ink)
+                        BhatkhandeSwaraGlyph(BhatkhandeSwara("सा", "Sa", octave = 1), language, ext.ink, notationSystem = notationSystem)
                     },
                     label = if (isMr) "तार सप्तक" else "Taar (upper octave)",
-                    desc = if (isMr) "स्वरावर टिंब" else "Dot above"
+                    desc = when {
+                        isPaluskar && isMr -> "स्वरावर उभी रेघ"
+                        isPaluskar -> "Vertical stroke above"
+                        isMr -> "स्वरावर टिंब"
+                        else -> "Dot above"
+                    }
                 )
                 LegendGlyphRow(
                     example = {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                BhatkhandeSwaraGlyph(BhatkhandeSwara("म", "Ma", isTeevra = true), language, ext.ink, fontSize = 12.sp)
-                                BhatkhandeSwaraGlyph(BhatkhandeSwara("ग", "Ga"), language, ext.ink, fontSize = 12.sp)
+                                BhatkhandeSwaraGlyph(BhatkhandeSwara("म", "Ma", isTeevra = true), language, ext.ink, fontSize = 12.sp, notationSystem = notationSystem)
+                                BhatkhandeSwaraGlyph(BhatkhandeSwara("ग", "Ga"), language, ext.ink, fontSize = 12.sp, notationSystem = notationSystem)
                             }
                             BhatkhandeArc(color = ext.ink, isLower = true, modifier = Modifier.width(38.dp))
                         }
@@ -1807,9 +2125,19 @@ fun BhatkhandeLegendDialog(
                     desc = if (isMr) "स्वर (–) व शब्द (ऽ) पुढील मात्रेत वाढवणे" else "Extend previous note (–) or syllable (ऽ)"
                 )
                 LegendTextRow(
-                    symbol = if (isMr) "×  २  ०  ३" else "×  2  0  3",
+                    symbol = when {
+                        isPaluskar && isMr -> "१  ५  +"
+                        isPaluskar -> "1  5  +"
+                        isMr -> "×  २  ०  ३"
+                        else -> "×  2  0  3"
+                    },
                     label = if (isMr) "सम, ताली, खाली" else "Sam, Taali, Khaali",
-                    desc = if (isMr) "× सम · २/३/४ ताली · ० खाली" else "× Sam · 2/3/4 Clap · 0 Wave"
+                    desc = when {
+                        isPaluskar && isMr -> "१ सम · मात्रा क्र. ताली · + खाली"
+                        isPaluskar -> "1 Sam · Beat # Clap · + Wave"
+                        isMr -> "× सम · २/३/४ ताली · ० खाली"
+                        else -> "× Sam · 2/3/4 Clap · 0 Wave"
+                    }
                 )
             }
         },

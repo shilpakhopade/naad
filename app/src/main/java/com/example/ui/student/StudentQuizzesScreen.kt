@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.HistoryEdu
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Timer
@@ -44,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -52,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.model.NaadLanguage
 import com.example.ui.NaadAppState
+import com.example.ui.components.GuestDisclaimerBanner
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.theme.NaadTheme
@@ -60,12 +63,20 @@ import com.example.ui.theme.NaadTheme
 fun StudentQuizzesScreen(
     state: NaadAppState,
     onQuizCompleted: (quiz: PreloadedQuiz, score: Int, answersJson: String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isGuest: Boolean = false,
+    onPromptSignIn: (String?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == NaadLanguage.MR
     val studentId = state.currentStudent?.id ?: "stu_ananya"
-    val allQuizzes = PreloadedQuizzesCatalog.quizzes
+    val allQuizzes = remember(isGuest) {
+        if (isGuest) {
+            PreloadedQuizzesCatalog.quizzes.sortedByDescending { it.isGuestFree }
+        } else {
+            PreloadedQuizzesCatalog.quizzes
+        }
+    }
 
     var activeQuiz by remember { mutableStateOf<PreloadedQuiz?>(null) }
     var currentQuestionIdx by remember { mutableIntStateOf(0) }
@@ -74,12 +85,16 @@ fun StudentQuizzesScreen(
     var savedReviewScore by remember { mutableStateOf<Int?>(null) }
     var showResults by remember { mutableStateOf(false) }
 
-    val latestAttemptByQuizId = remember(state.quizAttempts, studentId) {
-        state.quizAttempts
-            .filter { it.studentId == studentId }
-            .sortedByDescending { it.createdAtMs }
-            .groupBy { it.category }
-            .mapValues { it.value.first() }
+    val latestAttemptByQuizId = remember(state.quizAttempts, studentId, isGuest) {
+        if (isGuest) {
+            emptyMap()
+        } else {
+            state.quizAttempts
+                .filter { it.studentId == studentId }
+                .sortedByDescending { it.createdAtMs }
+                .groupBy { it.category }
+                .mapValues { it.value.first() }
+        }
     }
 
     fun startQuiz(target: PreloadedQuiz) {
@@ -190,7 +205,7 @@ fun StudentQuizzesScreen(
                                         .testTag("quiz_retry_button")
                                 ) {
                                     Text(
-                                        if (isMr) "पुन्हा प्रयत्न" else "Retry",
+                                        if (isMr) "पुन्हा प्रयत्न" else "Retake",
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -496,6 +511,7 @@ fun StudentQuizzesScreen(
 
     // --- GROUPED QUIZ ROWS LANDING PAGE ---
     val completedCount = allQuizzes.count { latestAttemptByQuizId.containsKey(it.id) }
+    val unlockedCount = allQuizzes.count { it.isGuestFree }
 
     LazyColumn(
         modifier = modifier
@@ -504,6 +520,15 @@ fun StudentQuizzesScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (isGuest) {
+            item(key = "quiz_guest_banner") {
+                GuestDisclaimerBanner(
+                    language = state.prefs.language,
+                    compact = true,
+                    onSignUpClick = { onPromptSignIn(null) }
+                )
+            }
+        }
         item {
             Row(
                 modifier = Modifier
@@ -519,10 +544,10 @@ fun StudentQuizzesScreen(
                     color = ext.onCanvas
                 )
                 StatusBadge(
-                    label = if (completedCount > 0) {
-                        if (isMr) "$completedCount/${allQuizzes.size} पूर्ण" else "$completedCount/${allQuizzes.size} done"
-                    } else {
-                        if (isMr) "${allQuizzes.size} प्रश्नमंजुषा" else "${allQuizzes.size} quizzes"
+                    label = when {
+                        isGuest -> if (isMr) "$unlockedCount/${allQuizzes.size} प्रारंभिक" else "$unlockedCount/${allQuizzes.size} Prarambhik"
+                        completedCount > 0 -> if (isMr) "$completedCount/${allQuizzes.size} पूर्ण" else "$completedCount/${allQuizzes.size} done"
+                        else -> if (isMr) "${allQuizzes.size} प्रश्नमंजुषा" else "${allQuizzes.size} quizzes"
                     },
                     containerColor = ext.onCanvas.copy(alpha = 0.14f),
                     contentColor = ext.onCanvas
@@ -534,7 +559,8 @@ fun StudentQuizzesScreen(
             ManuscriptCard {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     allQuizzes.forEachIndexed { idx, item ->
-                        val prev = latestAttemptByQuizId[item.id]
+                        val isLocked = isGuest && !item.isGuestFree
+                        val prev = if (isLocked) null else latestAttemptByQuizId[item.id]
                         if (idx > 0) {
                             HorizontalDivider(
                                 color = ext.hairline,
@@ -544,8 +570,15 @@ fun StudentQuizzesScreen(
                         QuizListRow(
                             quiz = item,
                             isMr = isMr,
+                            isLocked = isLocked,
                             scoreLabel = prev?.let { "${it.score}/${it.questionCount}" },
-                            onStart = { startQuiz(item) },
+                            onStart = {
+                                if (isLocked) {
+                                    onPromptSignIn(if (isMr) item.titleMr else item.title)
+                                } else {
+                                    startQuiz(item)
+                                }
+                            },
                             onReview = prev?.let { attempt ->
                                 { openReview(item, attempt.questionsJson, attempt.score) }
                             }
@@ -561,6 +594,7 @@ fun StudentQuizzesScreen(
 private fun QuizListRow(
     quiz: PreloadedQuiz,
     isMr: Boolean,
+    isLocked: Boolean = false,
     scoreLabel: String?,
     onStart: () -> Unit,
     onReview: (() -> Unit)?
@@ -577,6 +611,8 @@ private fun QuizListRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(if (isLocked) Modifier.clickable(onClick = onStart) else Modifier)
+            .alpha(if (isLocked) 0.58f else 1f)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -587,14 +623,14 @@ private fun QuizListRow(
         ) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.primaryContainer,
+                color = if (isLocked) ext.tint else MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier.size(42.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = if (isLocked) ext.secondaryInk else MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(21.dp)
                     )
                 }
@@ -613,13 +649,26 @@ private fun QuizListRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (isMr) "${quiz.questions.size} प्रश्न" else "${quiz.questions.size} questions",
+                    text = if (isLocked) {
+                        val base = if (isMr) "${quiz.questions.size} प्रश्न" else "${quiz.questions.size} questions"
+                        val suffix = if (isMr) "साइन अप करा" else "Sign up to unlock"
+                        "$base · $suffix"
+                    } else {
+                        if (isMr) "${quiz.questions.size} प्रश्न" else "${quiz.questions.size} questions"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = ext.secondaryInk
                 )
             }
 
-            if (scoreLabel != null) {
+            if (isLocked) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = "${if (isMr) quiz.titleMr else quiz.title} locked. Sign up to unlock",
+                    tint = ext.secondaryInk,
+                    modifier = Modifier.size(20.dp)
+                )
+            } else if (scoreLabel != null) {
                 StatusBadge(
                     label = scoreLabel,
                     containerColor = ext.sageContainer,
@@ -647,7 +696,7 @@ private fun QuizListRow(
             }
         }
 
-        if (onReview != null) {
+        if (onReview != null && !isLocked) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -681,7 +730,7 @@ private fun QuizListRow(
                         .testTag("quiz_retry_${quiz.id}")
                 ) {
                     Text(
-                        text = if (isMr) "पुन्हा प्रयत्न" else "Retry",
+                        text = if (isMr) "पुन्हा प्रयत्न" else "Retake",
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.Bold
                     )

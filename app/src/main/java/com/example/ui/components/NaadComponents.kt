@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -85,9 +86,11 @@ import com.example.audio.TaalMatra
 import com.example.data.local.AbgmvLevelEntity
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
+import com.example.model.NotationSystem
 import com.example.model.SaTonic
 import com.example.ui.localization.NaadStrings
 import com.example.ui.student.BhatkhandeSwaraGlyph
+import com.example.ui.student.formatTaalSign
 import com.example.ui.student.swaraFromToken
 import com.example.ui.theme.NaadScriptStyles
 import com.example.ui.theme.NaadTheme
@@ -328,10 +331,78 @@ fun LanguagePillToggle(
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                         color = if (selected) ext.langToggleSelectedLabel else ext.langToggleUnselectedLabel,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * Compact action button allowing temporary local switching between Bhatkhande and Paluskar
+ * lipi for the current music content without overriding the saved Settings preference.
+ */
+@Composable
+fun NotationViewButton(
+    notationSystem: NotationSystem,
+    language: NaadLanguage,
+    onToggle: () -> Unit,
+    onCanvasStyle: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val ext = NaadTheme.colors
+    val targetSystem = if (notationSystem == NotationSystem.BHATKHANDE) {
+        NotationSystem.PALUSKAR
+    } else {
+        NotationSystem.BHATKHANDE
+    }
+    val label = when {
+        targetSystem == NotationSystem.PALUSKAR && language == NaadLanguage.MR -> "पलुस्कर लिपीत पहा"
+        targetSystem == NotationSystem.PALUSKAR -> "View in Paluskar Lipi"
+        language == NaadLanguage.MR -> "भातखंडे लिपीत पहा"
+        else -> "View in Bhatkhande Lipi"
+    }
+    val containerColor = if (onCanvasStyle) ext.card else ext.tint
+    val borderColor = if (onCanvasStyle) {
+        if (ext.isDarkCanvas) ext.accent.copy(alpha = 0.72f)
+        else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+    } else {
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
+    }
+    val contentColor = MaterialTheme.colorScheme.primary
+
+    Surface(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onToggle)
+            .testTag("notation_view_switch_button"),
+        shape = RoundedCornerShape(50),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+        shadowElevation = if (onCanvasStyle) 2.dp else 0.dp
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.SwapHoriz,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -414,7 +485,9 @@ fun SwaraNotationPlayerCard(
     onStop: () -> Unit,
     onPlaySingleToken: (SwaraToken) -> Unit,
     onSelectTonic: (SaTonic) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: ((NotationSystem) -> Unit)? = null
 ) {
     val ext = NaadTheme.colors
     val isThisPlaying = playbackState.isPlaying && playbackState.activeStreamId == streamId
@@ -432,6 +505,8 @@ fun SwaraNotationPlayerCard(
             onStop = onStop,
             onPlaySingleToken = onPlaySingleToken,
             onSelectTonic = onSelectTonic,
+            notationSystem = notationSystem,
+            onSelectNotation = onSelectNotation,
             modifier = Modifier.padding(18.dp)
         )
     }
@@ -451,10 +526,13 @@ fun SwaraNotationPlayerBody(
     onStop: () -> Unit,
     onPlaySingleToken: (SwaraToken) -> Unit,
     onSelectTonic: (SaTonic) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: ((NotationSystem) -> Unit)? = null
 ) {
     val ext = NaadTheme.colors
     val isThisPlaying = playbackState.isPlaying && playbackState.activeStreamId == streamId
+    var previewNotation by remember(streamId, notationSystem) { mutableStateOf(notationSystem) }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -509,7 +587,23 @@ fun SwaraNotationPlayerBody(
             }
         }
 
-        Spacer(Modifier.height(14.dp))
+            if (tokens.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                NotationViewButton(
+                    notationSystem = previewNotation,
+                    language = language,
+                    onToggle = {
+                        previewNotation = if (previewNotation == NotationSystem.BHATKHANDE) {
+                            NotationSystem.PALUSKAR
+                        } else {
+                            NotationSystem.BHATKHANDE
+                        }
+                    },
+                    onCanvasStyle = false
+                )
+            }
+
+            Spacer(Modifier.height(14.dp))
 
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
@@ -550,7 +644,8 @@ fun SwaraNotationPlayerBody(
                                 swara = bhatkhandeSwara,
                                 language = language,
                                 color = textColor,
-                                fontSize = if (language == NaadLanguage.MR) 16.sp else 15.sp
+                                fontSize = if (language == NaadLanguage.MR) 16.sp else 15.sp,
+                                notationSystem = previewNotation
                             )
                         }
                     }
@@ -591,10 +686,13 @@ fun TaalBolGridCard(
     strings: NaadStrings,
     onPlayTaal: () -> Unit,
     onStop: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: ((NotationSystem) -> Unit)? = null
 ) {
     val ext = NaadTheme.colors
     val isThisPlaying = playbackState.isPlaying && playbackState.activeStreamId == streamId
+    var previewNotation by remember(streamId, notationSystem) { mutableStateOf(notationSystem) }
 
     ManuscriptCard(modifier = modifier) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -641,6 +739,22 @@ fun TaalBolGridCard(
                 }
             }
 
+            if (matras.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                NotationViewButton(
+                    notationSystem = previewNotation,
+                    language = language,
+                    onToggle = {
+                        previewNotation = if (previewNotation == NotationSystem.BHATKHANDE) {
+                            NotationSystem.PALUSKAR
+                        } else {
+                            NotationSystem.BHATKHANDE
+                        }
+                    },
+                    onCanvasStyle = false
+                )
+            }
+
             Spacer(Modifier.height(14.dp))
 
             Row(
@@ -659,6 +773,12 @@ fun TaalBolGridCard(
                     }
                     val cellText = if (isActive) MaterialTheme.colorScheme.onPrimary else ext.ink
                     val bolText = if (language == NaadLanguage.MR) matra.bolDevanagari else matra.bolRoman
+                    val marker = formatTaalSign(
+                        bhatkhandeSign = matra.vibhagMarker,
+                        matraNumber = matra.matraNumber,
+                        notationSystem = previewNotation,
+                        language = language
+                    )
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
@@ -684,7 +804,7 @@ fun TaalBolGridCard(
                                     color = if (isActive) cellText else ext.secondaryInk
                                 )
                                 Text(
-                                    text = matra.vibhagMarker.ifBlank { "·" },
+                                    text = marker.ifBlank { "·" },
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isActive) cellText else MaterialTheme.colorScheme.primary

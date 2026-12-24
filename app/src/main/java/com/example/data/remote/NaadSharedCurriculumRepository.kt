@@ -48,6 +48,7 @@ data class SharedCurriculumDoc(
     val createdByRole: String = "ADMIN",
     val contentVersion: Int = 1,
     val contentStatus: String = "ACTIVE",
+    val compositionsJson: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )
@@ -124,7 +125,8 @@ class NaadSharedCurriculumRepository(private val db: FirebaseFirestore) {
                         contentSource = "CLOUD",
                         contentVersion = data.contentVersion.coerceAtLeast(1),
                         contentStatus = safeStatus,
-                        updatedAtMs = data.updatedAt?.toDate()?.time ?: 0L
+                        updatedAtMs = data.updatedAt?.toDate()?.time ?: 0L,
+                        compositionsJson = data.compositionsJson
                     )
                 }
                 trySend(items)
@@ -189,6 +191,7 @@ class NaadSharedCurriculumRepository(private val db: FirebaseFirestore) {
                     "createdByRole" to safeRole,
                     "contentVersion" to safeVersion,
                     "contentStatus" to safeStatus,
+                    "compositionsJson" to item.compositionsJson.take(50_000),
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).filterValues { it != null }
@@ -220,6 +223,7 @@ class NaadSharedCurriculumRepository(private val db: FirebaseFirestore) {
                     "createdByRole" to safeRole,
                     "contentVersion" to safeVersion,
                     "contentStatus" to safeStatus,
+                    "compositionsJson" to item.compositionsJson.take(50_000),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 docRef.update(updateMap).await()

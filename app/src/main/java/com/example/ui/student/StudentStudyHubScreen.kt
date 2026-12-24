@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QueueMusic
@@ -65,6 +66,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -79,6 +81,7 @@ import com.example.audio.TaalMatra
 import com.example.data.ai.GroundedQuizQuestion
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
+import com.example.model.NotationSystem
 import com.example.model.QuizCategory
 import com.example.model.QuizDifficulty
 import com.example.model.SaTonic
@@ -86,6 +89,7 @@ import com.example.model.StudyPillar
 import com.example.ui.NaadAppState
 import com.example.ui.QuizGenState
 import com.example.ui.components.ExpandableSectionCard
+import com.example.ui.components.GuestDisclaimerBanner
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.SwaraNotationPlayerBody
@@ -141,10 +145,13 @@ fun StudentStudyHubScreen(
     onGenerateQuiz: (QuizCategory, QuizDifficulty, Int) -> Unit,
     onSubmitQuiz: (QuizCategory, QuizDifficulty, List<GroundedQuizQuestion>, Map<Int, Int>) -> Unit,
     onResetQuiz: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onSelectNotation: (NotationSystem) -> Unit = {},
+    isGuest: Boolean = false,
+    onPromptSignIn: (String?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
-    val curriculum = state.studentApprovedCurriculum
+    val curriculum = if (isGuest) state.guestPreviewCatalog else state.studentApprovedCurriculum
     val lang = state.prefs.language
 
     BoxWithConstraints(
@@ -173,9 +180,9 @@ fun StudentStudyHubScreen(
                 val raags = curriculum.filter { it.pillar == "RAAG" }
                 StudentRaagJourney(
                     raags = raags,
-                    levels = state.levels,
+                    levels = state.studentActiveLevels,
                     selectedRaagId = selectedRaagItemId,
-                    featuredRaagId = state.prefs.serverConfig.featuredRaagId,
+                    featuredRaagId = if (isGuest) "" else state.prefs.serverConfig.featuredRaagId,
                     language = lang,
                     saTonic = state.prefs.saTonic,
                     playbackState = playbackState,
@@ -187,25 +194,37 @@ fun StudentStudyHubScreen(
                     onToggleTanpura = onToggleTanpura,
                     onStopAudio = onStopAudio,
                     onSelectTonic = onSelectTonic,
-                    onSaveNote = onSaveNote
+                    onSaveNote = onSaveNote,
+                    notationSystem = state.prefs.notationSystem,
+                    onSelectNotation = onSelectNotation,
+                    isGuest = isGuest,
+                    onPromptSignIn = onPromptSignIn
                 )
             } else if (activePillar == StudyPillar.TAALS) {
                 val taalItems = curriculum.filter { it.pillar == "TAALS" }
                 StudentTaalJourney(
                     taals = taalItems,
-                    levels = state.levels,
+                    levels = state.studentActiveLevels,
                     language = lang,
                     strings = strings,
-                    onBackToHome = onBackToHome
+                    onBackToHome = onBackToHome,
+                    notationSystem = state.prefs.notationSystem,
+                    onSelectNotation = onSelectNotation,
+                    isGuest = isGuest,
+                    onPromptSignIn = onPromptSignIn
                 )
             } else if (activePillar == StudyPillar.THEORY) {
                 val theoryItems = curriculum.filter { it.pillar == "THEORY" }
                 StudentTheoryJourney(
                     items = theoryItems,
-                    levels = state.levels,
+                    levels = state.studentActiveLevels,
                     language = lang,
                     strings = strings,
-                    onBackToHome = onBackToHome
+                    onBackToHome = onBackToHome,
+                    notationSystem = state.prefs.notationSystem,
+                    onSelectNotation = onSelectNotation,
+                    isGuest = isGuest,
+                    onPromptSignIn = onPromptSignIn
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -267,7 +286,9 @@ fun StudentStudyHubScreen(
                                 val chartItems = curriculum.filter { it.pillar == "CHARTS" }
                                 ChartsPillarContent(
                                     items = chartItems,
-                                    language = lang
+                                    language = lang,
+                                    isGuest = isGuest,
+                                    onPromptSignIn = onPromptSignIn
                                 )
                             }
 
@@ -287,7 +308,9 @@ fun StudentStudyHubScreen(
                                     onPlaySwaraTokens = onPlaySwaraTokens,
                                     onPlaySingleSwara = onPlaySingleSwara,
                                     onStopAudio = onStopAudio,
-                                    onSelectTonic = onSelectTonic
+                                    onSelectTonic = onSelectTonic,
+                                    notationSystem = state.prefs.notationSystem,
+                                    onSelectNotation = onSelectNotation
                                 )
                             }
                         }
@@ -464,7 +487,9 @@ private fun RaagPillarContent(
     onPlaySingleSwara: (SwaraToken, String) -> Unit,
     onStopAudio: () -> Unit,
     onSelectTonic: (SaTonic) -> Unit,
-    onSaveNote: (String, String) -> Unit
+    onSaveNote: (String, String) -> Unit,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     var noteDraft by remember(activeRaag?.id) { mutableStateOf(activeRaag?.studentNote.orEmpty()) }
@@ -567,7 +592,9 @@ private fun RaagPillarContent(
                             onPlaySequence = { onPlaySwaraTokens("aroh_${activeRaag.id}", aroh, true) },
                             onStop = onStopAudio,
                             onPlaySingleToken = { onPlaySingleSwara(it, "aroh_${activeRaag.id}") },
-                            onSelectTonic = onSelectTonic
+                            onSelectTonic = onSelectTonic,
+                            notationSystem = notationSystem,
+                            onSelectNotation = onSelectNotation
                         )
                     }
                 }
@@ -597,7 +624,9 @@ private fun RaagPillarContent(
                             onPlaySequence = { onPlaySwaraTokens("avroh_${activeRaag.id}", avroh, true) },
                             onStop = onStopAudio,
                             onPlaySingleToken = { onPlaySingleSwara(it, "avroh_${activeRaag.id}") },
-                            onSelectTonic = onSelectTonic
+                            onSelectTonic = onSelectTonic,
+                            notationSystem = notationSystem,
+                            onSelectNotation = onSelectNotation
                         )
                     }
                 }
@@ -627,7 +656,9 @@ private fun RaagPillarContent(
                             onPlaySequence = { onPlaySwaraTokens("pakad_${activeRaag.id}", pakad, true) },
                             onStop = onStopAudio,
                             onPlaySingleToken = { onPlaySingleSwara(it, "pakad_${activeRaag.id}") },
-                            onSelectTonic = onSelectTonic
+                            onSelectTonic = onSelectTonic,
+                            notationSystem = notationSystem,
+                            onSelectNotation = onSelectNotation
                         )
                     }
                 }
@@ -657,7 +688,9 @@ private fun RaagPillarContent(
                             onPlaySequence = { onPlaySwaraTokens("palte_${activeRaag.id}", palte, true) },
                             onStop = onStopAudio,
                             onPlaySingleToken = { onPlaySingleSwara(it, "palte_${activeRaag.id}") },
-                            onSelectTonic = onSelectTonic
+                            onSelectTonic = onSelectTonic,
+                            notationSystem = notationSystem,
+                            onSelectNotation = onSelectNotation
                         )
                     }
                 }
@@ -770,7 +803,9 @@ private fun TaalPillarContent(
     playbackState: PlaybackState,
     strings: NaadStrings,
     onPlayTaalGrid: (String, List<TaalMatra>) -> Unit,
-    onStopAudio: () -> Unit
+    onStopAudio: () -> Unit,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {}
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -788,7 +823,9 @@ private fun TaalPillarContent(
                 playbackState = playbackState,
                 strings = strings,
                 onPlayTaal = { onPlayTaalGrid("taal_${taal.id}", matras) },
-                onStop = onStopAudio
+                onStop = onStopAudio,
+                notationSystem = notationSystem,
+                onSelectNotation = onSelectNotation
             )
         }
     }
@@ -797,18 +834,41 @@ private fun TaalPillarContent(
 @Composable
 private fun ChartsPillarContent(
     items: List<CurriculumItemEntity>,
-    language: NaadLanguage
+    language: NaadLanguage,
+    isGuest: Boolean = false,
+    onPromptSignIn: (String?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
+    val isMr = language == NaadLanguage.MR
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (isGuest) {
+            item(key = "charts_guest_banner") {
+                GuestDisclaimerBanner(
+                    language = language,
+                    compact = true,
+                    onSignUpClick = { onPromptSignIn(null) }
+                )
+            }
+        }
         items(items, key = { it.id }) { chart ->
-            ManuscriptCard {
+            val isLocked = isGuest && chart.levelOrder > 1
+            ManuscriptCard(
+                modifier = if (isLocked) {
+                    Modifier
+                        .clip(MaterialTheme.shapes.large)
+                        .clickable { onPromptSignIn(chart.localizedTitle(language)) }
+                } else {
+                    Modifier
+                }
+            ) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier
+                        .alpha(if (isLocked) 0.58f else 1f)
+                        .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
@@ -823,23 +883,44 @@ private fun ChartsPillarContent(
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(8.dp))
+                        if (isLocked) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = "Locked. Sign up to unlock",
+                                tint = ext.secondaryInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                        }
                         StatusBadge(
-                            label = "L${chart.levelOrder}",
+                            label = if (chart.levelOrder == 1) {
+                                if (isMr) "प्रारंभिक" else "Prarambhik"
+                            } else {
+                                if (isMr) "स्तर ${chart.levelOrder}" else "Level ${chart.levelOrder}"
+                            },
                             containerColor = MaterialTheme.colorScheme.primaryContainer,
                             contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
-                    HorizontalDivider(color = ext.hairline)
-                    Text(
-                        text = chart.localizedBody(language),
-                        style = if (language == NaadLanguage.MR) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
-                        color = ext.ink
-                    )
-                    Text(
-                        text = "${chart.sourceId} · ${chart.sourceCitation}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryInk
-                    )
+                    if (!isLocked) {
+                        HorizontalDivider(color = ext.hairline)
+                        Text(
+                            text = chart.localizedBody(language),
+                            style = if (language == NaadLanguage.MR) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
+                            color = ext.ink
+                        )
+                        Text(
+                            text = "${chart.sourceId} · ${chart.sourceCitation}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
+                        )
+                    } else {
+                        Text(
+                            text = if (isMr) "साइन अप करून तक्ता पहा" else "Sign up to unlock this chart",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
+                        )
+                    }
                 }
             }
         }
@@ -860,7 +941,9 @@ private fun StudentQuizPillarContent(
     onPlaySwaraTokens: (String, List<SwaraToken>, Boolean) -> Unit,
     onPlaySingleSwara: (SwaraToken, String) -> Unit,
     onStopAudio: () -> Unit,
-    onSelectTonic: (SaTonic) -> Unit
+    onSelectTonic: (SaTonic) -> Unit,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     var selectedCategory by remember { mutableStateOf(QuizCategory.RAAG_RECOGNITION) }
@@ -1096,7 +1179,9 @@ private fun StudentQuizPillarContent(
                                         onPlaySequence = { onPlaySwaraTokens("quiz_q_$qIdx", tokens, true) },
                                         onStop = onStopAudio,
                                         onPlaySingleToken = { onPlaySingleSwara(it, "quiz_q_$qIdx") },
-                                        onSelectTonic = onSelectTonic
+                                        onSelectTonic = onSelectTonic,
+                                        notationSystem = notationSystem,
+                                        onSelectNotation = onSelectNotation
                                     )
                                 }
                             }

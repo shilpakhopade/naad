@@ -65,6 +65,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
@@ -83,6 +84,7 @@ import com.example.data.local.AudioRecordingEntity
 import com.example.data.local.HomeworkEntity
 import com.example.ui.NaadAppState
 import com.example.ui.RiyaazTimerState
+import com.example.ui.components.GuestDisclaimerBanner
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.MicRecorderControls
 import com.example.ui.components.StatusBadge
@@ -106,13 +108,15 @@ fun StudentRiyaazScreen(
     onStopMicAndSave: (String, String, String, (AudioRecordingEntity) -> Unit) -> Unit,
     onPlayAudio: (String, String) -> Unit,
     onStopAudio: () -> Unit,
+    isGuest: Boolean = false,
+    onPromptSignIn: (String?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val ext = NaadTheme.colors
     val lang = state.prefs.language
     val isMr = lang == com.example.model.NaadLanguage.MR
-    val student = state.currentStudent
+    val student = if (isGuest) null else state.currentStudent
     val studentId = student?.id ?: "stu_ananya"
     val studentGroup = student?.groupName ?: ""
     val todayDay = 5 // Friday
@@ -131,13 +135,18 @@ fun StudentRiyaazScreen(
         }
     }
 
-    val studentLogs = state.riyaazLogs.filter { it.studentId == studentId }
-    val activeRoutine = resolveEffectiveRoutine(state.routines, studentId, studentGroup, selectedDay)
+    val studentLogs = if (isGuest) emptyList() else state.riyaazLogs.filter { it.studentId == studentId }
+    val activeRoutine = if (isGuest) {
+        resolveEffectiveRoutine(state.routines, "", "", selectedDay)
+    } else {
+        resolveEffectiveRoutine(state.routines, studentId, studentGroup, selectedDay)
+    }
     var expandedLogIds by remember { mutableStateOf(setOf<String>()) }
 
-    val planScopeLabel = when (activeRoutine?.scope) {
-        "STUDENT" -> if (isMr) "वैयक्तिक योजना" else "Personal plan"
-        "GROUP" -> if (isMr) "गट योजना" else "Group plan"
+    val planScopeLabel = when {
+        isGuest -> if (isMr) "लॉक · पूर्वदृश्य" else "Locked Preview"
+        activeRoutine?.scope == "STUDENT" -> if (isMr) "वैयक्तिक योजना" else "Personal plan"
+        activeRoutine?.scope == "GROUP" -> if (isMr) "गट योजना" else "Group plan"
         else -> if (isMr) "नियमित योजना" else "Default plan"
     }
     val mins = timerState.elapsedSeconds / 60
@@ -152,6 +161,15 @@ fun StudentRiyaazScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        if (isGuest) {
+            item {
+                GuestDisclaimerBanner(
+                    language = lang,
+                    onSignUpClick = { onPromptSignIn(strings.navRiyaaz) }
+                )
+            }
+        }
+
         // 1. Scope badge aligned top-right, "Today's plan" label centered above card
         item {
             Column(
@@ -270,8 +288,13 @@ fun StudentRiyaazScreen(
                                         .minimumInteractiveComponentSize()
                                         .clip(RoundedCornerShape(50))
                                         .clickable {
-                                            if (isPlayingGuide) onStopAudio()
-                                            else onPlayAudio(streamId, guideAudioPath)
+                                            if (isGuest) {
+                                                onPromptSignIn(strings.navRiyaaz)
+                                            } else if (isPlayingGuide) {
+                                                onStopAudio()
+                                            } else {
+                                                onPlayAudio(streamId, guideAudioPath)
+                                            }
                                         }
                                         .testTag("riyaaz_guide_audio_toggle"),
                                     shape = RoundedCornerShape(50),
@@ -339,11 +362,21 @@ fun StudentRiyaazScreen(
         // 4. Primary Gold Pill Button + Secondary Outlined Pill Button
         item {
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(if (isGuest) Modifier.alpha(0.55f) else Modifier),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Button(
-                    onClick = { if (timerState.isRunning) onPauseTimer() else onStartTimer() },
+                    onClick = {
+                        if (isGuest) {
+                            onPromptSignIn(strings.navRiyaaz)
+                        } else if (timerState.isRunning) {
+                            onPauseTimer()
+                        } else {
+                            onStartTimer()
+                        }
+                    },
                     shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = ext.accent,
@@ -354,8 +387,22 @@ fun StudentRiyaazScreen(
                         .heightIn(min = 56.dp)
                         .testTag("riyaaz_timer_toggle_button")
                 ) {
+                    if (isGuest) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
-                        text = if (timerState.isRunning) strings.riyaazTimerPause else strings.riyaazTimerStart,
+                        text = if (isGuest) {
+                            if (isMr) "रियाझसाठी साइन अप करा" else "Sign up to start Riyaaz"
+                        } else if (timerState.isRunning) {
+                            strings.riyaazTimerPause
+                        } else {
+                            strings.riyaazTimerStart
+                        },
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold
                     )
@@ -363,7 +410,9 @@ fun StudentRiyaazScreen(
 
                 OutlinedButton(
                     onClick = {
-                        if (recordingState.isRecording) {
+                        if (isGuest) {
+                            onPromptSignIn(strings.navRiyaaz)
+                        } else if (recordingState.isRecording) {
                             onStopMicAndSave(
                                 "${activeRoutine?.title ?: "Riyaaz"} Take",
                                 "RIYAAZ",
@@ -400,6 +449,14 @@ fun StudentRiyaazScreen(
                         .heightIn(min = 56.dp)
                         .testTag("save_riyaaz_log_button")
                 ) {
+                    if (isGuest) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
                     Text(
                         text = if (isMr) "थांबवा व नोंद करा" else "Stop & log",
                         style = MaterialTheme.typography.titleMedium,
@@ -411,14 +468,17 @@ fun StudentRiyaazScreen(
 
         // 5. Optional Record This Session Card
         item {
-            val isRecording = recordingState.isRecording
+            val isRecording = !isGuest && recordingState.isRecording
             val recSecs = recordingState.elapsedMs / 1000
             ManuscriptCard {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (isGuest) Modifier.alpha(0.55f) else Modifier)
                         .clickable {
-                            if (isRecording) {
+                            if (isGuest) {
+                                onPromptSignIn(strings.navRiyaaz)
+                            } else if (isRecording) {
                                 onStopMicAndSave(
                                     "${activeRoutine?.title ?: "Riyaaz"} Take",
                                     "RIYAAZ",
@@ -444,7 +504,11 @@ fun StudentRiyaazScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = if (isMr) "ऐच्छिक" else "OPTIONAL",
+                        text = if (isGuest) {
+                            if (isMr) "पाहुणे पूर्वदृश्य" else "GUEST PREVIEW"
+                        } else {
+                            if (isMr) "ऐच्छिक" else "OPTIONAL"
+                        },
                         style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.8.sp),
                         fontWeight = FontWeight.Medium,
                         color = ext.secondaryInk
@@ -455,13 +519,19 @@ fun StudentRiyaazScreen(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Icon(
-                            imageVector = if (isRecording) Icons.Filled.Stop else Icons.Filled.Mic,
-                            contentDescription = if (isRecording) "Stop recording" else "Record this session",
+                            imageVector = when {
+                                isGuest -> Icons.Filled.Lock
+                                isRecording -> Icons.Filled.Stop
+                                else -> Icons.Filled.Mic
+                            },
+                            contentDescription = if (isGuest) "Locked in guest preview" else if (isRecording) "Stop recording" else "Record this session",
                             tint = if (isRecording) MaterialTheme.colorScheme.primary else ext.ink,
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
-                            text = if (isRecording) {
+                            text = if (isGuest) {
+                                if (isMr) "रेकॉर्ड करण्यासाठी साइन अप करा" else "Sign up to record sessions"
+                            } else if (isRecording) {
                                 if (isMr) String.format("रेकॉर्डिंग %02d:%02d · थांबवा", recSecs / 60, recSecs % 60)
                                 else String.format("Recording %02d:%02d · Tap to stop", recSecs / 60, recSecs % 60)
                             } else {
@@ -675,13 +745,17 @@ fun StudentHomeworkScreen(
     onSubmitHomeworkFinal: (HomeworkEntity, String) -> Unit,
     onPlayAudio: (String, String) -> Unit,
     onStopAudio: () -> Unit,
+    isGuest: Boolean = false,
+    onPromptSignIn: (String?) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
-    val isMr = state.prefs.language == com.example.model.NaadLanguage.MR
+    val lang = state.prefs.language
+    val isMr = lang == com.example.model.NaadLanguage.MR
     val studentId = state.currentStudent?.id ?: "stu_ananya"
-    val allHw = remember(state.homework, studentId) {
-        state.homework
+    val allHw = remember(state.homework, studentId, isGuest) {
+        if (isGuest) emptyList()
+        else state.homework
             .filter { it.studentId == studentId }
             .sortedWith(
                 compareBy<HomeworkEntity> { hw ->
@@ -706,73 +780,153 @@ fun StudentHomeworkScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        item {
-            val summaryText = if (isMr) {
-                "${allHw.size} गृहपाठ · $assignedCount नेमलेला · $submittedCount सादर · $reviewedCount तपासलेला"
-            } else {
-                "${allHw.size} assignments · $assignedCount assigned · $submittedCount submitted · $reviewedCount reviewed"
+        if (isGuest) {
+            item {
+                GuestDisclaimerBanner(
+                    language = lang,
+                    onSignUpClick = { onPromptSignIn(strings.navHomework) }
+                )
             }
-            Text(
-                text = summaryText,
-                style = MaterialTheme.typography.bodySmall,
-                color = ext.secondaryInk,
-                modifier = Modifier.padding(horizontal = 2.dp)
-            )
-        }
-
-        if (allHw.isEmpty()) {
             item {
                 ManuscriptCard(useParchmentTint = true) {
-                    Text(
-                        text = if (isMr) "सध्या कोणताही गृहपाठ उपलब्ध नाही." else "No homework assigned yet.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = ext.secondaryInk,
-                        modifier = Modifier.padding(20.dp)
-                    )
-                }
-            }
-        } else {
-            item(key = "homework_grouped_card") {
-                ManuscriptCard {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        allHw.forEachIndexed { idx, hw ->
-                            if (idx > 0) {
-                                HorizontalDivider(
-                                    color = ext.hairline,
-                                    modifier = Modifier.padding(horizontal = 16.dp)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(0.75f)
+                            .clickable { onPromptSignIn(strings.navHomework) }
+                            .padding(20.dp)
+                            .testTag("homework_guest_locked_card"),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = ext.tint,
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Lock,
+                                        contentDescription = "Locked",
+                                        tint = ext.secondaryInk,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (isMr) "गृहपाठ आणि गुरु अभिप्राय" else "Homework & Guru Feedback",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ext.ink
+                                )
+                                Text(
+                                    text = if (isMr) "पाहुणे पूर्वदृश्य" else "Guest Preview",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = ext.secondaryInk
                                 )
                             }
-                            val isExpanded = hw.id in expandedHwIds
-                            CollapsibleHomeworkRow(
-                                hw = hw,
-                                isMr = isMr,
-                                strings = strings,
-                                expanded = isExpanded,
-                                recordingState = recordingState,
-                                playbackState = playbackState,
-                                onToggle = {
-                                    expandedHwIds = if (isExpanded) {
-                                        expandedHwIds - hw.id
-                                    } else {
-                                        expandedHwIds + hw.id
-                                    }
-                                },
-                                onStartMic = onStartMic,
-                                onStopMicAndAttach = { path, title ->
-                                    onStopMicAndAttach(hw, path, title, hw.title)
-                                },
-                                onAttachDraftFile = { uri, title -> onAttachDraftFile(hw, uri, title) },
-                                onSubmitHomeworkFinal = { note -> onSubmitHomeworkFinal(hw, note) },
-                                onPlayAudio = onPlayAudio,
-                                onStopAudio = onStopAudio
+                        }
+                        Text(
+                            text = if (isMr) {
+                                "गृहपाठ पाहण्यासाठी, रेकॉर्डिंग सादर करण्यासाठी आणि गुरु अभिप्रायासाठी Google ने साइन अप करा."
+                            } else {
+                                "Sign up free with Google to view assignments, submit recordings, and receive Guru feedback."
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.secondaryInk
+                        )
+                        Button(
+                            onClick = { onPromptSignIn(strings.navHomework) },
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .testTag("homework_guest_unlock_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
                             )
+                            Spacer(Modifier.width(8.dp))
+                            Text(if (isMr) "अनलॉक करण्यासाठी साइन अप करा" else "Sign up to unlock")
                         }
                     }
                 }
             }
-        }
+            item { Spacer(Modifier.height(12.dp)) }
+        } else {
+            item {
+                val summaryText = if (isMr) {
+                    "${allHw.size} गृहपाठ · $assignedCount नेमलेला · $submittedCount सादर · $reviewedCount तपासलेला"
+                } else {
+                    "${allHw.size} assignments · $assignedCount assigned · $submittedCount submitted · $reviewedCount reviewed"
+                }
+                Text(
+                    text = summaryText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ext.secondaryInk,
+                    modifier = Modifier.padding(horizontal = 2.dp)
+                )
+            }
 
-        item { Spacer(Modifier.height(12.dp)) }
+            if (allHw.isEmpty()) {
+                item {
+                    ManuscriptCard(useParchmentTint = true) {
+                        Text(
+                            text = if (isMr) "सध्या कोणताही गृहपाठ उपलब्ध नाही." else "No homework assigned yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.secondaryInk,
+                            modifier = Modifier.padding(20.dp)
+                        )
+                    }
+                }
+            } else {
+                item(key = "homework_grouped_card") {
+                    ManuscriptCard {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            allHw.forEachIndexed { idx, hw ->
+                                if (idx > 0) {
+                                    HorizontalDivider(
+                                        color = ext.hairline,
+                                        modifier = Modifier.padding(horizontal = 16.dp)
+                                    )
+                                }
+                                val isExpanded = hw.id in expandedHwIds
+                                CollapsibleHomeworkRow(
+                                    hw = hw,
+                                    isMr = isMr,
+                                    strings = strings,
+                                    expanded = isExpanded,
+                                    recordingState = recordingState,
+                                    playbackState = playbackState,
+                                    onToggle = {
+                                        expandedHwIds = if (isExpanded) {
+                                            expandedHwIds - hw.id
+                                        } else {
+                                            expandedHwIds + hw.id
+                                        }
+                                    },
+                                    onStartMic = onStartMic,
+                                    onStopMicAndAttach = { path, title ->
+                                        onStopMicAndAttach(hw, path, title, hw.title)
+                                    },
+                                    onAttachDraftFile = { uri, title -> onAttachDraftFile(hw, uri, title) },
+                                    onSubmitHomeworkFinal = { note -> onSubmitHomeworkFinal(hw, note) },
+                                    onPlayAudio = onPlayAudio,
+                                    onStopAudio = onStopAudio
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item { Spacer(Modifier.height(12.dp)) }
+        }
     }
 }
 
@@ -1097,7 +1251,9 @@ fun StudentProgressScreen(
     val isMr = state.prefs.language == com.example.model.NaadLanguage.MR
     val student = state.currentStudent
     val studentId = student?.id ?: "stu_ananya"
-    val approvedLevel = state.levels.firstOrNull { it.levelOrder == (student?.approvedLevelOrder ?: 3) }
+    val rawLevelOrder = if (state.isFullAccessAdmin) 7 else (student?.approvedLevelOrder ?: 3)
+    val targetLevelOrder = minOf(rawLevelOrder, com.example.ui.STUDENT_MAX_ACTIVE_LEVEL_ORDER)
+    val approvedLevel = state.studentActiveLevels.firstOrNull { it.levelOrder == targetLevelOrder }
     val assessments = state.assessments.filter { it.studentId == studentId }
     val logs = state.riyaazLogs.filter { it.studentId == studentId }
     val totalMinutes = logs.sumOf { it.loggedSeconds } / 60

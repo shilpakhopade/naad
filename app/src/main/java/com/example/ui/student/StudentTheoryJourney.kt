@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,14 +37,16 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.AvTimer
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.HistoryEdu
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.QueueMusic
+import androidx.compose.material.icons.filled.Piano
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Style
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -62,18 +65,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.AbgmvLevelEntity
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
+import com.example.model.NotationSystem
+import com.example.ui.components.GuestDisclaimerBanner
 import com.example.ui.components.ManuscriptCard
+import com.example.ui.components.NotationViewButton
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.localizedBody
 import com.example.ui.components.localizedName
@@ -82,7 +90,7 @@ import com.example.ui.localization.NaadStrings
 import com.example.ui.theme.NaadScriptStyles
 import com.example.ui.theme.NaadTheme
 
-private enum class TheoryCategory(
+internal enum class TheoryCategory(
     val subType: String,
     val labelEn: String,
     val labelMr: String,
@@ -97,7 +105,7 @@ private enum class TheoryCategory(
         labelMr = "थाट",
         subtitleEn = "10 parent scales",
         subtitleMr = "१० मूळ थाट",
-        icon = Icons.Filled.QueueMusic,
+        icon = Icons.Filled.Piano,
         order = 1
     ),
     DEFINITION(
@@ -115,7 +123,7 @@ private enum class TheoryCategory(
         labelMr = "सिद्धांत",
         subtitleEn = "Swara, forms & time",
         subtitleMr = "स्वर, प्रकार व समय",
-        icon = Icons.Filled.Lightbulb,
+        icon = Icons.Filled.School,
         order = 3
     ),
     TAAL_INFO(
@@ -124,7 +132,7 @@ private enum class TheoryCategory(
         labelMr = "लय-ताल",
         subtitleEn = "Taal & layakari",
         subtitleMr = "ताल व लयकारी",
-        icon = Icons.Filled.GraphicEq,
+        icon = Icons.Filled.AvTimer,
         order = 4
     ),
     HISTORY(
@@ -135,6 +143,15 @@ private enum class TheoryCategory(
         subtitleMr = "परंपरा, घराने व ग्रंथ",
         icon = Icons.Filled.HistoryEdu,
         order = 5
+    ),
+    FLASHCARDS(
+        subType = "FLASHCARD",
+        labelEn = "Flashcards",
+        labelMr = "स्मरण कार्डे",
+        subtitleEn = "Quick recall cards",
+        subtitleMr = "झटपट उजळणी कार्डे",
+        icon = Icons.Filled.Style,
+        order = 6
     );
 
     fun label(language: NaadLanguage): String =
@@ -149,7 +166,7 @@ private enum class TheoryCategory(
     }
 }
 
-private fun theoryLevelName(
+internal fun theoryLevelName(
     levelOrder: Int,
     levels: List<AbgmvLevelEntity>,
     language: NaadLanguage
@@ -161,7 +178,7 @@ private fun theoryLevelName(
     else "Level $levelOrder"
 }
 
-private fun theoryCleanTitle(item: CurriculumItemEntity, language: NaadLanguage): String {
+internal fun theoryCleanTitle(item: CurriculumItemEntity, language: NaadLanguage): String {
     val base = item.localizedTitle(language).substringBefore(" — ").trim().ifBlank { item.localizedTitle(language) }
     return if (item.subType == "THAAT") {
         base.removeSuffix(" Thaat").removeSuffix(" थाट").trim()
@@ -329,7 +346,11 @@ fun StudentTheoryJourney(
     language: NaadLanguage,
     strings: NaadStrings,
     onBackToHome: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {},
+    isGuest: Boolean = false,
+    onPromptSignIn: (String?) -> Unit = {}
 ) {
     var selectedItemId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedLevel by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -352,8 +373,10 @@ fun StudentTheoryJourney(
             )
     }
 
-    val activeItem = remember(items, selectedItemId) {
-        selectedItemId?.let { id -> items.firstOrNull { it.id == id } }
+    val activeItem = remember(items, selectedItemId, isGuest) {
+        selectedItemId?.let { id ->
+            items.firstOrNull { it.id == id }?.takeIf { !isGuest || it.levelOrder <= 1 }
+        }
     }
 
     val routeKey = when {
@@ -375,7 +398,8 @@ fun StudentTheoryJourney(
                         it.subType != "DEFINITION" &&
                         it.subType != "CONCEPT" &&
                         it.subType != "TAAL_INFO" &&
-                        it.subType != "HISTORY"
+                        it.subType != "HISTORY" &&
+                        (!isGuest || it.levelOrder <= 1)
                 }
                 val currentIdx = readableItems.indexOfFirst { it.id == activeItem.id }
                 val prevItem = if (currentIdx > 0) readableItems[currentIdx - 1] else null
@@ -390,6 +414,19 @@ fun StudentTheoryJourney(
                     onSelectItem = { selectedItemId = it.id }
                 )
             }
+            key.startsWith("category_") && activeCategory == TheoryCategory.FLASHCARDS -> {
+                TheoryFlashcardsScreen(
+                    allItems = items,
+                    levels = levels,
+                    selectedLevel = selectedLevel,
+                    language = language,
+                    strings = strings,
+                    isGuest = isGuest,
+                    onPromptSignIn = onPromptSignIn,
+                    onBackToHub = { selectedCategoryName = null },
+                    onSelectLevel = { selectedLevel = it }
+                )
+            }
             key.startsWith("category_") && activeCategory != null -> {
                 TheoryDirectoryScreen(
                     allItems = items,
@@ -398,10 +435,20 @@ fun StudentTheoryJourney(
                     selectedLevel = selectedLevel,
                     activeCategory = activeCategory,
                     language = language,
+                    notationSystem = notationSystem,
+                    onSelectNotation = onSelectNotation,
                     strings = strings,
+                    isGuest = isGuest,
+                    onPromptSignIn = onPromptSignIn,
                     onBackToHub = { selectedCategoryName = null },
                     onSelectLevel = { selectedLevel = it },
-                    onOpenItem = { selectedItemId = it.id }
+                    onOpenItem = { item ->
+                        if (isGuest && item.levelOrder > 1) {
+                            onPromptSignIn(theoryCleanTitle(item, language))
+                        } else {
+                            selectedItemId = item.id
+                        }
+                    }
                 )
             }
             else -> {
@@ -411,6 +458,8 @@ fun StudentTheoryJourney(
                     selectedLevel = selectedLevel,
                     language = language,
                     strings = strings,
+                    isGuest = isGuest,
+                    onPromptSignIn = onPromptSignIn,
                     onBackToHome = onBackToHome,
                     onSelectLevel = { selectedLevel = it },
                     onOpenCategory = { selectedCategoryName = it.name }
@@ -422,7 +471,7 @@ fun StudentTheoryJourney(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TheoryHeaderBar(
+internal fun TheoryHeaderBar(
     title: String,
     backContentDescription: String,
     backTestTag: String,
@@ -507,11 +556,12 @@ private fun TheoryHeaderBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TheoryLevelBottomSheet(
+internal fun TheoryLevelBottomSheet(
     allItems: List<CurriculumItemEntity>,
     orderedLevels: List<AbgmvLevelEntity>,
     selectedLevel: Int?,
     language: NaadLanguage,
+    isGuest: Boolean = false,
     onSelectLevel: (Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -541,6 +591,7 @@ private fun TheoryLevelBottomSheet(
                 title = if (isMr) "सर्व स्तर" else "All Levels",
                 count = allItems.size,
                 selected = selectedLevel == null,
+                isLocked = false,
                 testTag = "theory_level_option_all",
                 onClick = {
                     onSelectLevel(null)
@@ -554,6 +605,7 @@ private fun TheoryLevelBottomSheet(
                         title = theoryLevelName(lvl.levelOrder, orderedLevels, language),
                         count = cumulativeCount,
                         selected = selectedLevel == lvl.levelOrder,
+                        isLocked = isGuest && lvl.levelOrder > 1,
                         testTag = "theory_level_option_${lvl.levelOrder}",
                         onClick = {
                             onSelectLevel(lvl.levelOrder)
@@ -573,6 +625,8 @@ private fun TheoryCategoryHubScreen(
     selectedLevel: Int?,
     language: NaadLanguage,
     strings: NaadStrings,
+    isGuest: Boolean,
+    onPromptSignIn: (String?) -> Unit,
     onBackToHome: () -> Unit,
     onSelectLevel: (Int?) -> Unit,
     onOpenCategory: (TheoryCategory) -> Unit
@@ -597,7 +651,15 @@ private fun TheoryCategoryHubScreen(
 
     val countsByCategory = remember(levelItems) {
         TheoryCategory.entries.associateWith { cat ->
-            levelItems.count { it.subType == cat.subType }
+            if (cat == TheoryCategory.FLASHCARDS) levelItems.size
+            else levelItems.count { it.subType == cat.subType }
+        }
+    }
+
+    val openCountsByCategory = remember(levelItems) {
+        TheoryCategory.entries.associateWith { cat ->
+            if (cat == TheoryCategory.FLASHCARDS) levelItems.count { it.levelOrder <= 1 }
+            else levelItems.count { it.subType == cat.subType && it.levelOrder <= 1 }
         }
     }
 
@@ -619,20 +681,30 @@ private fun TheoryCategoryHubScreen(
                 .weight(1f)
                 .fillMaxWidth(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (isGuest) {
+                item(key = "theory_hub_guest_banner") {
+                    GuestDisclaimerBanner(
+                        language = language,
+                        compact = true,
+                        onSignUpClick = { onPromptSignIn(null) }
+                    )
+                }
+            }
             item {
                 val summaryText = if (isMr) {
                     if (selectedLevel != null) "${levelItems.size} विषय · $pickerLabel पर्यंत"
-                    else "${levelItems.size} विषय · ५ विभाग"
+                    else "${levelItems.size} विषय · ६ विभाग"
                 } else {
                     if (selectedLevel != null) "${levelItems.size} topics · Up to $pickerLabel"
-                    else "${levelItems.size} topics · 5 sections"
+                    else "${levelItems.size} topics · 6 sections"
                 }
                 Text(
                     text = summaryText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = ext.secondaryInk,
+                    color = ext.onCanvasMuted,
                     modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
                 )
             }
@@ -648,9 +720,13 @@ private fun TheoryCategoryHubScreen(
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             pair.forEach { category ->
+                                val totalCount = countsByCategory[category] ?: 0
+                                val openCount = openCountsByCategory[category] ?: 0
                                 TheoryCategoryCard(
                                     category = category,
-                                    count = countsByCategory[category] ?: 0,
+                                    count = totalCount,
+                                    badgeLabel = if (isGuest) "$openCount/$totalCount" else "$totalCount",
+                                    isGuestLocked = isGuest && openCount == 0 && totalCount > 0,
                                     language = language,
                                     onClick = { onOpenCategory(category) },
                                     modifier = Modifier
@@ -661,9 +737,13 @@ private fun TheoryCategoryHubScreen(
                         }
                     } else {
                         val category = pair.first()
+                        val totalCount = countsByCategory[category] ?: 0
+                        val openCount = openCountsByCategory[category] ?: 0
                         TheoryCategoryWideCard(
                             category = category,
-                            count = countsByCategory[category] ?: 0,
+                            count = totalCount,
+                            badgeLabel = if (isGuest) "$openCount/$totalCount" else "$totalCount",
+                            isGuestLocked = isGuest && openCount == 0 && totalCount > 0,
                             language = language,
                             onClick = { onOpenCategory(category) },
                             modifier = Modifier
@@ -684,6 +764,7 @@ private fun TheoryCategoryHubScreen(
             orderedLevels = orderedLevels,
             selectedLevel = selectedLevel,
             language = language,
+            isGuest = isGuest,
             onSelectLevel = onSelectLevel,
             onDismiss = { showLevelSheet = false }
         )
@@ -694,6 +775,8 @@ private fun TheoryCategoryHubScreen(
 private fun TheoryCategoryCard(
     category: TheoryCategory,
     count: Int,
+    badgeLabel: String,
+    isGuestLocked: Boolean,
     language: NaadLanguage,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -702,58 +785,54 @@ private fun TheoryCategoryCard(
     val hasItems = count > 0
     ManuscriptCard(
         modifier = modifier
+            .heightIn(min = 148.dp)
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
+            .alpha(if (isGuestLocked) 0.72f else 1f)
             .testTag("theory_category_${category.name.lowercase()}")
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+                .padding(horizontal = 16.dp, vertical = 20.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (hasItems) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else ext.tint
-                ) {
-                    Icon(
-                        imageVector = category.icon,
-                        contentDescription = null,
-                        tint = if (hasItems) MaterialTheme.colorScheme.primary else ext.secondaryInk,
-                        modifier = Modifier
-                            .padding(10.dp)
-                            .size(22.dp)
-                    )
-                }
-                StatusBadge(
-                    label = "$count",
-                    containerColor = if (hasItems) ext.tint else ext.tint.copy(alpha = 0.6f),
-                    contentColor = if (hasItems) ext.ink else ext.secondaryInk
+            if (isGuestLocked) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = "Locked",
+                    tint = ext.secondaryInk,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(15.dp)
                 )
             }
-
-            Spacer(Modifier.height(16.dp))
-
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.Center),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+            ) {
+                Icon(
+                    imageVector = category.icon,
+                    contentDescription = null,
+                    tint = if (hasItems && !isGuestLocked) MaterialTheme.colorScheme.primary else ext.secondaryInk,
+                    modifier = Modifier.size(30.dp)
+                )
                 Text(
                     text = category.label(language),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = if (hasItems) ext.ink else ext.secondaryInk,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = category.subtitle(language),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ext.secondaryInk,
+                    textAlign = TextAlign.Center,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
+                )
+                StatusBadge(
+                    label = badgeLabel,
+                    containerColor = if (hasItems) ext.tint else ext.tint.copy(alpha = 0.6f),
+                    contentColor = if (hasItems && !isGuestLocked) ext.ink else ext.secondaryInk
                 )
             }
         }
@@ -764,6 +843,8 @@ private fun TheoryCategoryCard(
 private fun TheoryCategoryWideCard(
     category: TheoryCategory,
     count: Int,
+    badgeLabel: String,
+    isGuestLocked: Boolean,
     language: NaadLanguage,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -774,6 +855,7 @@ private fun TheoryCategoryWideCard(
         modifier = modifier
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
+            .alpha(if (isGuestLocked) 0.65f else 1f)
             .testTag("theory_category_${category.name.lowercase()}")
     ) {
         Row(
@@ -783,19 +865,12 @@ private fun TheoryCategoryWideCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = if (hasItems) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f) else ext.tint
-            ) {
-                Icon(
-                    imageVector = category.icon,
-                    contentDescription = null,
-                    tint = if (hasItems) MaterialTheme.colorScheme.primary else ext.secondaryInk,
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .size(22.dp)
-                )
-            }
+            Icon(
+                imageVector = category.icon,
+                contentDescription = null,
+                tint = if (hasItems && !isGuestLocked) MaterialTheme.colorScheme.primary else ext.secondaryInk,
+                modifier = Modifier.size(26.dp)
+            )
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -816,10 +891,18 @@ private fun TheoryCategoryWideCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+            if (isGuestLocked) {
+                Icon(
+                    imageVector = Icons.Filled.Lock,
+                    contentDescription = "Locked",
+                    tint = ext.secondaryInk,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
             StatusBadge(
-                label = "$count",
+                label = badgeLabel,
                 containerColor = if (hasItems) ext.tint else ext.tint.copy(alpha = 0.6f),
-                contentColor = if (hasItems) ext.ink else ext.secondaryInk
+                contentColor = if (hasItems && !isGuestLocked) ext.ink else ext.secondaryInk
             )
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -839,7 +922,11 @@ private fun TheoryDirectoryScreen(
     selectedLevel: Int?,
     activeCategory: TheoryCategory,
     language: NaadLanguage,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    onSelectNotation: (NotationSystem) -> Unit = {},
     strings: NaadStrings,
+    isGuest: Boolean,
+    onPromptSignIn: (String?) -> Unit,
     onBackToHub: () -> Unit,
     onSelectLevel: (Int?) -> Unit,
     onOpenItem: (CurriculumItemEntity) -> Unit
@@ -941,6 +1028,15 @@ private fun TheoryDirectoryScreen(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
+            if (isGuest) {
+                item(key = "theory_dir_guest_banner") {
+                    GuestDisclaimerBanner(
+                        language = language,
+                        compact = true,
+                        onSignUpClick = { onPromptSignIn(null) }
+                    )
+                }
+            }
             item {
                 val summaryText = if (isMr) {
                     if (selectedLevel != null) "${filteredItems.size} विषय · $pickerLabel पर्यंत"
@@ -952,7 +1048,7 @@ private fun TheoryDirectoryScreen(
                 Text(
                     text = summaryText,
                     style = MaterialTheme.typography.bodySmall,
-                    color = ext.secondaryInk,
+                    color = ext.onCanvasMuted,
                     modifier = Modifier.padding(horizontal = 2.dp)
                 )
             }
@@ -999,12 +1095,12 @@ private fun TheoryDirectoryScreen(
                                     text = sectionTitle,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = ext.ink
+                                    color = ext.onCanvas
                                 )
                                 StatusBadge(
                                     label = "${sectionItems.size}",
-                                    containerColor = ext.tint,
-                                    contentColor = ext.secondaryInk
+                                    containerColor = ext.canvasChipContainer,
+                                    contentColor = ext.canvasChipLabel
                                 )
                             }
 
@@ -1017,25 +1113,32 @@ private fun TheoryDirectoryScreen(
                                                 modifier = Modifier.padding(horizontal = 16.dp)
                                             )
                                         }
+                                        val isLocked = isGuest && item.levelOrder > 1
                                         when (item.subType) {
                                             "THAAT" -> {
-                                                val isExpanded = item.id in expandedThaatIds
+                                                val isExpanded = !isLocked && (item.id in expandedThaatIds)
                                                 CollapsibleThaatRow(
                                                     item = item,
                                                     levelName = theoryLevelName(item.levelOrder, orderedLevels, language),
                                                     language = language,
+                                                    notationSystem = notationSystem,
                                                     expanded = isExpanded,
+                                                    isLocked = isLocked,
                                                     onToggle = {
-                                                        expandedThaatIds = if (isExpanded) {
-                                                            expandedThaatIds - item.id
+                                                        if (isLocked) {
+                                                            onPromptSignIn(theoryCleanTitle(item, language))
                                                         } else {
-                                                            expandedThaatIds + item.id
+                                                            expandedThaatIds = if (isExpanded) {
+                                                                expandedThaatIds - item.id
+                                                            } else {
+                                                                expandedThaatIds + item.id
+                                                            }
                                                         }
                                                     }
                                                 )
                                             }
                                             "DEFINITION", "CONCEPT", "TAAL_INFO", "HISTORY" -> {
-                                                val isExpanded = item.id in expandedThaatIds
+                                                val isExpanded = !isLocked && (item.id in expandedThaatIds)
                                                 val prefix = when (item.subType) {
                                                     "CONCEPT" -> "concept"
                                                     "TAAL_INFO" -> "rhythm"
@@ -1047,12 +1150,17 @@ private fun TheoryDirectoryScreen(
                                                     levelName = theoryLevelName(item.levelOrder, orderedLevels, language),
                                                     language = language,
                                                     expanded = isExpanded,
+                                                    isLocked = isLocked,
                                                     testTagPrefix = prefix,
                                                     onToggle = {
-                                                        expandedThaatIds = if (isExpanded) {
-                                                            expandedThaatIds - item.id
+                                                        if (isLocked) {
+                                                            onPromptSignIn(theoryCleanTitle(item, language))
                                                         } else {
-                                                            expandedThaatIds + item.id
+                                                            expandedThaatIds = if (isExpanded) {
+                                                                expandedThaatIds - item.id
+                                                            } else {
+                                                                expandedThaatIds + item.id
+                                                            }
                                                         }
                                                     }
                                                 )
@@ -1062,6 +1170,7 @@ private fun TheoryDirectoryScreen(
                                                     item = item,
                                                     levelName = theoryLevelName(item.levelOrder, orderedLevels, language),
                                                     language = language,
+                                                    isLocked = isLocked,
                                                     onClick = { onOpenItem(item) }
                                                 )
                                             }
@@ -1084,6 +1193,7 @@ private fun TheoryDirectoryScreen(
             orderedLevels = orderedLevels,
             selectedLevel = selectedLevel,
             language = language,
+            isGuest = isGuest,
             onSelectLevel = onSelectLevel,
             onDismiss = { showLevelSheet = false }
         )
@@ -1095,14 +1205,19 @@ private fun TheoryTopicRow(
     item: CurriculumItemEntity,
     levelName: String,
     language: NaadLanguage,
+    isLocked: Boolean = false,
     onClick: () -> Unit
 ) {
     val ext = NaadTheme.colors
+    val isMr = language == NaadLanguage.MR
+    val cleanTitle = theoryCleanTitle(item, language)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
+            .then(if (isLocked) Modifier.background(ext.tint.copy(alpha = 0.5f)) else Modifier)
+            .alpha(if (isLocked) 0.58f else 1f)
             .padding(horizontal = 16.dp, vertical = 14.dp)
             .testTag("theory_row_${item.id}"),
         verticalAlignment = Alignment.CenterVertically,
@@ -1113,14 +1228,18 @@ private fun TheoryTopicRow(
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                text = theoryCleanTitle(item, language),
+                text = cleanTitle,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Medium,
                 color = ext.ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-            val subtitle = theorySubtitle(item, language)
+            val subtitle = if (isLocked) {
+                if (isMr) "साइन अप करा" else "Sign up to unlock"
+            } else {
+                theorySubtitle(item, language)
+            }
             if (subtitle.isNotBlank()) {
                 Text(
                     text = subtitle,
@@ -1138,10 +1257,10 @@ private fun TheoryTopicRow(
             contentColor = ext.secondaryInk
         )
         Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null,
+            imageVector = if (isLocked) Icons.Filled.Lock else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+            contentDescription = if (isLocked) "$cleanTitle locked. Sign up to unlock" else null,
             tint = ext.secondaryInk,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(if (isLocked) 18.dp else 20.dp)
         )
     }
 }
@@ -1152,12 +1271,15 @@ private fun CollapsibleThaatRow(
     item: CurriculumItemEntity,
     levelName: String,
     language: NaadLanguage,
+    notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     expanded: Boolean,
+    isLocked: Boolean = false,
     onToggle: () -> Unit
 ) {
     val ext = NaadTheme.colors
     val isMr = language == NaadLanguage.MR
     val info = remember(item, language) { parseThaatInfo(item, language) }
+    var previewNotation by remember(item.id, notationSystem) { mutableStateOf(notationSystem) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1165,6 +1287,8 @@ private fun CollapsibleThaatRow(
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
                 .clickable(onClick = onToggle)
+                .then(if (isLocked) Modifier.background(ext.tint.copy(alpha = 0.5f)) else Modifier)
+                .alpha(if (isLocked) 0.58f else 1f)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .testTag("thaat_row_${item.id}"),
             verticalAlignment = Alignment.CenterVertically,
@@ -1182,9 +1306,14 @@ private fun CollapsibleThaatRow(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (info.format.isNotBlank()) {
+                val sub = if (isLocked) {
+                    if (isMr) "साइन अप करा · ${info.format}" else "Sign up to unlock · ${info.format}"
+                } else {
+                    info.format
+                }
+                if (sub.isNotBlank()) {
                     Text(
-                        text = info.format,
+                        text = sub,
                         style = MaterialTheme.typography.bodySmall,
                         color = ext.secondaryInk,
                         maxLines = 2,
@@ -1199,19 +1328,23 @@ private fun CollapsibleThaatRow(
                 contentColor = if (expanded) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk
             )
             Icon(
-                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = if (expanded) {
-                    if (isMr) "लपवा" else "Collapse"
-                } else {
-                    if (isMr) "विस्तार करा" else "Expand"
+                imageVector = when {
+                    isLocked -> Icons.Filled.Lock
+                    expanded -> Icons.Filled.KeyboardArrowUp
+                    else -> Icons.Filled.KeyboardArrowDown
+                },
+                contentDescription = when {
+                    isLocked -> "${info.name} locked. Sign up to unlock"
+                    expanded -> if (isMr) "लपवा" else "Collapse"
+                    else -> if (isMr) "विस्तार करा" else "Expand"
                 },
                 tint = if (expanded) MaterialTheme.colorScheme.primary else ext.secondaryInk,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(if (isLocked) 18.dp else 20.dp)
             )
         }
 
         AnimatedVisibility(
-            visible = expanded,
+            visible = expanded && !isLocked,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
@@ -1232,12 +1365,30 @@ private fun CollapsibleThaatRow(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = if (isMr) "स्वर" else "Swaras",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.primary
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (isMr) "स्वर" else "Swaras",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            NotationViewButton(
+                                notationSystem = previewNotation,
+                                language = language,
+                                onToggle = {
+                                    previewNotation = if (previewNotation == NotationSystem.BHATKHANDE) {
+                                        NotationSystem.PALUSKAR
+                                    } else {
+                                        NotationSystem.BHATKHANDE
+                                    }
+                                },
+                                onCanvasStyle = false
+                            )
+                        }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -1249,7 +1400,8 @@ private fun CollapsibleThaatRow(
                                     swara = swara,
                                     language = language,
                                     color = ext.ink,
-                                    fontSize = MaterialTheme.typography.bodyLarge.fontSize
+                                    fontSize = MaterialTheme.typography.bodyLarge.fontSize,
+                                    notationSystem = previewNotation
                                 )
                                 if (idx < info.swaras.lastIndex) {
                                     Text(
@@ -1290,13 +1442,18 @@ private fun CollapsibleDefinitionRow(
     levelName: String,
     language: NaadLanguage,
     expanded: Boolean,
+    isLocked: Boolean = false,
     testTagPrefix: String = "definition",
     onToggle: () -> Unit
 ) {
     val ext = NaadTheme.colors
     val isMr = language == NaadLanguage.MR
     val termName = theoryCleanTitle(item, language)
-    val shortHint = theorySubtitle(item, language).takeIf { it.isNotBlank() && it != item.thaatOrGroup }.orEmpty()
+    val shortHint = if (isLocked) {
+        if (isMr) "साइन अप करा" else "Sign up to unlock"
+    } else {
+        theorySubtitle(item, language).takeIf { it.isNotBlank() && it != item.thaatOrGroup }.orEmpty()
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -1304,6 +1461,8 @@ private fun CollapsibleDefinitionRow(
                 .fillMaxWidth()
                 .minimumInteractiveComponentSize()
                 .clickable(onClick = onToggle)
+                .then(if (isLocked) Modifier.background(ext.tint.copy(alpha = 0.5f)) else Modifier)
+                .alpha(if (isLocked) 0.58f else 1f)
                 .padding(horizontal = 16.dp, vertical = 14.dp)
                 .testTag("${testTagPrefix}_row_${item.id}"),
             verticalAlignment = Alignment.CenterVertically,
@@ -1338,19 +1497,23 @@ private fun CollapsibleDefinitionRow(
                 contentColor = if (expanded) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk
             )
             Icon(
-                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = if (expanded) {
-                    if (isMr) "लपवा" else "Collapse"
-                } else {
-                    if (isMr) "विस्तार करा" else "Expand"
+                imageVector = when {
+                    isLocked -> Icons.Filled.Lock
+                    expanded -> Icons.Filled.KeyboardArrowUp
+                    else -> Icons.Filled.KeyboardArrowDown
+                },
+                contentDescription = when {
+                    isLocked -> "$termName locked. Sign up to unlock"
+                    expanded -> if (isMr) "लपवा" else "Collapse"
+                    else -> if (isMr) "विस्तार करा" else "Expand"
                 },
                 tint = if (expanded) MaterialTheme.colorScheme.primary else ext.secondaryInk,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier.size(if (isLocked) 18.dp else 20.dp)
             )
         }
 
         AnimatedVisibility(
-            visible = expanded,
+            visible = expanded && !isLocked,
             enter = expandVertically() + fadeIn(),
             exit = shrinkVertically() + fadeOut()
         ) {
@@ -1383,6 +1546,7 @@ private fun TheoryLevelOptionRow(
     title: String,
     count: Int,
     selected: Boolean,
+    isLocked: Boolean = false,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -1412,7 +1576,7 @@ private fun TheoryLevelOptionRow(
                     text = title,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    color = ext.ink
+                    color = if (isLocked) ext.secondaryInk else ext.ink
                 )
                 StatusBadge(
                     label = "$count",
@@ -1420,13 +1584,26 @@ private fun TheoryLevelOptionRow(
                     contentColor = ext.secondaryInk
                 )
             }
-            if (selected) {
-                Icon(
-                    imageVector = Icons.Filled.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp)
-                )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (isLocked) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = "Sign up to unlock level",
+                        tint = ext.secondaryInk,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
             }
         }
     }
