@@ -77,7 +77,7 @@ fun StudentDashboardScreen(
     val studentGroup = student?.groupName ?: ""
     val approvedCurriculum = state.studentApprovedCurriculum
 
-    val raagCount = approvedCurriculum.count { it.pillar == "RAAG" }
+    val raagCount = approvedCurriculum.count { it.pillar == "RAAG" && it.subType != "BANDISH" }
     val theoryCount = approvedCurriculum.count { it.pillar == "THEORY" }
     val taalCount = approvedCurriculum.count { it.pillar == "TAALS" }
     val pendingHwCount = state.homework.count { it.studentId == studentId && it.status == "ASSIGNED" }

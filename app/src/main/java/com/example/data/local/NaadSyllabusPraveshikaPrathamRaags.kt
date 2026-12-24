@@ -25,7 +25,7 @@ internal object NaadSyllabusPraveshikaPrathamRaags {
             bandishTaal = "Teental (16 Matras · Madhyalaya)",
             bandishLyricsDevanagari = "स्थायी: ए री आली पिया बिन, सखी कल ना परत मोहे घरी पल छिन।\nअंतरा: जबसे पिया परदेस गमन किन्हो, रतियाँ कटत मोरी तारे गिन गिन।",
             bandishLyricsRoman = "Sthayi: E ri aali piya bin, sakhi kal na parat mohe ghari pal chhin.\nAntara: Jabse piya pardes gaman kinho, ratiyan katat mori taare gin gin.",
-            sharingTier = "OFFICIAL",
+            sharingTier = "TO_BE_VERIFIED",
             contentVersion = 2
         )
     )

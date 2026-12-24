@@ -532,7 +532,10 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                         strings = strings,
                                         onOpenHomeworkReview = { activeTeacherTab = TeacherTab.HOMEWORK },
                                         onOpenStudents = { activeTeacherTab = TeacherTab.STUDENTS },
-                                        onOpenRiyaazMgmt = { activeTeacherTab = TeacherTab.RIYAAZ }
+                                        onOpenRiyaazMgmt = { activeTeacherTab = TeacherTab.RIYAAZ },
+                                        onVerifyCurriculumItem = { item ->
+                                            viewModel.verifyCurriculumItem(item)
+                                        }
                                     )
                                 }
                                 TeacherTab.STUDENTS -> {
@@ -642,6 +645,9 @@ fun NaadAppShell(viewModel: NaadViewModel) {
                                 onSaveCurriculumItem = { viewModel.saveAdminCurriculumItem(it) },
                                 onSetItemStatus = { item, status ->
                                     viewModel.setCurriculumItemStatus(item, status)
+                                },
+                                onVerifyItem = { item ->
+                                    viewModel.verifyCurriculumItem(item)
                                 },
                                 onSaveServerConfig = { announcement, featuredRaagId, examTerm, defaultTonic ->
                                     viewModel.saveServerAppConfig(

@@ -76,6 +76,7 @@ fun AdminWorkspaceScreen(
     sharedCloudStatus: SharedCloudStatus,
     onSaveCurriculumItem: (CurriculumItemEntity) -> Unit,
     onSetItemStatus: (CurriculumItemEntity, String) -> Unit,
+    onVerifyItem: (CurriculumItemEntity) -> Unit,
     onSaveServerConfig: (announcement: String, featuredRaagId: String, activeExamTerm: String, defaultSaTonic: String) -> Unit,
     onReviewPublicSubmission: (PublicSubmissionEntity, Boolean, String) -> Unit,
     modifier: Modifier = Modifier
@@ -726,6 +727,14 @@ fun AdminWorkspaceScreen(
                                             contentColor = MaterialTheme.colorScheme.onErrorContainer
                                         )
                                     }
+                                    if (item.pillar == "RAAG") {
+                                        val isVerified = item.sharingTier == "PUBLIC_APPROVED"
+                                        StatusBadge(
+                                            label = if (isVerified) "Verified" else "To be verified",
+                                            containerColor = if (isVerified) ext.sageContainer else ext.saffronContainer,
+                                            contentColor = if (isVerified) ext.sageLogged else ext.saffronToday
+                                        )
+                                    }
                                 }
                                 Text(item.sourceId, style = MaterialTheme.typography.labelSmall, color = ext.secondaryInk)
                             }
@@ -756,6 +765,17 @@ fun AdminWorkspaceScreen(
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(if (isHidden) "Restore" else "Hide")
+                                }
+                                if (item.pillar == "RAAG" && item.sharingTier == "TO_BE_VERIFIED") {
+                                    OutlinedButton(
+                                        onClick = { onVerifyItem(item) },
+                                        modifier = Modifier.testTag("admin_verify_${item.id}"),
+                                        border = BorderStroke(1.dp, ext.hairline)
+                                    ) {
+                                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Verified")
+                                    }
                                 }
                             }
                         }

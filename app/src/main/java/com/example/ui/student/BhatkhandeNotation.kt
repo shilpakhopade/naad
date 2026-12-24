@@ -376,6 +376,7 @@ private fun parseSwaraAtom(raw: String): BhatkhandeSwara {
         "N" -> BhatkhandeSwara("नि", "Ni")
         // Mandra saptak (lower octave — dot below)
         "P." -> BhatkhandeSwara("प", "Pa", octave = -1)
+        "R." -> BhatkhandeSwara("रे", "Re", octave = -1)
         "d." -> BhatkhandeSwara("ध", "Dha", isKomal = true, octave = -1)
         "D." -> BhatkhandeSwara("ध", "Dha", octave = -1)
         "n." -> BhatkhandeSwara("नि", "Ni", isKomal = true, octave = -1)
@@ -758,10 +759,10 @@ object BhatkhandeBandishCatalog {
                     )
                 )
             ),
-            lyricsDevanagari = "स्थायी: भूपाली गुनिजन गावत, वर्जित म नि सुहावत।\nअंतरा: ग ध वादी संवादी, कल्याण थाट से आवत।",
-            lyricsRoman = "Sthayi: Bhupali gunijan gaavat, varjit Ma Ni suhavat.\nAntara: Ga Dha vadi samvadi, Kalyan thaat se aavat.",
+            lyricsDevanagari = "स्थायी: भूपाली गुनिजन गावत, वर्जित म नि सुहावत।\nअंतरा: ग ध वादी संवादी, बिलावल थाट से आवत।",
+            lyricsRoman = "Sthayi: Bhupali gunijan gaavat, varjit Ma Ni suhavat.\nAntara: Ga Dha vadi samvadi, Bilawal thaat se aavat.",
             playTokens = NotationParser.parseSwaraTokens(
-                "ग|G|4|380;ग|G|4|360;रे|R|2|360;सा|S|0|420;ध़|D.|-3|380;सा|S|0|380;रे|R|2|380;ग|G|4|420;प|P|7|420;ग|G|4|380;रे|R|2|380;सा|S|0|560"
+                "ग|G|4|400;रे|R|2|380;प|P|7|440;ग|G|4|420;प|P|7|440;ग|G|4|420;रे|R|2|380;ग|G|4|420;रे|R|2|380;सा|S|0|480;ध़|D.|-3|420;सा|S|0|650"
             ).ifEmpty { fallbackPlay }
         ),
         BandishComposition(
@@ -893,8 +894,8 @@ object BhatkhandeBandishCatalog {
                     )
                 )
             ),
-            lyricsDevanagari = "स्थायी: दुर्गा गुनिजन गावत, ग नि वर्जित सुहावत।\nअंतरा: म सा वादी संवादी, बिलावल थाट से आवत।",
-            lyricsRoman = "Sthayi: Durga gunijan gaavat, Ga Ni varjit suhavat.\nAntara: Ma Sa vadi samvadi, Bilawal thaat se aavat.",
+            lyricsDevanagari = "स्थायी: दुर्गा गुनिजन गावत, ग नि वर्जित सुहावत।\nअंतरा: ध रे वादी संवादी, बिलावल थाट से आवत।",
+            lyricsRoman = "Sthayi: Durga gunijan gaavat, Ga Ni varjit suhavat.\nAntara: Dha Re vadi samvadi, Bilawal thaat se aavat.",
             playTokens = fallbackPlay
         )
     )
@@ -1294,9 +1295,11 @@ fun buildBandishesForRaag(
     val result = mutableListOf<BandishComposition>()
     val curated = BhatkhandeBandishCatalog.curatedForRaag(raag.id, fallbackPlay)
 
-    if (curated.isNotEmpty() && raag.contentSource == "SEED") {
+    if (extraBandishItems.isEmpty() && curated.isNotEmpty() && raag.contentSource == "SEED") {
         result.addAll(curated)
-    } else if (raag.bandishTitle.isNotBlank()) {
+    } else if (raag.bandishTitle.isNotBlank() &&
+        (extraBandishItems.isEmpty() || raag.sharingTier == "PUBLIC_APPROVED")
+    ) {
         val cleanTitle = raag.bandishTitle
             .substringAfter("Bandish:")
             .substringAfter("Lakshangeet:")
@@ -1330,12 +1333,22 @@ fun buildBandishesForRaag(
 
     extraBandishItems.forEach { item ->
         val extraPlay = NotationParser.parseSwaraTokens(item.arohTokens).ifEmpty { fallbackPlay }
+        val formEn = when {
+            item.bandishTitle.contains("Sargam Geet", ignoreCase = true) -> "Sargam Geet"
+            item.bandishTitle.contains("Tarana", ignoreCase = true) -> "Tarana"
+            else -> "Bandish"
+        }
+        val formMr = when (formEn) {
+            "Sargam Geet" -> "सरगम गीत"
+            "Tarana" -> "तराणा"
+            else -> "बंदिश"
+        }
         result.add(
             BandishComposition(
                 id = item.id,
                 title = item.bandishTitle.ifBlank { item.titleEn },
-                formEn = "Bandish",
-                formMr = "बंदिश",
+                formEn = formEn,
+                formMr = formMr,
                 taal = item.bandishTaal,
                 laya = "",
                 lyricsDevanagari = item.bandishLyricsDevanagari.ifBlank { item.bodyMr },

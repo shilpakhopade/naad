@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.example.audio.PlaybackState
 import com.example.audio.RecordingState
 import com.example.data.local.AudioRecordingEntity
+import com.example.data.local.CurriculumItemEntity
 import com.example.data.local.HomeworkEntity
 import com.example.data.local.RiyaazLogEntity
 import com.example.data.local.RoleDraftEntity
@@ -63,6 +64,7 @@ import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.MicRecorderControls
 import com.example.ui.components.StatusBadge
+import com.example.ui.components.localizedTitle
 import com.example.ui.components.naadCanvasFilterChipBorder
 import com.example.ui.components.naadCanvasFilterChipColors
 import com.example.ui.localization.NaadStrings
@@ -75,12 +77,16 @@ fun TeacherDashboardScreen(
     onOpenHomeworkReview: () -> Unit,
     onOpenStudents: () -> Unit,
     onOpenRiyaazMgmt: () -> Unit,
+    onVerifyCurriculumItem: (CurriculumItemEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
     val awaitingReview = state.homework.filter { it.status == "SUBMITTED" }
     val flaggedLogs = state.riyaazLogs.filter { it.flaggedForAttention }
     val levelRequests = state.students.filter { it.levelRequestStatus == "PENDING" }
+    val pendingCompositions = state.allCurriculum.filter {
+        it.pillar == "RAAG" && it.sharingTier == "TO_BE_VERIFIED" && it.contentStatus == "ACTIVE"
+    }
 
     LazyColumn(
         modifier = modifier
@@ -139,6 +145,35 @@ fun TeacherDashboardScreen(
                     }
                     OutlinedButton(onClick = onOpenRiyaazMgmt, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, ext.hairline)) {
                         Text("Manage Weekly Riyaaz Schedules")
+                    }
+                }
+            }
+        }
+
+        if (pendingCompositions.isNotEmpty()) {
+            item { Text("Raag Compositions To Be Verified", style = MaterialTheme.typography.titleSmall, color = ext.onCanvas) }
+            items(pendingCompositions, key = { it.id }) { item ->
+                ManuscriptCard {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(item.localizedTitle(state.prefs.language), style = MaterialTheme.typography.titleSmall, color = ext.ink)
+                            Text("Raag · ${item.levelOrder}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                        }
+                        OutlinedButton(
+                            onClick = { onVerifyCurriculumItem(item) },
+                            modifier = Modifier.testTag("teacher_verify_${item.id}"),
+                            border = BorderStroke(1.dp, ext.hairline)
+                        ) {
+                            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Verified")
+                        }
                     }
                 }
             }

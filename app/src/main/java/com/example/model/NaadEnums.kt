@@ -42,6 +42,7 @@ enum class HomeworkStatus {
 
 enum class SharingTier {
     OFFICIAL,
+    TO_BE_VERIFIED,
     ONLY_ME,
     GROUP,
     PUBLIC_PENDING,
