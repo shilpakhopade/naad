@@ -991,6 +991,9 @@ fun NaadAppShell(
                                         onSetItemStatus = { item, status ->
                                             viewModel.setCurriculumItemStatus(item, status)
                                         },
+                                        onVerifyItem = { item ->
+                                            viewModel.verifyCurriculumItem(item)
+                                        },
                                         onSaveServerConfig = { announcement, featuredRaagId, examTerm, defaultTonic ->
                                             viewModel.saveServerAppConfig(
                                                 announcement = announcement,

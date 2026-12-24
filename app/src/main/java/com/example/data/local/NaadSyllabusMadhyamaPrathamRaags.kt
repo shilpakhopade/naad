@@ -25,7 +25,7 @@ internal object NaadSyllabusMadhyamaPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: बाजे रे मुरलिया बाजे, मधुबन में श्याम की।\nअंतरा: सुनत ही मोरी सुध बुध खोई, धुन ऐसी प्यारी।",
             bandishLyricsRoman = "Sthayi: Baje re muraliya baje, Madhuban mein Shyam ki.\nAntara: Sunat hi mori sudh budh khoi, dhun aisi pyaari.",
-            sharingTier = "OFFICIAL",
+            sharingTier = "TO_BE_VERIFIED",
             contentVersion = 1
         ),
         CurriculumItemEntity(
@@ -51,7 +51,7 @@ internal object NaadSyllabusMadhyamaPrathamRaags {
             bandishTaal = "Teental / Dhamaar (14 Matras)",
             bandishLyricsDevanagari = "तराना: तदरे दानि तूम तन देरे ना, यलली यललूम तन देरे ना।",
             bandishLyricsRoman = "Tarana: Tadare daani toom tana dere na, yalali yalaloom tana dere na.",
-            sharingTier = "OFFICIAL",
+            sharingTier = "TO_BE_VERIFIED",
             contentVersion = 2
         ),
         CurriculumItemEntity(
@@ -77,7 +77,7 @@ internal object NaadSyllabusMadhyamaPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: चमेली फूली चंपा बेला, महक उठी फुलवारी।\nअंतरा: सखी सब मिल गूँथे हार, श्याम गले डारन को।",
             bandishLyricsRoman = "Sthayi: Chameli phuli champa bela, mahak uthi phulwaari.\nAntara: Sakhi sab mil goonthe haar, Shyam gale daaran ko.",
-            sharingTier = "OFFICIAL",
+            sharingTier = "TO_BE_VERIFIED",
             contentVersion = 1
         ),
         CurriculumItemEntity(
@@ -103,7 +103,7 @@ internal object NaadSyllabusMadhyamaPrathamRaags {
             bandishTaal = "Teental (16 Matras · Drut)",
             bandishLyricsDevanagari = "स्थायी: कलिंगड़ा मन भावत, प सा वादी संवादी गावत।\nअंतरा: कोमल रे ध चपल चाल से, भोर पहर सुहावत।",
             bandishLyricsRoman = "Sthayi: Kalingada man bhavat, Pa Sa vadi samvadi gaavat.\nAntara: Komal Re Dha chapal chaal se, bhor pahar suhavat.",
-            sharingTier = "OFFICIAL",
+            sharingTier = "TO_BE_VERIFIED",
             contentVersion = 1
         ),
         CurriculumItemEntity(
@@ -129,7 +129,7 @@ internal object NaadSyllabusMadhyamaPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: मनवा कैसे धीर धरूँ, बिन दरशन चैन न पाऊँ।\nअंतरा: सांझ भई अब आवो प्यारे, बाट निहारत नैना।",
             bandishLyricsRoman = "Sthayi: Manva kaise dheer dharun, bin darshan chain na paaun.\nAntara: Saanjh bhai ab aavo pyaare, baat niharat naina.",
-            sharingTier = "OFFICIAL",
+            sharingTier = "TO_BE_VERIFIED",
             contentVersion = 1
         ),
         CurriculumItemEntity(
@@ -155,7 +155,7 @@ internal object NaadSyllabusMadhyamaPrathamRaags {
             bandishTaal = "Teental (16 Matras · Drut)",
             bandishLyricsDevanagari = "स्थायी: काहे करत मोसे बरजोरी, छाँड़ो डगर मोरी कान्हा।\nअंतरा: सखियाँ देखत हँसेंगी सारी, जाने दो मोहे घर।",
             bandishLyricsRoman = "Sthayi: Kahe karat mose barjori, chhaando dagar mori Kanha.\nAntara: Sakhiyan dekhat hansengi saari, jaane do mohe ghar.",
-            sharingTier = "OFFICIAL",
+            sharingTier = "TO_BE_VERIFIED",
             contentVersion = 1
         ),
         CurriculumItemEntity(
@@ -181,7 +181,7 @@ internal object NaadSyllabusMadhyamaPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: हूँ तो तोरे गुन गावत, ध ग वादी संवादी सोहत।\nअंतरा: प्रातः समय म नि वर्जित, बिलावल थाट सुहावत।",
             bandishLyricsRoman = "Sthayi: Hoon to tore gun gaavat, Dha Ga vadi samvadi sohat.\nAntara: Praatah samay Ma Ni varjit, Bilawal thaat suhavat.",
-            sharingTier = "OFFICIAL",
+            sharingTier = "TO_BE_VERIFIED",
             contentVersion = 1
         )
     )

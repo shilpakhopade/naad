@@ -491,5 +491,3 @@ test("User onboarding & role safety: non-admins cannot self-assign ADMIN role; v
   );
 });
 
-
-

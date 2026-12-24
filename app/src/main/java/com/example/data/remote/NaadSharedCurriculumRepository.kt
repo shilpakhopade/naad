@@ -151,7 +151,7 @@ class NaadSharedCurriculumRepository(private val db: FirebaseFirestore) {
                 it in setOf("RAAG", "THEORY", "TAALS", "CHARTS", "QUIZZES")
             } ?: "THEORY"
             val safeTier = item.sharingTier.takeIf {
-                it in setOf("OFFICIAL", "GROUP", "PUBLIC_APPROVED")
+                it in setOf("OFFICIAL", "TO_BE_VERIFIED", "GROUP", "PUBLIC_APPROVED")
             } ?: "OFFICIAL"
             val safeRole = item.createdByRole.takeIf {
                 it in setOf("ADMIN", "TEACHER")

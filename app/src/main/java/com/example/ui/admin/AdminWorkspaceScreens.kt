@@ -109,6 +109,7 @@ fun AdminWorkspaceScreen(
     sharedCloudStatus: SharedCloudStatus,
     onSaveCurriculumItem: (CurriculumItemEntity) -> Unit,
     onSetItemStatus: (CurriculumItemEntity, String) -> Unit,
+    onVerifyItem: (CurriculumItemEntity) -> Unit = {},
     onSaveServerConfig: (announcement: String, featuredRaagId: String, activeExamTerm: String, defaultSaTonic: String) -> Unit,
     onReviewPublicSubmission: (PublicSubmissionEntity, Boolean, String) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier

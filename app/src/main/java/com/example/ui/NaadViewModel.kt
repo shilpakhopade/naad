@@ -135,7 +135,17 @@ data class NaadAppState(
             return allCurriculum.filter {
                 it.levelOrder <= maxLvl &&
                     it.contentStatus == "ACTIVE" &&
-                    (it.sharingTier == "OFFICIAL" || it.sharingTier == "GROUP" || it.sharingTier == "PUBLIC_APPROVED")
+                    if (it.pillar == "RAAG") {
+                        it.sharingTier == "PUBLIC_APPROVED" ||
+                            (it.subType == "RAAG_COMPLETE" && allCurriculum.any { composition ->
+                                composition.subType == "BANDISH" &&
+                                    composition.contentStatus == "ACTIVE" &&
+                                    composition.sharingTier == "PUBLIC_APPROVED" &&
+                                    composition.sourceId.startsWith("${it.id}:")
+                            })
+                    } else {
+                        it.sharingTier == "OFFICIAL" || it.sharingTier == "GROUP" || it.sharingTier == "PUBLIC_APPROVED"
+                    }
             }
         }
 
@@ -1213,6 +1223,16 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         val safeStatus = newStatus.takeIf { it in setOf("ACTIVE", "HIDDEN", "DELETED") } ?: return
         val updated = item.copy(
             contentStatus = safeStatus,
+            contentVersion = item.contentVersion + 1,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        saveAdminCurriculumItem(updated)
+    }
+
+    fun verifyCurriculumItem(item: CurriculumItemEntity) {
+        val updated = item.copy(
+            sharingTier = "PUBLIC_APPROVED",
+            contentStatus = "ACTIVE",
             contentVersion = item.contentVersion + 1,
             updatedAtMs = System.currentTimeMillis()
         )

@@ -6,14 +6,12 @@ enum class UserRole(val labelEn: String, val labelMr: String) {
     PARENT("Parent (Read-Only)", "पालक (केवळ वाचन)"),
     ADMIN("Curriculum Admin", "अभ्यासक्रम प्रशासक")
 }
-
 enum class NaadThemePalette(val labelEn: String, val labelMr: String) {
     ROYAL_PURPLE_GOLD("Royal Purple & Gold", "राजेशाही जांभळा आणि सोनेरी"),
     ARCHIVAL_SINDOOR("Peacock Teal & Sunburst", "मोरपंखी आणि सोनपिवळा"),
     RAGA_DAWN("Morning Saffron & Sky", "केशरी आणि आकाश"),
     INDIGO_BRASS("Royal Blue & Marigold", "राजेशाही निळा आणि झेंडू")
 }
-
 enum class NaadLanguage(val code: String, val shortLabel: String, val nativeLabel: String) {
     EN("EN", "EN", "English"),
     MR("MR", "मराठी", "मराठी");
@@ -42,6 +40,7 @@ enum class HomeworkStatus {
 
 enum class SharingTier {
     OFFICIAL,
+    TO_BE_VERIFIED,
     ONLY_ME,
     GROUP,
     PUBLIC_PENDING,
@@ -117,4 +116,3 @@ enum class NotationSystem(
             entries.firstOrNull { it.name.equals(raw?.trim(), ignoreCase = true) } ?: BHATKHANDE
     }
 }
-

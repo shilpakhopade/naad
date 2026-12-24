@@ -1446,11 +1446,18 @@ fun buildBandishesForRaag(
     }
     val curated = BhatkhandeBandishCatalog.curatedForRaag(raag.id, fallbackPlay)
 
-    if (savedFromJson.isNotEmpty()) {
+    if (savedFromJson.isNotEmpty() &&
+        (extraBandishItems.isEmpty() || raag.sharingTier == "PUBLIC_APPROVED")
+    ) {
         result.addAll(savedFromJson)
-    } else if (curated.isNotEmpty() && raag.contentSource == "SEED") {
+    } else if (extraBandishItems.isEmpty() &&
+        curated.isNotEmpty() &&
+        raag.contentSource == "SEED"
+    ) {
         result.addAll(curated)
-    } else if (raag.bandishTitle.isNotBlank()) {
+    } else if (raag.bandishTitle.isNotBlank() &&
+        (extraBandishItems.isEmpty() || raag.sharingTier == "PUBLIC_APPROVED")
+    ) {
         val cleanTitle = raag.bandishTitle
             .substringAfter("Bandish:")
             .substringAfter("Sargamgeet:")

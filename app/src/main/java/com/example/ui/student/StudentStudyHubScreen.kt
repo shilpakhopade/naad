@@ -260,7 +260,7 @@ fun StudentStudyHubScreen(
                                 }
                                 StatusBadge(
                                     label = when (activePillar) {
-                                        StudyPillar.RAAG -> "${curriculum.count { it.pillar == "RAAG" }}"
+                                        StudyPillar.RAAG -> "${curriculum.count { it.pillar == "RAAG" && it.subType != "BANDISH" }}"
                                         StudyPillar.THEORY -> "${curriculum.count { it.pillar == "THEORY" }}"
                                         StudyPillar.TAALS -> "${curriculum.count { it.pillar == "TAALS" }}"
                                         StudyPillar.CHARTS -> "${curriculum.count { it.pillar == "CHARTS" }}"
@@ -330,7 +330,7 @@ private fun StudyTopicGridView(
     onSelectPillar: (StudyPillar) -> Unit
 ) {
     val ext = NaadTheme.colors
-    val raagCount = curriculum.count { it.pillar == "RAAG" }
+    val raagCount = curriculum.count { it.pillar == "RAAG" && it.subType != "BANDISH" }
     val theoryCount = curriculum.count { it.pillar == "THEORY" }
     val taalCount = curriculum.count { it.pillar == "TAALS" }
     val chartCount = curriculum.count { it.pillar == "CHARTS" }

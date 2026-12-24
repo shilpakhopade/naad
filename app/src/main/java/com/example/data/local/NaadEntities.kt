@@ -41,7 +41,7 @@ data class CurriculumItemEntity(
     val bandishLyricsRoman: String = "",
     val taalBolGrid: String = "",
     val taalBeatsPerCycle: Int = 0,
-    val sharingTier: String = "OFFICIAL", // OFFICIAL, ONLY_ME, GROUP, PUBLIC_PENDING, PUBLIC_APPROVED
+    val sharingTier: String = "OFFICIAL", // OFFICIAL, TO_BE_VERIFIED, ONLY_ME, GROUP, PUBLIC_PENDING, PUBLIC_APPROVED
     val createdByRole: String = "ADMIN",
     val studentNote: String = "",
     val contentSource: String = "SEED", // SEED, CLOUD, LOCAL_ADMIN
