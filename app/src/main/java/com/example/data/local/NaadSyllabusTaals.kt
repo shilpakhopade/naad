@@ -29,24 +29,44 @@ internal object NaadSyllabusTaals {
             contentVersion = 2
         ),
         CurriculumItemEntity(
-            id = "taal_keherwa_l1",
+            id = "taal_keherwa_madhya_8_l1",
             levelOrder = 1,
             pillar = "TAALS",
             subType = "TAAL_BOL",
-            raagOrTopic = "Keherwa",
-            thaatOrGroup = "8 Matras · 2 Vibhags (4-4)",
-            sourceId = "ABGMV-L1-TL03",
-            sourceCitation = "ABGMV Prarambhik Syllabus · Keherwa (8 Matras)",
-            titleEn = "Keherwa — 8 Matras",
-            titleHi = "कहरवा — ८ मात्रा, २ विभाग (४-४)",
-            titleMr = "कहरवा — ८ मात्रा, २ विभाग (४-४)",
-            bodyEn = "8 Matras | 2 Vibhags of 4 matras | Taali on 1 (Sam) | Khaali on 5. Foundational 8-beat cycle for folk, bhajans, and semi-classical music.",
-            bodyHi = "८ मात्रा | ४-४ मात्राओं के २ विभाग | ताली १ (सम) पर | खाली ५ पर। सुगम संगीत व भजनों का प्रमुख ताल।",
-            bodyMr = "८ मात्रा | ४-४ मात्रांचे २ विभाग | टाळी १ (सम) वर | खाली ५ वर. सुगम संगीत व भजनांसाठी प्रमुख.",
+            raagOrTopic = "Keherwa Madhya",
+            thaatOrGroup = "8 Matras · 4 Vibhags (2-2-2-2)",
+            sourceId = "ABGMV-L1-TL03A",
+            sourceCitation = "ABGMV Prarambhik Syllabus · Keherwa Madhya (8 Matras)",
+            titleEn = "Keherwa Madhya — 8 Matras",
+            titleHi = "कहरवा मध्य — ८ मात्रा, ४ विभाग (२-२-२-२)",
+            titleMr = "कहरवा मध्य — ८ मात्रा, ४ विभाग (२-२-२-२)",
+            bodyEn = "8 Matras | 4 Vibhags of 2 matras | Theka: Dha Dhin Na Ti Na Na Dhi Na | Sam on 1, Taali on 1, 3, 7, Khaali on 5.",
+            bodyHi = "८ मात्रा | २-२ मात्राओं के ४ विभाग | ठेका: धा दि ना ती ना ना धी ना | सम १ पर, ताली १, ३, ७ पर, खाली ५ पर।",
+            bodyMr = "८ मात्रा | २-२ मात्रांचे ४ विभाग | ठेका: धा दि ना ती ना ना धि ना | सम १ वर, टाळी १, ३, ७ वर, खाली ५ वर.",
             taalBeatsPerCycle = 8,
-            taalBolGrid = "1|धा|Dha|X|SAM;2|गे|Ge||BEAT;3|ना|Na||BEAT;4|ती|Ti||BEAT;5|ना|Na|0|KHAALI;6|क|Ka||BEAT;7|धी|Dhi||BEAT;8|ना|Na||BEAT",
+            taalBolGrid = "1|धा|Dha|X|SAM;2|दि|Di||BEAT;3|ना|Na|2|TAALI;4|ती|Ti||BEAT;5|ना|Na|0|KHAALI;6|ना|Na||BEAT;7|धी|Dhi|3|TAALI;8|ना|Na||BEAT",
             sharingTier = "OFFICIAL",
-            contentVersion = 2
+            contentVersion = 3
+        ),
+        CurriculumItemEntity(
+            id = "taal_keherwa_madhya_4_l1",
+            levelOrder = 1,
+            pillar = "TAALS",
+            subType = "TAAL_BOL",
+            raagOrTopic = "Keherwa Madhya (4 Matras)",
+            thaatOrGroup = "4 Matras · 2 Vibhags (2-2)",
+            sourceId = "ABGMV-L1-TL03B",
+            sourceCitation = "ABGMV Prarambhik Syllabus · Keherwa Madhya (4 Matras)",
+            titleEn = "Keherwa Madhya — 4 Matras",
+            titleHi = "कहरवा मध्य — ४ मात्रा, २ विभाग (२-२)",
+            titleMr = "कहरवा मध्य — ४ मात्रा, २ विभाग (२-२)",
+            bodyEn = "4 Matras | 2 Vibhags of 2 matras | Theka: Dha Ge | Na Ti | Naka | Dhin | Sam on 1, Khaali on 3.",
+            bodyHi = "४ मात्रा | २-२ मात्राओं के २ विभाग | ठेका: धा गे | ना ति | नका | धिन | सम १ पर, खाली ३ पर।",
+            bodyMr = "४ मात्रा | २-२ मात्रांचे २ विभाग | ठेका: धा गे | ना ति | नका | धिन | सम १ वर, खाली ३ वर.",
+            taalBeatsPerCycle = 4,
+            taalBolGrid = "1|धागे|Dha Ge|X|SAM;2|नति|Na Ti||BEAT;3|नका|Na Ka|0|KHAALI;4|धिन|Dhin||BEAT",
+            sharingTier = "OFFICIAL",
+            contentVersion = 1
         ),
 
         // === LEVEL 2: PRAVESHIKA PRATHAM ===
@@ -84,13 +104,13 @@ internal object NaadSyllabusTaals {
             titleEn = "Dhumali — 8 Matras",
             titleHi = "धुमाली — ८ मात्रा, ४ विभाग",
             titleMr = "धुमाली — ८ मात्रा, ४ विभाग",
-            bodyEn = "8 Matras | 4 Vibhags of 2 matras | Taali on 1 (Sam), 3, 7 | Khaali on 5. Lively light-classical & folk variant of Keherwa.",
-            bodyHi = "८ मात्रा | २-२ मात्राओं के ४ विभाग | ताली १ (सम), ३, ७ पर | खाली ५ पर।",
-            bodyMr = "८ मात्रा | २-२ मात्रांचे ४ विभाग | टाळी १ (सम), ३, ७ वर | खाली ५ वर.",
+            bodyEn = "8 Matras | 4 Vibhags of 2 matras | Bol: Dhin Dhin Dha Tin | Trak Dhin Dhage Trak | Taali on 1 (Sam), 3, 7 | Khaali on 5.",
+            bodyHi = "८ मात्रा | २-२ मात्राओं के ४ विभाग | बोल: धिं धिं धा तिं | त्रक धिं धगे त्रक | ताली १ (सम), ३, ७ पर | खाली ५ पर।",
+            bodyMr = "८ मात्रा | २-२ मात्रांचे ४ विभाग | बोल: धिं धिं धा तिं | त्रक धिं धगे त्रक | टाळी १ (सम), ३, ७ वर | खाली ५ वर.",
             taalBeatsPerCycle = 8,
-            taalBolGrid = "1|धिं|Dhin|X|SAM;2|धिं|Dhin||BEAT;3|धा|Dha|2|TAALI;4|तिं|Tin||BEAT;5|तक|Tak|0|KHAALI;6|धिं|Dhin||BEAT;7|धा|Dha|3|TAALI;8|गे|Ge||BEAT",
+            taalBolGrid = "1|धिं|Dhin|X|SAM;2|धिं|Dhin||BEAT;3|धा|Dha|2|TAALI;4|तिं|Tin||BEAT;5|त्रक|Trak|0|KHAALI;6|धिं|Dhin||BEAT;7|धगे|Dhage|3|TAALI;8|त्रक|Trak||BEAT",
             sharingTier = "OFFICIAL",
-            contentVersion = 2
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "taal_bhajani_l3",
@@ -166,13 +186,13 @@ internal object NaadSyllabusTaals {
             titleEn = "Dhamaar — 14 Matras",
             titleHi = "धमार — १४ मात्रा, ४ विभाग (५-२-३-४)",
             titleMr = "धमार — १४ मात्रा, ४ विभाग (५-२-३-४)",
-            bodyEn = "14 Matras | 4 Vibhags (5-2-3-4) | Taali on 1 (Sam), 6, 11 | Khaali on 8. Celebrated Pakhawaj taal for Hori/Dhamaar compositions.",
-            bodyHi = "१४ मात्रा | ४ विभाग (५-२-३-४) | ताली १ (सम), ६, ११ पर | खाली ८ पर। होरी व धमार गायकी का प्रमुख ताल।",
-            bodyMr = "१४ मात्रा | ४ विभाग (५-२-३-४) | टाळी १ (सम), ६, ११ वर | खाली ८ वर. होरी व धमार गायकीचा मुख्य ताल.",
+            bodyEn = "14 Matras | 4 Vibhags (5-2-3-4) | Bol: Ka Dhi Ta Dhi Ta Dha - | Ga - | Ti Ta Ti Ta Taa - | Taali on 1 (Sam), 6, 11 | Khaali on 8.",
+            bodyHi = "१४ मात्रा | ४ विभाग (५-२-३-४) | बोल: क धी ट धी ट धा — | ग — | ति ता ति ता ता — | ताली १ (सम), ६, ११ पर | खाली ८ पर।",
+            bodyMr = "१४ मात्रा | ४ विभाग (५-२-३-४) | बोल: क धी ट धी ट धा — | ग — | ति ता ति ता ता — | टाळी १ (सम), ६, ११ वर | खाली ८ वर.",
             taalBeatsPerCycle = 14,
-            taalBolGrid = "1|क|Ka|X|SAM;2|धी|Dhi||BEAT;3|ट|Ta||BEAT;4|धी|Dhi||BEAT;5|ट|Ta||BEAT;6|धा|Dha|2|TAALI;7|ऽ|—||BEAT;8|ग|Ga|0|KHAALI;9|दि|Di||BEAT;10|न|Na||BEAT;11|दि|Di|3|TAALI;12|न|Na||BEAT;13|ता|Ta||BEAT;14|ऽ|—||BEAT",
+            taalBolGrid = "1|क|Ka|X|SAM;2|धी|Dhi||BEAT;3|ट|Ta||BEAT;4|धी|Dhi||BEAT;5|ट|Ta||BEAT;6|धा|Dha|2|TAALI;7|ऽ|—||BEAT;8|ग|Ga|0|KHAALI;9|ति|Ti||BEAT;10|ता|Ta||BEAT;11|ति|Ti|3|TAALI;12|ता|Ta||BEAT;13|ता|Taa||BEAT;14|ऽ|—||BEAT",
             sharingTier = "OFFICIAL",
-            contentVersion = 2
+            contentVersion = 3
         ),
 
         // === LEVEL 5: MADHYAMA POORNA ===
@@ -217,6 +237,27 @@ internal object NaadSyllabusTaals {
             contentVersion = 2
         ),
 
+        CurriculumItemEntity(
+            id = "taal_punjabi_l5",
+            levelOrder = 5,
+            pillar = "TAALS",
+            subType = "TAAL_BOL",
+            raagOrTopic = "Punjabi",
+            thaatOrGroup = "16 Matras · 4 Vibhags (4-4-4-4)",
+            sourceId = "ABGMV-L5-TL03",
+            sourceCitation = "Tabla/Pakhawaj reference · Punjabi (16 Matras)",
+            titleEn = "Punjabi — 16 Matras",
+            titleHi = "पंजाबी — १६ मात्रा, ४ विभाग (४-४-४-४)",
+            titleMr = "पंजाबी — १६ मात्रा, ४ विभाग (४-४-४-४)",
+            bodyEn = "16 Matras | 4 Vibhags of 4 matras | Bol: Dha Dhin Ka Dha | Dha Dhin Ka Dha | Dha Tin Ka Ta | Ta Dhin Ka Dha | Sam on 1, Taali on 1, 5, 13, Khaali on 9.",
+            bodyHi = "१६ मात्रा | ४-४-४-४ के ४ विभाग | बोल: धा धिं क धा | धा धिं क धा | धा तिं क ता | ता धिं क धा | सम १ पर, ताली १, ५, १३ पर, खाली ९ पर।",
+            bodyMr = "१६ मात्रा | ४-४-४-४ चे ४ विभाग | बोल: धा धिं क धा | धा धिं क धा | धा तिं क ता | ता धिं क धा | सम १ वर, टाळी १, ५, १३ वर, खाली ९ वर.",
+            taalBeatsPerCycle = 16,
+            taalBolGrid = "1|धा|Dha|X|SAM;2|धिं|Dhin||BEAT;3|क|Ka||BEAT;4|धा|Dha||BEAT;5|धा|Dha|2|TAALI;6|धिं|Dhin||BEAT;7|क|Ka||BEAT;8|धा|Dha||BEAT;9|धा|Dha|0|KHAALI;10|तिं|Tin||BEAT;11|क|Ka||BEAT;12|ता|Ta||BEAT;13|ता|Ta|3|TAALI;14|धिं|Dhin||BEAT;15|क|Ka||BEAT;16|धा|Dha||BEAT",
+            sharingTier = "OFFICIAL",
+            contentVersion = 1
+        ),
+
         // === LEVEL 6: VISHARAD PRATHAM ===
         CurriculumItemEntity(
             id = "taal_aada_chautaal_l6",
@@ -241,13 +282,33 @@ internal object NaadSyllabusTaals {
 
         // === LEVEL 7: VISHARAD POORNA ===
         CurriculumItemEntity(
+            id = "taal_sultaal_l7",
+            levelOrder = 7,
+            pillar = "TAALS",
+            subType = "TAAL_BOL",
+            raagOrTopic = "Sultaal",
+            thaatOrGroup = "10 Matras · 5 Vibhags (2-2-2-2-2)",
+            sourceId = "ABGMV-L7-TL01",
+            sourceCitation = "Tabla/Pakhawaj reference · Sultaal (10 Matras)",
+            titleEn = "Sultaal — 10 Matras",
+            titleHi = "सुलताल — १० मात्रा, ५ विभाग (२-२-२-२-२)",
+            titleMr = "सुलताल — १० मात्रा, ५ विभाग (२-२-२-२-२)",
+            bodyEn = "10 Matras | 5 Vibhags of 2 matras | Bol: Dha Dha Din Ta | Kita Dha | Tita Kata | Gadi Gana | Sam on 1, Taali on 1, 5, 7, Khaali on 3, 9.",
+            bodyHi = "१० मात्रा | २-२-२-२-२ के ५ विभाग | बोल: धा धा दिन ता | किता धा | तिता कत | गदि गना | सम १ पर, ताली १, ५, ७ पर, खाली ३, ९ पर।",
+            bodyMr = "१० मात्रा | २-२-२-२-२ चे ५ विभाग | बोल: धा धा दिन ता | किता धा | तिता कत | गदि गना | सम १ वर, टाळी १, ५, ७ वर, खाली ३, ९ वर.",
+            taalBeatsPerCycle = 10,
+            taalBolGrid = "1|धा|Dha|X|SAM;2|धा|Dha||BEAT;3|दिन|Din|0|KHAALI;4|ता|Ta||BEAT;5|किता|Kita|2|TAALI;6|धा|Dha||BEAT;7|तिता|Tita|3|TAALI;8|कता|Kata||BEAT;9|गदि|Gadi|0|KHAALI;10|गना|Gana||BEAT",
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
+        ),
+        CurriculumItemEntity(
             id = "taal_tevra_l7",
             levelOrder = 7,
             pillar = "TAALS",
             subType = "TAAL_BOL",
             raagOrTopic = "Tevra",
             thaatOrGroup = "7 Matras · 3 Vibhags (3-2-2)",
-            sourceId = "ABGMV-L7-TL01",
+            sourceId = "ABGMV-L7-TL02",
             sourceCitation = "ABGMV Visharad Poorna · Tevra (7 Matras · Pakhawaj)",
             titleEn = "Tevra — 7 Matras",
             titleHi = "तीव्रा — ७ मात्रा, ३ विभाग (३-२-२)",
@@ -267,7 +328,7 @@ internal object NaadSyllabusTaals {
             subType = "TAAL_BOL",
             raagOrTopic = "Matta",
             thaatOrGroup = "9 Matras · 4 Vibhags (2-2-2-3)",
-            sourceId = "ABGMV-L7-TL02",
+            sourceId = "ABGMV-L7-TL03",
             sourceCitation = "ABGMV Visharad Poorna · Matta (9 Matras)",
             titleEn = "Matta — 9 Matras",
             titleHi = "मत्त — ९ मात्रा, ४ विभाग",
