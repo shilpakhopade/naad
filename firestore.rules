@@ -137,6 +137,37 @@ service cloud.firestore {
               data.updatedAt <= request.time;
     }
 
+    function isValidRelationship(data, relationshipId) {
+      return data.relationshipId is string &&
+             data.relationshipId == relationshipId &&
+             data.studentUid is string &&
+             data.studentUid.size() >= 1 &&
+             data.studentUid.size() <= 128 &&
+             data.relatedUid is string &&
+             data.relatedUid.size() >= 1 &&
+             data.relatedUid.size() <= 128 &&
+             data.relatedUid != data.studentUid &&
+             data.relatedRole in ['TEACHER', 'PARENT'] &&
+             data.status in ['PENDING', 'ACTIVE', 'REMOVED'] &&
+             data.initiatedByUid is string &&
+             data.initiatedByUid in [data.studentUid, data.relatedUid] &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isParticipant(data) {
+      return isSignedIn() &&
+             (request.auth.uid == data.studentUid || request.auth.uid == data.relatedUid);
+    }
+
+    function canAcceptRelationship(data) {
+      return isParticipant(data) &&
+             ((data.initiatedByUid == data.studentUid && request.auth.uid == data.relatedUid) ||
+              (data.initiatedByUid == data.relatedUid && request.auth.uid == data.studentUid));
+    }
+
     function isValidAppConfig(data) {
       return data.updatedByUid is string &&
              data.updatedByUid.size() >= 1 &&
@@ -176,6 +207,37 @@ service cloud.firestore {
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
+      match /relationships/{relationshipId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(relationshipId);
+        allow list: if isOwner(userId) && isValidId(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(relationshipId) &&
+                         incoming().relationshipId == relationshipId &&
+                         incoming().status == 'PENDING' &&
+                         incoming().initiatedByUid == request.auth.uid &&
+                         (userId == incoming().studentUid || userId == incoming().relatedUid) &&
+                         isValidRelationship(incoming(), relationshipId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(relationshipId) &&
+                         incoming().relationshipId == existing().relationshipId &&
+                         incoming().studentUid == existing().studentUid &&
+                         incoming().relatedUid == existing().relatedUid &&
+                         incoming().relatedRole == existing().relatedRole &&
+                         incoming().initiatedByUid == existing().initiatedByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidRelationship(incoming(), relationshipId) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                         ((existing().status == 'PENDING' && incoming().status == 'ACTIVE' && canAcceptRelationship(existing())) ||
+                          (existing().status == 'PENDING' && incoming().status == 'REMOVED' && isParticipant(existing())) ||
+                          (existing().status == 'ACTIVE' && incoming().status == 'REMOVED' && isParticipant(existing())));
+
+        allow delete: if false;
+      }
+
       match /backupRecords/{recordId} {
         allow get: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
         allow list: if isOwner(userId);
@@ -199,6 +261,36 @@ service cloud.firestore {
 
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(recordId);
       }
+    }
+
+    match /relationships/{relationshipId} {
+      allow get: if isValidId(relationshipId) && isParticipant(existing());
+      allow list: if false;
+
+      allow create: if isSignedIn() &&
+                       isValidId(relationshipId) &&
+                       incoming().status == 'PENDING' &&
+                       incoming().initiatedByUid == request.auth.uid &&
+                       (request.auth.uid == incoming().studentUid || request.auth.uid == incoming().relatedUid) &&
+                       incoming().keys().hasAll(['relationshipId', 'studentUid', 'relatedUid', 'relatedRole', 'status', 'initiatedByUid', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['relationshipId', 'studentUid', 'relatedUid', 'relatedRole', 'status', 'initiatedByUid', 'createdAt', 'updatedAt']) &&
+                       isValidRelationship(incoming(), relationshipId);
+
+      allow update: if isValidId(relationshipId) &&
+                       isParticipant(existing()) &&
+                       incoming().relationshipId == existing().relationshipId &&
+                       incoming().studentUid == existing().studentUid &&
+                       incoming().relatedUid == existing().relatedUid &&
+                       incoming().relatedRole == existing().relatedRole &&
+                       incoming().initiatedByUid == existing().initiatedByUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidRelationship(incoming(), relationshipId) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                       ((existing().status == 'PENDING' && incoming().status == 'ACTIVE' && canAcceptRelationship(existing())) ||
+                        (existing().status == 'PENDING' && incoming().status == 'REMOVED' && isParticipant(existing())) ||
+                        (existing().status == 'ACTIVE' && incoming().status == 'REMOVED' && isParticipant(existing())));
+
+      allow delete: if false;
     }
 
     match /sharedCurriculum/{itemId} {

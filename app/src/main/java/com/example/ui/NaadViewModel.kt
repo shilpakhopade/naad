@@ -19,6 +19,7 @@ import com.example.data.local.CurriculumItemEntity
 import com.example.data.local.HomeworkEntity
 import com.example.data.local.NaadDatabase
 import com.example.data.local.NaadPreferencesStore
+import com.example.BuildConfig
 import com.example.data.local.NaadUserPreferences
 import com.example.data.local.PublicSubmissionEntity
 import com.example.data.local.QuizAttemptEntity
@@ -28,6 +29,7 @@ import com.example.data.local.RoleDraftEntity
 import com.example.data.local.ServerAppConfig
 import com.example.data.local.StudentProfileEntity
 import com.example.data.remote.NaadAppConfigRepository
+import com.example.data.remote.NaadRelationshipRepository
 import com.example.data.remote.NaadCloudBackupRepository
 import com.example.data.remote.NaadSharedCurriculumRepository
 import com.example.data.remote.UserCloudProfile
@@ -178,7 +180,7 @@ data class NaadAppState(
 }
 
 const val STUDENT_MAX_ACTIVE_LEVEL_ORDER = 7 // Visharad Poorna
-private const val TEMP_DISABLE_AUTH_FOR_TESTING = true
+private val disableAuthForTesting = BuildConfig.DISABLE_AUTH_FOR_TESTING
 
 class NaadViewModel(application: Application) : AndroidViewModel(application) {
     private val db = NaadDatabase.getInstance(application)
@@ -187,13 +189,15 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     private val cloudBackupRepo = NaadCloudBackupRepository(application)
     private val sharedCurriculumRepo = NaadSharedCurriculumRepository(application)
     private val appConfigRepo = NaadAppConfigRepository(application)
+    private val relationshipRepo = NaadRelationshipRepository(application)
     private val repository = NaadRepository(
         db.naadDao(),
         prefsStore,
         quizAiService,
         cloudBackupRepo,
         sharedCurriculumRepo,
-        appConfigRepo
+        appConfigRepo,
+        relationshipRepo
     )
     val audioEngine = NaadAudioEngine(application)
 
@@ -300,7 +304,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         seedJob = viewModelScope.launch {
             repository.ensureSeeded()
         }
-        if (TEMP_DISABLE_AUTH_FOR_TESTING) {
+        if (disableAuthForTesting) {
             _isGuestSession.value = false
             _isFullAccessAdmin.value = true
             _authSessionState.value = AuthSessionState.Ready(
@@ -450,7 +454,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         if (_riyaazTimer.value.isRunning) {
             pauseRiyaazTimer()
         }
-        if (TEMP_DISABLE_AUTH_FOR_TESTING) {
+        if (disableAuthForTesting) {
             _statusBanner.value = "Authentication is temporarily disabled for emulator testing."
             return
         }
@@ -531,7 +535,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
 
     // AC-1: Multi-Role Isolation — pause active audio cleanly, preserve drafts per role
     fun switchWorkspace(newRole: UserRole) {
-        val isAdminAllowed = TEMP_DISABLE_AUTH_FOR_TESTING || Firebase.auth.currentUser.isVerifiedNaadAdmin()
+        val isAdminAllowed = disableAuthForTesting || Firebase.auth.currentUser.isVerifiedNaadAdmin()
         if (newRole == UserRole.ADMIN && !isAdminAllowed) {
             _statusBanner.value = "Admin role requires authorized admin access."
             return

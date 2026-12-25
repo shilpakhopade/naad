@@ -371,6 +371,58 @@ test("Server overrides & /appConfig/global: admin can manage versioned overrides
   );
 });
 
+test("Relationships: only participants can create, accept, read, or remove a mapping", async () => {
+  const created = new Date(Date.now() - 10000);
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const outsiderDb = testEnv.authenticatedContext("outsider_789").firestore();
+  const relationshipId = "relationship_alice_bob";
+  const payload = {
+    relationshipId,
+    studentUid: ALICE_UID,
+    relatedUid: BOB_UID,
+    relatedRole: "TEACHER",
+    status: "PENDING",
+    initiatedByUid: ALICE_UID,
+    createdAt: created,
+    updatedAt: created,
+  };
+
+  await assertSucceeds(aliceDb.collection("relationships").doc(relationshipId).set(payload));
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("relationships").doc(relationshipId).set(payload)
+  );
+  await assertSucceeds(
+    bobDb.collection("users").doc(BOB_UID).collection("relationships").doc(relationshipId).set(payload)
+  );
+
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("relationships").get());
+  await assertSucceeds(bobDb.collection("users").doc(BOB_UID).collection("relationships").get());
+  await assertFails(outsiderDb.collection("users").doc(ALICE_UID).collection("relationships").get());
+  await assertFails(aliceDb.collection("relationships").get());
+
+  await assertSucceeds(
+    bobDb.collection("relationships").doc(relationshipId).update({
+      status: "ACTIVE",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  await assertFails(
+    outsiderDb.collection("relationships").doc(relationshipId).update({
+      status: "REMOVED",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("relationships").doc(relationshipId).update({
+      status: "REMOVED",
+      updatedAt: new Date(Date.now() - 100),
+    })
+  );
+});
+
 test("User onboarding & role safety: non-admins cannot self-assign ADMIN role; verified admin can", async () => {
   const created = new Date(Date.now() - 10000);
   const studentDb = testEnv

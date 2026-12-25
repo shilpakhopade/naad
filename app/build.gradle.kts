@@ -8,11 +8,17 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val disableAuthForTesting = providers.gradleProperty("naad.disableAuthForTesting")
+  .orElse("true")
+  .get()
+  .toBoolean()
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
+    buildConfigField("boolean", "DISABLE_AUTH_FOR_TESTING", disableAuthForTesting.toString())
     applicationId = "com.aistudio.naadgurukul.xvkqrm"
     minSdk = 24
     targetSdk = 37

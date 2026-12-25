@@ -21,7 +21,10 @@ import com.example.data.local.StudentProfileEntity
 import com.example.data.remote.NaadAppConfigRepository
 import com.example.data.remote.NaadCloudBackupRepository
 import com.example.data.remote.NaadSharedCurriculumRepository
+import com.example.data.remote.NaadRelationshipRepository
+import com.example.data.remote.RelationshipRole
 import com.example.data.remote.RestoredBackupData
+import com.example.data.remote.UserRelationship
 import com.example.data.remote.UserCloudProfile
 import com.example.model.NaadLanguage
 import com.example.model.NaadThemePalette
@@ -41,7 +44,8 @@ class NaadRepository(
     private val quizAiService: NaadQuizAiService,
     private val cloudBackupRepo: NaadCloudBackupRepository,
     private val sharedCurriculumRepo: NaadSharedCurriculumRepository,
-    private val appConfigRepo: NaadAppConfigRepository
+    private val appConfigRepo: NaadAppConfigRepository,
+    private val relationshipRepo: NaadRelationshipRepository
 ) {
     val preferences: Flow<NaadUserPreferences> = prefsStore.preferences
     val levels: Flow<List<AbgmvLevelEntity>> = dao.observeLevels()
@@ -123,6 +127,27 @@ class NaadRepository(
     }
 
     suspend fun setActiveRole(role: UserRole) = prefsStore.setActiveRole(role)
+
+    suspend fun createRelationshipInvitation(
+        studentUid: String,
+        relatedUid: String,
+        relatedRole: RelationshipRole,
+        initiatedByUid: String
+    ): Result<UserRelationship> = relationshipRepo.createInvitation(
+        studentUid,
+        relatedUid,
+        relatedRole,
+        initiatedByUid
+    )
+
+    suspend fun acceptRelationshipInvitation(relationshipId: String): Result<UserRelationship> =
+        relationshipRepo.acceptInvitation(relationshipId)
+
+    suspend fun removeRelationship(relationshipId: String): Result<UserRelationship> =
+        relationshipRepo.removeRelationship(relationshipId)
+
+    suspend fun getRelationships(uid: String): Result<List<UserRelationship>> =
+        relationshipRepo.getRelationships(uid)
     suspend fun setRegisteredRole(role: UserRole) = prefsStore.setRegisteredRole(role)
     suspend fun setThemePalette(palette: NaadThemePalette) = prefsStore.setThemePalette(palette)
     suspend fun setLanguage(language: NaadLanguage) = prefsStore.setLanguage(language)
