@@ -18,9 +18,9 @@ object NaadSeedData {
             nameEn = "Praveshika Pratham (Level 2)",
             nameHi = "प्रवेशिका प्रथम (स्तर २)",
             nameMr = "प्रवेशिका प्रथम (स्तर २)",
-            summaryEn = "Komal & Teevra swara mastery, Raag Yaman (plus all Prarambhik Raags), Teental & Rupak.",
-            summaryHi = "कोमल व तीव्र स्वर भेद, राग यमन (तथा प्रारंभिक के सभी राग), तीनताल और रूपक।",
-            summaryMr = "कोमल व तीव्र स्वरभेद, राग यमन (आणि प्रारंभिक मधील सर्व राग), तीनताल आणि रूपक."
+            summaryEn = "Komal & Teevra swara mastery, Raag Yaman (plus all Prarambhik Raags), Teental & Ektal.",
+            summaryHi = "कोमल व तीव्र स्वर भेद, राग यमन (तथा प्रारंभिक के सभी राग), तीनताल और एकताल।",
+            summaryMr = "कोमल व तीव्र स्वरभेद, राग यमन (आणि प्रारंभिक मधील सर्व राग), तीनताल आणि एकताल."
         ),
         AbgmvLevelEntity(
             levelOrder = 3,
@@ -164,13 +164,13 @@ object NaadSeedData {
         // === PILLAR 3: TAALS ===
         CurriculumItemEntity(
             id = "taal_ektal_l3",
-            levelOrder = 3,
+            levelOrder = 2,
             pillar = "TAALS",
             subType = "TAAL_BOL",
             raagOrTopic = "Ektal",
             thaatOrGroup = "12 Matras · 6 Vibhags",
-            sourceId = "ABGMV-L3-TL01",
-            sourceCitation = "ABGMV Praveshika Poorna · Ektal (12 Matras · Chautaal Ang)",
+            sourceId = "ABGMV-L2-TL01",
+            sourceCitation = "ABGMV Praveshika Pratham · Ektal (12 Matras · Chautaal Ang)",
             titleEn = "Ektal — 12 Matras",
             titleHi = "एकताल — १२ मात्रा, ६ विभाग",
             titleMr = "एकताल — १२ मात्रा, ६ विभाग",
@@ -179,7 +179,8 @@ object NaadSeedData {
             bodyMr = "१२ मात्रा | २-२ मात्रांचे ६ विभाग | टाळी १ (सम), ५, ९, ११ वर | खाली ३, ७ वर. विलंबित व द्रुत ख्यालासाठी प्रमुख.",
             taalBeatsPerCycle = 12,
             taalBolGrid = "1|धिं|Dhin|X|SAM;2|धिं|Dhin||BEAT;3|धागे|Dhage|0|KHAALI;4|तिरकिट|Tirakit||BEAT;5|तू|Tu|2|TAALI;6|ना|Na||BEAT;7|क|Kat|0|KHAALI;8|ता|Ta||BEAT;9|धागे|Dhage|3|TAALI;10|तिरकिट|Tirakit||BEAT;11|धी|Dhi|4|TAALI;12|ना|Na||BEAT",
-            sharingTier = "OFFICIAL"
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "taal_teental_l1",
@@ -221,13 +222,13 @@ object NaadSeedData {
         ),
         CurriculumItemEntity(
             id = "taal_rupak_l2",
-            levelOrder = 2,
+            levelOrder = 3,
             pillar = "TAALS",
             subType = "TAAL_BOL",
             raagOrTopic = "Rupak",
             thaatOrGroup = "7 Matras · 3 Vibhags (3-2-2)",
-            sourceId = "ABGMV-L2-TL01",
-            sourceCitation = "ABGMV Praveshika Pratham · Rupak (7 Matras)",
+            sourceId = "ABGMV-L3-TL01",
+            sourceCitation = "ABGMV Praveshika Poorna · Rupak (7 Matras)",
             titleEn = "Rupak — 7 Matras",
             titleHi = "रूपक — ७ मात्रा, ३-२-२ विभाग",
             titleMr = "रूपक — ७ मात्रा, ३-२-२ विभाग",
@@ -237,7 +238,7 @@ object NaadSeedData {
             taalBeatsPerCycle = 7,
             taalBolGrid = "1|तिं|Tin|0|KHAALI;2|तिं|Tin||BEAT;3|ना|Na||BEAT;4|धी|Dhi|2|TAALI;5|ना|Na||BEAT;6|धी|Dhi|3|TAALI;7|ना|Na||BEAT",
             sharingTier = "OFFICIAL",
-            contentVersion = 2
+            contentVersion = 3
         ),
 
         // === PILLAR 4: CHARTS & MEMORY AIDS ===

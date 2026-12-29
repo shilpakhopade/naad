@@ -53,20 +53,20 @@ internal object NaadSyllabusTaals {
             levelOrder = 1,
             pillar = "TAALS",
             subType = "TAAL_BOL",
-            raagOrTopic = "Keherwa Madhya (4 Matras)",
+            raagOrTopic = "Keherwa Druta",
             thaatOrGroup = "4 Matras · 2 Vibhags (2-2)",
             sourceId = "ABGMV-L1-TL03B",
-            sourceCitation = "ABGMV Prarambhik Syllabus · Keherwa Madhya (4 Matras)",
-            titleEn = "Keherwa Madhya — 4 Matras",
-            titleHi = "कहरवा मध्य — ४ मात्रा, २ विभाग (२-२)",
-            titleMr = "कहरवा मध्य — ४ मात्रा, २ विभाग (२-२)",
+            sourceCitation = "ABGMV Prarambhik Syllabus · Keherwa Druta (4 Matras)",
+            titleEn = "Keherwa Druta — 4 Matras",
+            titleHi = "कहरवा द्रुत — ४ मात्रा, २ विभाग (२-२)",
+            titleMr = "कहरवा द्रुत — ४ मात्रा, २ विभाग (२-२)",
             bodyEn = "4 Matras | 2 Vibhags of 2 matras | Theka: Dha Ge | Na Ti | Naka | Dhin | Sam on 1, Khaali on 3.",
             bodyHi = "४ मात्रा | २-२ मात्राओं के २ विभाग | ठेका: धा गे | ना ति | नका | धिन | सम १ पर, खाली ३ पर।",
             bodyMr = "४ मात्रा | २-२ मात्रांचे २ विभाग | ठेका: धा गे | ना ति | नका | धिन | सम १ वर, खाली ३ वर.",
             taalBeatsPerCycle = 4,
             taalBolGrid = "1|धागे|Dha Ge|X|SAM;2|नति|Na Ti||BEAT;3|नका|Na Ka|0|KHAALI;4|धिन|Dhin||BEAT",
             sharingTier = "OFFICIAL",
-            contentVersion = 1
+            contentVersion = 2
         ),
 
         // === LEVEL 2: PRAVESHIKA PRATHAM ===
@@ -327,19 +327,19 @@ internal object NaadSyllabusTaals {
             pillar = "TAALS",
             subType = "TAAL_BOL",
             raagOrTopic = "Matta",
-            thaatOrGroup = "9 Matras · 4 Vibhags (2-2-2-3)",
+            thaatOrGroup = "9 Matras · 3 Vibhags (4-2-3)",
             sourceId = "ABGMV-L7-TL03",
             sourceCitation = "ABGMV Visharad Poorna · Matta (9 Matras)",
             titleEn = "Matta — 9 Matras",
-            titleHi = "मत्त — ९ मात्रा, ४ विभाग",
-            titleMr = "मत्त — ९ मात्रा, ४ विभाग",
-            bodyEn = "9 Matras | 4 Vibhags (2-2-2-3) | Taali on 1 (Sam), 3, 7 | Khaali on 5. Rare asymmetrical concert cycle for Visharad Poorna mastery.",
-            bodyHi = "९ मात्रा | ४ विभाग (२-२-२-३) | ताली १ (सम), ३, ७ पर | खाली ५ पर। विशारद पूर्ण का विशिष्ट विषम ताल।",
-            bodyMr = "९ मात्रा | ४ विभाग (२-२-२-३) | टाळी १ (सम), ३, ७ वर | खाली ५ वर. विशारद पूर्णचा विशिष्ट ताल.",
+            titleHi = "मत्त — ९ मात्रा, ३ विभाग (४-२-३)",
+            titleMr = "मत्त — ९ मात्रा, ३ विभाग (४-२-३)",
+            bodyEn = "9 Matras | 3 Vibhags (4-2-3) | Taali on 1 (Sam), 5 | Khaali on 7. Theka: Dha Tirakita Dhin Na | Tu Na | Kat Ta Dha.",
+            bodyHi = "९ मात्रा | ३ विभाग (४-२-३) | ताली १ (सम), ५ पर | खाली ७ पर। ठेका: धा तिरकिट धिं ना | तू ना | कत ता धा।",
+            bodyMr = "९ मात्रा | ३ विभाग (४-२-३) | टाळी १ (सम), ५ वर | खाली ७ वर. ठेका: धा तिरकिट धिं ना | तू ना | कत ता धा.",
             taalBeatsPerCycle = 9,
-            taalBolGrid = "1|धा|Dha|X|SAM;2|गे|Ge||BEAT;3|तिट|Tit|2|TAALI;4|कत|Kat||BEAT;5|धी|Dhi|0|KHAALI;6|ना|Na||BEAT;7|धी|Dhi|3|TAALI;8|ना|Na||BEAT;9|ना|Na||BEAT",
+            taalBolGrid = "1|धा|Dha|X|SAM;2|तिरकिट|Tirakita||BEAT;3|धिं|Dhin||BEAT;4|ना|Na||BEAT;5|तू|Tu|2|TAALI;6|ना|Na||BEAT;7|कत|Kat|0|KHAALI;8|ता|Ta||BEAT;9|धा|Dha||BEAT",
             sharingTier = "OFFICIAL",
-            contentVersion = 2
+            contentVersion = 3
         )
     )
 }

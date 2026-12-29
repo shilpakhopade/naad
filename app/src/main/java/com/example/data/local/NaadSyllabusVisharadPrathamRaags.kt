@@ -25,8 +25,8 @@ internal object NaadSyllabusVisharadPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: बिजुरी चमके बरसे मेहरा, मियाँ मल्हार गरजे गगन।",
             bandishLyricsRoman = "Sthayi: Bijuri chamake barse mehra, Miyan Malhar garaje gagan.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_multani_l6",
@@ -51,8 +51,8 @@ internal object NaadSyllabusVisharadPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: गोकुल गाँव का छोरा, मोरी गगरिया फोरे।",
             bandishLyricsRoman = "Sthayi: Gokul gaon ka chhora, mori gagariya phore.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_maru_bihag_l5",
@@ -77,8 +77,8 @@ internal object NaadSyllabusVisharadPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: रसिया हो ना जा, अब घर आओ प्यारे।\nअंतरा: मारू बिहाग गावत सब, निस दिन तुमरे ध्यान।",
             bandishLyricsRoman = "Sthayi: Rasiya ho na jaa, ab ghar aao pyaare.\nAntara: Maru Bihag gaavat sab, nis din tumre dhyaan.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 2
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_shuddha_kalyan_l6",
@@ -103,9 +103,9 @@ internal object NaadSyllabusVisharadPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: शुभ कल्याण दिन आया, मन मंदिर सुर छाया।\nअंतरा: सा रे ग प ध, अवरोह में मधुर म ग रे सा।",
             bandishLyricsRoman = "Sthayi: Shubh Kalyan din aaya, man mandir sur chhaaya.\nAntara: Sa Re Ga Pa Dha, avroh mein madhur Ma Ga Re Sa.",
-            sharingTier = "TO_BE_VERIFIED",
+            sharingTier = "OFFICIAL",
             contentStatus = "HIDDEN",
-            contentVersion = 1
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_darbari_kanada_l7",
@@ -130,8 +130,8 @@ internal object NaadSyllabusVisharadPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: किन बैरनियन कान भरी, दरबारी गंभीर सुहावे।",
             bandishLyricsRoman = "Sthayi: Kin bairaniyan kaan bhari, Darbari gambhir suhaave.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 2
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_bahar_l7",
@@ -156,8 +156,8 @@ internal object NaadSyllabusVisharadPrathamRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: कलियन संग करत रंगरलियाँ, बहार आई उपवन में।",
             bandishLyricsRoman = "Sthayi: Kaliyan sang karat rangraliyaan, Bahar aayi upvan mein.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 2
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         )
     )
 }

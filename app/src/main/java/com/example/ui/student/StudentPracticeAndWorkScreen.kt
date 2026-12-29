@@ -572,7 +572,11 @@ fun StudentRiyaazScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isPlayingRec) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                        contentDescription = if (isPlayingRec) "Stop playback" else "Play recording",
+                                        contentDescription = if (isPlayingRec) {
+                                            if (isMr) "प्लेबॅक थांबवा" else "Stop playback"
+                                        } else {
+                                            if (isMr) "रेकॉर्डिंग ऐका" else "Play recording"
+                                        },
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                 }
@@ -592,7 +596,7 @@ fun StudentRiyaazScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Filled.Close,
-                                        contentDescription = "Remove recording",
+                                        contentDescription = if (isMr) "रेकॉर्डिंग काढा" else "Remove recording",
                                         tint = ext.secondaryInk
                                     )
                                 }
@@ -810,7 +814,7 @@ fun StudentHomeworkScreen(
                                 Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = Icons.Filled.Lock,
-                                        contentDescription = "Locked",
+                                        contentDescription = if (isMr) "कुलूपबंद" else "Locked",
                                         tint = ext.secondaryInk,
                                         modifier = Modifier.size(20.dp)
                                     )

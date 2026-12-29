@@ -78,12 +78,14 @@ import com.example.R
 import com.example.auth.onGoogleSignInClicked
 import com.example.data.local.CurriculumItemEntity
 import com.example.data.local.PublicSubmissionEntity
+import com.example.model.NaadLanguage
 import com.example.model.SaTonic
 import com.example.ui.NaadAppState
 import com.example.ui.SharedCloudStatus
 import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.StatusBadge
+import com.example.ui.components.localizedBody
 import com.example.ui.components.localizedName
 import com.example.ui.components.localizedTitle
 import com.example.ui.localization.NaadStrings
@@ -115,6 +117,8 @@ fun AdminWorkspaceScreen(
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
+    val language = state.prefs.language
+    val isMr = language == NaadLanguage.MR
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -166,15 +170,15 @@ fun AdminWorkspaceScreen(
             listOf(
                 AdminLibraryTile(
                     pillar = "RAAG",
-                    title = "Raags",
-                    countLabel = "$raagCount editable",
+                    title = AdminRaagOptions.pillarLabel("RAAG", language),
+                    countLabel = if (isMr) "$raagCount संपादनयोग्य" else "$raagCount editable",
                     iconRes = R.drawable.img_home_raags,
                     testTag = "admin_library_tile_raag"
                 ),
                 AdminLibraryTile(
                     pillar = "TAALS",
-                    title = "Taals",
-                    countLabel = "$taalCount editable",
+                    title = AdminRaagOptions.pillarLabel("TAALS", language),
+                    countLabel = if (isMr) "$taalCount संपादनयोग्य" else "$taalCount editable",
                     iconRes = R.drawable.img_home_taals,
                     testTag = "admin_library_tile_taals"
                 )
@@ -182,15 +186,15 @@ fun AdminWorkspaceScreen(
             listOf(
                 AdminLibraryTile(
                     pillar = "THEORY",
-                    title = "Theory",
-                    countLabel = "$theoryCount editable",
+                    title = AdminRaagOptions.pillarLabel("THEORY", language),
+                    countLabel = if (isMr) "$theoryCount संपादनयोग्य" else "$theoryCount editable",
                     iconRes = R.drawable.img_home_theory,
                     testTag = "admin_library_tile_theory"
                 ),
                 AdminLibraryTile(
                     pillar = "CHARTS",
-                    title = "Charts",
-                    countLabel = "$chartCount editable",
+                    title = AdminRaagOptions.pillarLabel("CHARTS", language),
+                    countLabel = if (isMr) "$chartCount संपादनयोग्य" else "$chartCount editable",
                     iconRes = R.drawable.img_home_quizzes,
                     testTag = "admin_library_tile_charts"
                 )
@@ -240,9 +244,9 @@ fun AdminWorkspaceScreen(
                             )
                             Text(
                                 text = if (isSignedIn) {
-                                    "Curriculum Library · Live synced"
+                                    if (isMr) "${strings.adminContentTitle} · थेट सिंक सुरू" else "${strings.adminContentTitle} · Live synced"
                                 } else {
-                                    "Curriculum Library · Local mode"
+                                    if (isMr) "${strings.adminContentTitle} · स्थानिक मोड" else "${strings.adminContentTitle} · Local mode"
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.Medium,
@@ -276,12 +280,12 @@ fun AdminWorkspaceScreen(
                                 if (isSigningIn) {
                                     CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 } else {
-                                    Text("Sign in")
+                                    Text(if (isMr) "साइन इन" else "Sign in")
                                 }
                             }
                         } else {
                             StatusBadge(
-                                label = "${sharedCloudStatus.syncedCount} synced",
+                                label = if (isMr) "${sharedCloudStatus.syncedCount} सिंक झाले" else "${sharedCloudStatus.syncedCount} synced",
                                 containerColor = ext.sageContainer,
                                 contentColor = ext.sageLogged
                             )
@@ -359,8 +363,8 @@ fun AdminWorkspaceScreen(
                     allItems.filter { it.pillar == "RAAG" && it.contentStatus == "ACTIVE" }
                 }
                 ExpandableSectionCard(
-                    title = "App Settings",
-                    summary = "Banner, featured Raag, exam term & default Sa",
+                    title = if (isMr) "ॲप सेटिंग्ज" else "App Settings",
+                    summary = if (isMr) "सूचना फलक, विशेष राग, परीक्षा सत्र व मूळ सा" else "Banner, featured Raag, exam term & default Sa",
                     expanded = configExpanded,
                     onToggle = { configExpanded = !configExpanded },
                     leadingIcon = Icons.Filled.Tune
@@ -370,17 +374,21 @@ fun AdminWorkspaceScreen(
                             value = cfgAnnouncement,
                             onValueChange = { cfgAnnouncement = it },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Announcement Banner (blank = hidden)") },
+                            label = {
+                                Text(
+                                    if (isMr) "सूचना फलक (रिकामे = लपवलेले)" else "Announcement Banner (blank = hidden)"
+                                )
+                            },
                             minLines = 2
                         )
                         OutlinedTextField(
                             value = cfgExamTerm,
                             onValueChange = { cfgExamTerm = it },
                             modifier = Modifier.fillMaxWidth(),
-                            label = { Text("Active Exam Term") },
+                            label = { Text(if (isMr) "सक्रिय परीक्षा सत्र" else "Active Exam Term") },
                             singleLine = true
                         )
-                        Text("Featured Raag", style = MaterialTheme.typography.labelLarge, color = ext.ink)
+                        Text(if (isMr) "विशेष राग" else "Featured Raag", style = MaterialTheme.typography.labelLarge, color = ext.ink)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -388,17 +396,25 @@ fun AdminWorkspaceScreen(
                             FilterChip(
                                 selected = cfgFeaturedRaagId.isBlank(),
                                 onClick = { cfgFeaturedRaagId = "" },
-                                label = { Text("None") }
+                                label = { Text(if (isMr) "काही नाही" else "None") }
                             )
                             activeRaags.forEach { raag ->
                                 FilterChip(
                                     selected = cfgFeaturedRaagId == raag.id,
                                     onClick = { cfgFeaturedRaagId = raag.id },
-                                    label = { Text(raag.raagOrTopic.ifBlank { raag.titleEn }) }
+                                    label = {
+                                        Text(
+                                            if (isMr) {
+                                                raag.localizedTitle(language).substringBefore("—").trim()
+                                            } else {
+                                                raag.raagOrTopic.ifBlank { raag.titleEn }
+                                            }
+                                        )
+                                    }
                                 )
                             }
                         }
-                        Text("Default Sa Tonic", style = MaterialTheme.typography.labelLarge, color = ext.ink)
+                        Text(if (isMr) "मूळ सा स्वर (श्रुती)" else "Default Sa Tonic", style = MaterialTheme.typography.labelLarge, color = ext.ink)
                         Row(
                             modifier = Modifier.horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -420,7 +436,13 @@ fun AdminWorkspaceScreen(
                                 .fillMaxWidth()
                                 .testTag("admin_save_server_config_button")
                         ) {
-                            Text(if (isSignedIn) "Publish App Settings" else "Save Locally")
+                            Text(
+                                if (isSignedIn) {
+                                    if (isMr) "ॲप सेटिंग्ज प्रकाशित करा" else "Publish App Settings"
+                                } else {
+                                    if (isMr) "स्थानिक पातळीवर जतन करा" else "Save Locally"
+                                }
+                            )
                         }
                     }
                 }
@@ -429,13 +451,7 @@ fun AdminWorkspaceScreen(
     } else {
         // Inside selected Pillar: clean collapsible ABGMV Levels (L1 expanded by default)
         val pillar = activePillar!!
-        val pillarTitle = when (pillar) {
-            "RAAG" -> "Raags"
-            "TAALS" -> "Taals"
-            "THEORY" -> "Theory"
-            "CHARTS" -> "Charts"
-            else -> pillar
-        }
+        val pillarTitle = AdminRaagOptions.pillarLabel(pillar, language)
         val itemsForPillar = remember(allItems, pillar) {
             allItems.filter { it.pillar == pillar }
         }
@@ -461,7 +477,7 @@ fun AdminWorkspaceScreen(
                     IconButton(onClick = { activePillar = null }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to library",
+                            contentDescription = if (isMr) "ग्रंथालयाकडे परत" else "Back to library",
                             tint = ext.onCanvas
                         )
                     }
@@ -487,11 +503,18 @@ fun AdminWorkspaceScreen(
                                 sourceId = "ABGMV-L1-CUSTOM",
                                 sourceCitation = "Official ABGMV Admin Curriculum",
                                 titleEn = "New Raag",
-                                titleHi = "New Raag",
-                                titleMr = "New Raag",
+                                titleHi = "नवीन राग",
+                                titleMr = "नवीन राग",
                                 bodyEn = "Thaat: Bilawal | Vadi: Sa | Samvadi: Pa | Jaati: Sampoorna–Sampoorna | Time: Morning (1st Prahar).",
                                 bodyHi = "",
-                                bodyMr = "",
+                                bodyMr = buildRaagBodyMr(
+                                    thaat = "Bilawal Thaat",
+                                    vadi = "Sa",
+                                    samvadi = "Pa",
+                                    jaati = "Sampoorna–Sampoorna",
+                                    time = "Morning (1st Prahar)",
+                                    extraNotes = ""
+                                ),
                                 sharingTier = "OFFICIAL",
                                 createdByRole = "ADMIN",
                                 contentVersion = 0
@@ -507,7 +530,7 @@ fun AdminWorkspaceScreen(
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("Add")
+                    Text(if (isMr) "जोडा" else "Add")
                 }
             }
 
@@ -542,7 +565,10 @@ fun AdminWorkspaceScreen(
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = "L${level.levelOrder}: ${level.localizedName(state.prefs.language).substringBefore(" (")}",
+                                    text = run {
+                                        val prefix = if (isMr) "स्तर ${com.example.ui.student.toDevanagariDigits(level.levelOrder.toString())}" else "L${level.levelOrder}"
+                                        "$prefix: ${level.localizedName(state.prefs.language).substringBefore(" (")}"
+                                    },
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.SemiBold,
                                     color = ext.onCanvas,
@@ -557,7 +583,11 @@ fun AdminWorkspaceScreen(
                             }
                             Icon(
                                 imageVector = Icons.Filled.KeyboardArrowDown,
-                                contentDescription = if (isExpanded) "Collapse" else "Expand",
+                                contentDescription = if (isExpanded) {
+                                    if (isMr) "बंद करा" else "Collapse"
+                                } else {
+                                    if (isMr) "उघडा" else "Expand"
+                                },
                                 tint = ext.onCanvas,
                                 modifier = Modifier
                                     .size(22.dp)
@@ -578,7 +608,11 @@ fun AdminWorkspaceScreen(
                             ) {
                                 if (levelItems.isEmpty()) {
                                     Text(
-                                        text = "No $pillarTitle in this level yet.",
+                                        text = if (isMr) {
+                                            "या स्तरावर अद्याप कोणतेही $pillarTitle उपलब्ध नाहीत."
+                                        } else {
+                                            "No $pillarTitle in this level yet."
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ext.onCanvasMuted,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 8.dp)
@@ -588,9 +622,18 @@ fun AdminWorkspaceScreen(
                                         val isHidden = item.contentStatus != "ACTIVE"
                                         val summaryLine = if (item.pillar == "RAAG") {
                                             val meta = parseRaagMetadata(item.bodyEn, item.thaatOrGroup)
-                                            "${meta.thaat} · ${meta.vadi}/${meta.samvadi} · ${meta.jaati}"
+                                            "${AdminRaagOptions.thaatLabel(meta.thaat, language)} · ${AdminRaagOptions.vadiLabel(meta.vadi, language)}/${AdminRaagOptions.vadiLabel(meta.samvadi, language)} · ${AdminRaagOptions.jaatiLabel(meta.jaati, language)}"
                                         } else {
-                                            item.bodyEn.lineSequence().firstOrNull().orEmpty()
+                                            item.localizedBody(language).lineSequence().firstOrNull().orEmpty()
+                                        }
+                                        val itemDisplayTitle = if (item.pillar == "RAAG") {
+                                            if (isMr) {
+                                                item.localizedTitle(language).substringBefore("—").trim()
+                                            } else {
+                                                item.raagOrTopic.ifBlank { item.localizedTitle(language) }
+                                            }
+                                        } else {
+                                            item.localizedTitle(language)
                                         }
                                         ManuscriptCard {
                                             Row(
@@ -613,11 +656,7 @@ fun AdminWorkspaceScreen(
                                                     verticalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
                                                     Text(
-                                                        text = if (item.pillar == "RAAG") {
-                                                            item.raagOrTopic.ifBlank { item.localizedTitle(state.prefs.language) }
-                                                        } else {
-                                                            item.localizedTitle(state.prefs.language)
-                                                        },
+                                                        text = itemDisplayTitle,
                                                         style = MaterialTheme.typography.titleSmall,
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = ext.ink,
@@ -639,7 +678,7 @@ fun AdminWorkspaceScreen(
                                                         )
                                                         if (isHidden) {
                                                             StatusBadge(
-                                                                label = "HIDDEN",
+                                                                label = if (isMr) "लपवलेले" else "HIDDEN",
                                                                 containerColor = MaterialTheme.colorScheme.errorContainer,
                                                                 contentColor = MaterialTheme.colorScheme.onErrorContainer
                                                             )
@@ -657,7 +696,7 @@ fun AdminWorkspaceScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Filled.Edit,
-                                                        contentDescription = "Edit ${item.raagOrTopic}",
+                                                        contentDescription = if (isMr) "$itemDisplayTitle संपादित करा" else "Edit $itemDisplayTitle",
                                                         tint = MaterialTheme.colorScheme.primary,
                                                         modifier = Modifier.size(20.dp)
                                                     )
@@ -670,7 +709,11 @@ fun AdminWorkspaceScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = if (isHidden) Icons.Filled.Restore else Icons.Filled.VisibilityOff,
-                                                        contentDescription = if (isHidden) "Restore" else "Hide",
+                                                        contentDescription = if (isHidden) {
+                                                            if (isMr) "पुन्हा दाखवा" else "Restore"
+                                                        } else {
+                                                            if (isMr) "लपवा" else "Hide"
+                                                        },
                                                         tint = ext.secondaryInk,
                                                         modifier = Modifier.size(20.dp)
                                                     )

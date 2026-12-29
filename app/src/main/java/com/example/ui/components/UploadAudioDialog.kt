@@ -363,6 +363,7 @@ fun UploadAudioDialog(
                         subtitle = if (isMr) "फक्त तुमच्या विद्यार्थ्यांसाठी उपलब्ध" else "Only accessible to this teacher's students",
                         icon = Icons.Filled.Lock,
                         selected = visibility == "RESTRICTED",
+                        isMr = isMr,
                         onClick = { visibility = "RESTRICTED" },
                         testTag = "upload_audio_visibility_restricted"
                     )
@@ -371,6 +372,7 @@ fun UploadAudioDialog(
                         subtitle = if (isMr) "सर्व वापरकर्त्यांसाठी उपलब्ध" else "Accessible to all learners",
                         icon = Icons.Filled.Public,
                         selected = visibility == "PUBLIC",
+                        isMr = isMr,
                         onClick = { visibility = "PUBLIC" },
                         testTag = "upload_audio_visibility_public"
                     )
@@ -415,6 +417,7 @@ private fun VisibilityOptionCard(
     subtitle: String,
     icon: ImageVector,
     selected: Boolean,
+    isMr: Boolean = false,
     onClick: () -> Unit,
     testTag: String
 ) {
@@ -462,7 +465,7 @@ private fun VisibilityOptionCard(
             if (selected) {
                 Icon(
                     imageVector = Icons.Filled.Check,
-                    contentDescription = "Selected",
+                    contentDescription = if (isMr) "निवडले" else "Selected",
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(18.dp)
                 )

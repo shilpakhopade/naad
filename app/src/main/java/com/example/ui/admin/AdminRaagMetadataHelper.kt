@@ -1,5 +1,6 @@
 package com.example.ui.admin
 
+import com.example.model.NaadLanguage
 import com.example.ui.student.BandishComposition
 import com.example.ui.student.BandishLaya
 import com.example.ui.student.BhatkhandeAvartan
@@ -7,6 +8,8 @@ import com.example.ui.student.BhatkhandeCell
 import com.example.ui.student.BhatkhandeSection
 import com.example.ui.student.BhatkhandeSwara
 import com.example.ui.student.CompositionCategory
+import com.example.ui.student.localizeLayaLabel
+import com.example.ui.student.localizeTaalLabel
 
 /**
  * Standard dropdown catalogs and structured metadata parser/formatter
@@ -27,6 +30,20 @@ internal object AdminRaagOptions {
         "Other / Mixed"
     )
 
+    private val thaatMrMap = mapOf(
+        "Bilawal Thaat" to "बिलावल थाट",
+        "Kalyan Thaat" to "कल्याण थाट",
+        "Khamaj Thaat" to "खमाज थाट",
+        "Bhairav Thaat" to "भैरव थाट",
+        "Poorvi Thaat" to "पूर्वी थाट",
+        "Marwa Thaat" to "मारवा थाट",
+        "Kafi Thaat" to "काफी थाट",
+        "Asavari Thaat" to "आसावरी थाट",
+        "Bhairavi Thaat" to "भैरवी थाट",
+        "Todi Thaat" to "तोडी थाट",
+        "Other / Mixed" to "इतर / मिश्र"
+    )
+
     val vadiSamvadiSwaras = listOf(
         "Sa",
         "Re",
@@ -42,6 +59,21 @@ internal object AdminRaagOptions {
         "ni (Komal)"
     )
 
+    private val vadiMrMap = mapOf(
+        "Sa" to "सा",
+        "Re" to "रे",
+        "re (Komal)" to "रे॒ (कोमल)",
+        "Ga" to "ग",
+        "ga (Komal)" to "ग॒ (कोमल)",
+        "Ma" to "म",
+        "Ma' (Teevra)" to "म॑ (तीव्र)",
+        "Pa" to "प",
+        "Dha" to "ध",
+        "dha (Komal)" to "ध॒ (कोमल)",
+        "Ni" to "नि",
+        "ni (Komal)" to "नि॒ (कोमल)"
+    )
+
     val jaatis = listOf(
         "Audav–Audav",
         "Audav–Shadav",
@@ -52,6 +84,18 @@ internal object AdminRaagOptions {
         "Sampoorna–Audav",
         "Sampoorna–Shadav",
         "Sampoorna–Sampoorna"
+    )
+
+    private val jaatiMrMap = mapOf(
+        "Audav–Audav" to "औडव–औडव",
+        "Audav–Shadav" to "औडव–षाडव",
+        "Audav–Sampoorna" to "औडव–संपूर्ण",
+        "Shadav–Audav" to "षाडव–औडव",
+        "Shadav–Shadav" to "षाडव–षाडव",
+        "Shadav–Sampoorna" to "षाडव–संपूर्ण",
+        "Sampoorna–Audav" to "संपूर्ण–औडव",
+        "Sampoorna–Shadav" to "संपूर्ण–षाडव",
+        "Sampoorna–Sampoorna" to "संपूर्ण–संपूर्ण"
     )
 
     val times = listOf(
@@ -67,6 +111,21 @@ internal object AdminRaagOptions {
         "Midnight (3rd Prahar)",
         "Late Night (4th Prahar)",
         "All Times (Sarvakalik)"
+    )
+
+    private val timeMrMap = mapOf(
+        "Early Morning (Sandhi Prakash)" to "पहाट (संधीप्रकाश)",
+        "Morning (1st Prahar)" to "सकाळ (प्रथम प्रहर)",
+        "Late Morning (2nd Prahar)" to "सकाळचा उत्तरार्ध (दुसरा प्रहर)",
+        "Afternoon (3rd Prahar)" to "दुपार (तिसरा प्रहर)",
+        "Late Afternoon (4th Prahar)" to "तिन्हीसांजा (चौथा प्रहर)",
+        "Evening 1st Prahar" to "संध्याकाळ (प्रथम प्रहर)",
+        "Evening (Sandhi Prakash)" to "सायंकाळ (संधीप्रकाश)",
+        "Night (1st Prahar)" to "रात्रीचा प्रथम प्रहर",
+        "Night (2nd Prahar)" to "रात्रीचा दुसरा प्रहर",
+        "Midnight (3rd Prahar)" to "मध्यरात्र (तिसरा प्रहर)",
+        "Late Night (4th Prahar)" to "उत्तररात्र (चौथा प्रहर)",
+        "All Times (Sarvakalik)" to "सर्वकालीन"
     )
 
     val forms = listOf(
@@ -101,6 +160,15 @@ internal object AdminRaagOptions {
         "4" to "4 (Tali)"
     )
 
+    private val taalSignMrMap = mapOf(
+        "" to "काही नाही",
+        "×" to "× (सम)",
+        "0" to "० (खाली)",
+        "2" to "२ (टाळी)",
+        "3" to "३ (टाळी)",
+        "4" to "४ (टाळी)"
+    )
+
     val baseSwaras = listOf(
         "Sa" to "सा",
         "Re" to "रे",
@@ -110,6 +178,54 @@ internal object AdminRaagOptions {
         "Dha" to "ध",
         "Ni" to "नि"
     )
+
+    fun thaatLabel(value: String, language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) thaatMrMap[value] ?: value else value
+
+    fun vadiLabel(value: String, language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) vadiMrMap[value] ?: value else value
+
+    fun jaatiLabel(value: String, language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) jaatiMrMap[value] ?: value else value
+
+    fun timeLabel(value: String, language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) timeMrMap[value] ?: value else value
+
+    fun formLabel(formEn: String, formMr: String, language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) {
+            formMr.ifBlank { forms.firstOrNull { it.first == formEn }?.second ?: formEn }
+        } else {
+            formEn
+        }
+
+    fun layaLabel(value: String, language: NaadLanguage): String =
+        localizeLayaLabel(value, language)
+
+    fun taalLabel(value: String, language: NaadLanguage): String =
+        localizeTaalLabel(value, language)
+
+    fun taalSignLabel(value: String, language: NaadLanguage): String =
+        if (language == NaadLanguage.MR) {
+            taalSignMrMap[value] ?: value.ifBlank { "काही नाही" }
+        } else {
+            taalSigns.firstOrNull { it.first == value }?.second ?: value.ifBlank { "None" }
+        }
+
+    fun pillarLabel(pillar: String, language: NaadLanguage): String = when (pillar) {
+        "RAAG" -> if (language == NaadLanguage.MR) "राग" else "Raags"
+        "TAALS" -> if (language == NaadLanguage.MR) "ताल" else "Taals"
+        "THEORY" -> if (language == NaadLanguage.MR) "शास्त्र" else "Theory"
+        "CHARTS" -> if (language == NaadLanguage.MR) "तक्ते" else "Charts"
+        else -> pillar
+    }
+
+    fun pillarSingularLabel(pillar: String, language: NaadLanguage): String = when (pillar) {
+        "RAAG" -> if (language == NaadLanguage.MR) "राग" else "Raag"
+        "TAALS" -> if (language == NaadLanguage.MR) "ताल" else "Taal"
+        "THEORY" -> if (language == NaadLanguage.MR) "शास्त्र पाठ" else "Theory"
+        "CHARTS" -> if (language == NaadLanguage.MR) "तक्ता" else "Chart"
+        else -> pillar
+    }
 }
 
 internal data class ParsedRaagMetadata(
@@ -202,6 +318,30 @@ internal fun buildRaagBodyEn(
     }.joinToString(" | ")
 }
 
+internal fun buildRaagBodyMr(
+    thaat: String,
+    vadi: String,
+    samvadi: String,
+    jaati: String,
+    time: String,
+    extraNotes: String
+): String {
+    val cleanThaatMr = AdminRaagOptions.thaatLabel(thaat, NaadLanguage.MR)
+        .removeSuffix(" थाट").trim()
+    val vadiMr = AdminRaagOptions.vadiLabel(vadi, NaadLanguage.MR)
+    val samvadiMr = AdminRaagOptions.vadiLabel(samvadi, NaadLanguage.MR)
+    val jaatiMr = AdminRaagOptions.jaatiLabel(jaati, NaadLanguage.MR)
+    val timeMr = AdminRaagOptions.timeLabel(time, NaadLanguage.MR)
+    return buildList {
+        add("थाट: $cleanThaatMr")
+        add("वादी: $vadiMr")
+        add("संवादी: $samvadiMr")
+        add("जाती: $jaatiMr")
+        add("समय: $timeMr.")
+        if (extraNotes.isNotBlank()) add(extraNotes.trim())
+    }.joinToString(" | ")
+}
+
 internal fun createBlankAvartan(taalLabel: String, startMatra: Int = 1): BhatkhandeAvartan {
     val vibhagSize = when {
         taalLabel.contains("12") -> 3
@@ -255,6 +395,7 @@ internal fun createBlankComposition(
     return BandishComposition(
         id = "${raagId}_adm_${System.currentTimeMillis()}_$index",
         title = "New ${category.labelEn} $index",
+        titleMr = "नवीन ${category.labelMr} $index",
         formEn = formEn,
         formMr = formMr,
         taal = "Teental (16 Matras)",

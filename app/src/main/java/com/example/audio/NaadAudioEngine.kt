@@ -209,8 +209,30 @@ class NaadAudioEngine(private val context: Context) {
             val interpolated = timestamp.framePosition + ((elapsedNs * sampleRate) / 1_000_000_000L)
             return interpolated.coerceAtMost(head) - hostPipelineCompensationFrames
         }
+        if (head <= 0L) return -1L
         val bufferDelayFrames = track.bufferSizeInFrames.toLong().coerceAtLeast(0L)
-        return head - bufferDelayFrames - hostPipelineCompensationFrames
+        val estimated = head - bufferDelayFrames - hostPipelineCompensationFrames
+        return if (estimated >= 0L) estimated else 0L
+    }
+
+    private fun writeAllSamples(
+        track: AudioTrack,
+        data: ShortArray,
+        offset: Int,
+        count: Int
+    ): Int {
+        var writtenTotal = 0
+        while (writtenTotal < count) {
+            val written = track.write(
+                data,
+                offset + writtenTotal,
+                count - writtenTotal,
+                AudioTrack.WRITE_BLOCKING
+            )
+            if (written <= 0) break
+            writtenTotal += written
+        }
+        return writtenTotal
     }
 
     private suspend fun awaitPlaybackHead(
@@ -298,9 +320,12 @@ class NaadAudioEngine(private val context: Context) {
     }
 
     fun playSingleTablaBol(accent: TaalAccent, saTonic: SaTonic, streamId: String = "single_bol") {
+        val previousJob = playbackJob
         stopPlaybackOnly()
         val gen = playbackGeneration.incrementAndGet()
         playbackJob = scope.launch {
+            previousJob?.join()
+            if (playbackGeneration.get() != gen) return@launch
             _playbackState.value = _playbackState.value.copy(
                 isPlaying = true,
                 activeStreamId = streamId,
@@ -308,11 +333,14 @@ class NaadAudioEngine(private val context: Context) {
             )
             var track: AudioTrack? = null
             try {
-                track = buildStreamAudioTrack(targetMinBytes = 4096, lowLatency = true)
-                track.play()
+                track = buildStreamAudioTrack(targetMinBytes = 8192, lowLatency = false)
                 val baseFreq = 440.0 * 2.0.pow((saTonic.midiNote - 69) / 12.0)
                 val pcm = synthesizeTablaBol(accent, baseFreq, 420)
-                track.write(pcm, 0, pcm.size)
+                val primed = track.write(pcm, 0, pcm.size, AudioTrack.WRITE_NON_BLOCKING).coerceAtLeast(0)
+                track.play()
+                if (primed < pcm.size) {
+                    writeAllSamples(track, pcm, primed, pcm.size - primed)
+                }
                 awaitPlaybackHead(track, targetFrames = pcm.size.toLong(), maxWaitMs = 600L)
             } catch (e: CancellationException) {
                 throw e
@@ -344,9 +372,12 @@ class NaadAudioEngine(private val context: Context) {
         isPianoReference: Boolean = true
     ) {
         if (tokens.isEmpty()) return
+        val previousJob = playbackJob
         stopPlaybackOnly()
         val gen = playbackGeneration.incrementAndGet()
         playbackJob = scope.launch {
+            previousJob?.join()
+            if (playbackGeneration.get() != gen) return@launch
             _playbackState.value = _playbackState.value.copy(
                 isPlaying = true,
                 activeStreamId = streamId,
@@ -358,10 +389,11 @@ class NaadAudioEngine(private val context: Context) {
             var track: AudioTrack? = null
             var cueWatcher: Job? = null
             try {
-                track = buildStreamAudioTrack(targetMinBytes = 4096, lowLatency = true)
+                track = buildStreamAudioTrack(targetMinBytes = 8192, lowLatency = false)
                 val activeTrack = track
                 val cues = CopyOnWriteArrayList<PlaybackFrameCue>()
                 var framesWritten = 0L
+                var startedPlayback = false
 
                 cueWatcher = launch {
                     var lastToken = -2
@@ -400,8 +432,6 @@ class NaadAudioEngine(private val context: Context) {
                     }
                 }
 
-                activeTrack.play()
-
                 var index = 0
                 while (index < tokens.size && isActive) {
                     val startToken = tokens[index]
@@ -418,7 +448,16 @@ class NaadAudioEngine(private val context: Context) {
                                 matraIndex = -1
                             )
                         )
-                        activeTrack.write(silence, 0, restSamples)
+                        if (!startedPlayback) {
+                            val primed = activeTrack.write(silence, 0, restSamples, AudioTrack.WRITE_NON_BLOCKING).coerceAtLeast(0)
+                            activeTrack.play()
+                            startedPlayback = true
+                            if (primed < restSamples) {
+                                writeAllSamples(activeTrack, silence, primed, restSamples - primed)
+                            }
+                        } else {
+                            writeAllSamples(activeTrack, silence, 0, restSamples)
+                        }
                         framesWritten = endFrame
                         index++
                         continue
@@ -467,7 +506,7 @@ class NaadAudioEngine(private val context: Context) {
                                 )
                             )
                             val accent = segToken.taalAccent
-                            if (accent != null) {
+                            val chunk = if (accent != null) {
                                 val mixed = ShortArray(segSamples)
                                 val cue = synthesizeSoftTablaCue(
                                     accent,
@@ -479,9 +518,25 @@ class NaadAudioEngine(private val context: Context) {
                                     val perc = if (k < cue.size) cue[k].toInt() else 0
                                     mixed[k] = (melody + perc).coerceIn(-32767, 32767).toShort()
                                 }
-                                activeTrack.write(mixed, 0, segSamples)
+                                mixed
                             } else {
-                                activeTrack.write(fullPcm, sampleOffset, segSamples)
+                                null
+                            }
+                            if (!startedPlayback) {
+                                val src = chunk ?: fullPcm
+                                val srcOff = if (chunk != null) 0 else sampleOffset
+                                val primed = activeTrack.write(src, srcOff, segSamples, AudioTrack.WRITE_NON_BLOCKING).coerceAtLeast(0)
+                                activeTrack.play()
+                                startedPlayback = true
+                                if (primed < segSamples) {
+                                    writeAllSamples(activeTrack, src, srcOff + primed, segSamples - primed)
+                                }
+                            } else {
+                                if (chunk != null) {
+                                    writeAllSamples(activeTrack, chunk, 0, segSamples)
+                                } else {
+                                    writeAllSamples(activeTrack, fullPcm, sampleOffset, segSamples)
+                                }
                             }
                             framesWritten = endFrame
                             sampleOffset += segSamples
@@ -489,6 +544,9 @@ class NaadAudioEngine(private val context: Context) {
                     }
 
                     index = endExclusive
+                }
+                if (!startedPlayback) {
+                    activeTrack.play()
                 }
                 val totalMs = ((framesWritten * 1000L) / sampleRate).coerceAtLeast(250L) + 600L
                 awaitPlaybackHead(activeTrack, targetFrames = framesWritten, maxWaitMs = totalMs)
@@ -518,8 +576,9 @@ class NaadAudioEngine(private val context: Context) {
     }
 
     fun playSingleSwara(token: SwaraToken, saTonic: SaTonic, streamId: String = "single_swara") {
+        val isolatedId = if (streamId.startsWith("single_")) streamId else "single_$streamId"
         playSwaraSequence(
-            streamId = streamId,
+            streamId = isolatedId,
             tokens = listOf(token.copy(durationMs = 520)),
             saTonic = saTonic,
             isPianoReference = true
@@ -533,9 +592,12 @@ class NaadAudioEngine(private val context: Context) {
         saTonic: SaTonic = SaTonic.G_SHARP
     ) {
         if (matras.isEmpty()) return
+        val previousJob = playbackJob
         stopPlaybackOnly()
         val gen = playbackGeneration.incrementAndGet()
         playbackJob = scope.launch {
+            previousJob?.join()
+            if (playbackGeneration.get() != gen) return@launch
             _playbackState.value = _playbackState.value.copy(
                 isPlaying = true,
                 activeStreamId = streamId,
@@ -546,7 +608,7 @@ class NaadAudioEngine(private val context: Context) {
             var track: AudioTrack? = null
             var cueWatcher: Job? = null
             try {
-                track = buildStreamAudioTrack(targetMinBytes = 4096, lowLatency = true)
+                track = buildStreamAudioTrack(targetMinBytes = 8192, lowLatency = false)
                 val activeTrack = track
                 val cues = CopyOnWriteArrayList<PlaybackFrameCue>()
                 var framesWritten = 0L

@@ -72,9 +72,11 @@ internal fun MatraEditorDialog(
     cell: BhatkhandeCell,
     notationSystem: NotationSystem,
     onDismiss: () -> Unit,
-    onApply: (BhatkhandeCell) -> Unit
+    onApply: (BhatkhandeCell) -> Unit,
+    language: NaadLanguage = NaadLanguage.EN
 ) {
     val ext = NaadTheme.colors
+    val isMr = language == NaadLanguage.MR
     val notes = remember(cell) { mutableStateListOf(*cell.notes.toTypedArray()) }
     var matraText by remember(cell) { mutableStateOf(cell.matra.toString()) }
     var lyricRoman by remember(cell) { mutableStateOf(cell.lyricRoman) }
@@ -87,9 +89,7 @@ internal fun MatraEditorDialog(
     var selectedOctave by remember { mutableIntStateOf(0) } // -1 mandra, 0 madhya, +1 taar
     var modifierKind by remember { mutableIntStateOf(0) }   // 0 shuddha, 1 komal, 2 teevra
 
-    val currentSignLabel = AdminRaagOptions.taalSigns.firstOrNull {
-        it.first == taalSign
-    }?.second ?: taalSign.ifBlank { "None" }
+    val currentSignLabel = AdminRaagOptions.taalSignLabel(taalSign, language)
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -100,12 +100,12 @@ internal fun MatraEditorDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Edit Matra ${cell.matra}",
+                    text = if (isMr) "मात्रा ${cell.matra} संपादित करा" else "Edit Matra ${cell.matra}",
                     style = MaterialTheme.typography.titleLarge,
                     color = ext.ink
                 )
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close")
+                    Icon(Icons.Filled.Close, contentDescription = if (isMr) "बंद करा" else "Close")
                 }
             }
         },
@@ -133,7 +133,11 @@ internal fun MatraEditorDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Swara(s) in this beat (${notes.size})",
+                                text = if (isMr) {
+                                    "या मात्रेतील स्वर (${notes.size})"
+                                } else {
+                                    "Swara(s) in this beat (${notes.size})"
+                                },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = ext.ink
                             )
@@ -143,13 +147,17 @@ internal fun MatraEditorDialog(
                             ) {
                                 Icon(Icons.Filled.Backspace, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Undo")
+                                Text(if (isMr) "मागे" else "Undo")
                             }
                         }
 
                         if (notes.isEmpty()) {
                             Text(
-                                text = "No swara added (defaults to – repeat previous on apply).",
+                                text = if (isMr) {
+                                    "कोणताही स्वर जोडलेला नाही (जतन करताना – मागील स्वर कायम ठेवला जाईल)."
+                                } else {
+                                    "No swara added (defaults to – repeat previous on apply)."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = ext.secondaryInk
                             )
@@ -172,14 +180,14 @@ internal fun MatraEditorDialog(
                                         ) {
                                             BhatkhandeSwaraGlyph(
                                                 swara = swara,
-                                                language = NaadLanguage.EN,
+                                                language = language,
                                                 color = ext.ink,
                                                 fontSize = 14.sp,
                                                 notationSystem = notationSystem
                                             )
                                             Icon(
                                                 Icons.Filled.Close,
-                                                contentDescription = "Remove swara",
+                                                contentDescription = if (isMr) "स्वर काढा" else "Remove swara",
                                                 tint = ext.secondaryInk,
                                                 modifier = Modifier.size(14.dp)
                                             )
@@ -192,9 +200,14 @@ internal fun MatraEditorDialog(
                 }
 
                 // Octave selector
-                Text("Octave", style = MaterialTheme.typography.labelLarge, color = ext.ink)
+                Text(if (isMr) "सप्तक" else "Octave", style = MaterialTheme.typography.labelLarge, color = ext.ink)
+                val octaveOptions = if (isMr) {
+                    listOf(-1 to "मंद्र (.)", 0 to "मध्य", 1 to "तार (')")
+                } else {
+                    listOf(-1 to "Mandra (.)", 0 to "Madhya", 1 to "Taar (')")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(-1 to "Mandra (.)", 0 to "Madhya", 1 to "Taar (')").forEach { (oct, label) ->
+                    octaveOptions.forEach { (oct, label) ->
                         FilterChip(
                             selected = selectedOctave == oct,
                             onClick = { selectedOctave = oct },
@@ -204,9 +217,14 @@ internal fun MatraEditorDialog(
                 }
 
                 // Swara alteration selector
-                Text("Swara Form", style = MaterialTheme.typography.labelLarge, color = ext.ink)
+                Text(if (isMr) "स्वराचा प्रकार" else "Swara Form", style = MaterialTheme.typography.labelLarge, color = ext.ink)
+                val alterationOptions = if (isMr) {
+                    listOf(0 to "शुद्ध", 1 to "कोमल", 2 to "तीव्र म")
+                } else {
+                    listOf(0 to "Shuddha", 1 to "Komal", 2 to "Teevra Ma")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0 to "Shuddha", 1 to "Komal", 2 to "Teevra Ma").forEach { (kind, label) ->
+                    alterationOptions.forEach { (kind, label) ->
                         FilterChip(
                             selected = modifierKind == kind,
                             onClick = { modifierKind = kind },
@@ -216,7 +234,11 @@ internal fun MatraEditorDialog(
                 }
 
                 // Tap to add swara buttons
-                Text("Add Swara (tap to append)", style = MaterialTheme.typography.labelLarge, color = ext.ink)
+                Text(
+                    if (isMr) "स्वर जोडा (जोडण्यासाठी टॅप करा)" else "Add Swara (tap to append)",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ext.ink
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -246,10 +268,18 @@ internal fun MatraEditorDialog(
                             modifier = Modifier.testTag("matra_add_swara_${en.lowercase()}")
                         ) {
                             Text(
-                                text = when {
-                                    isKomal -> en.lowercase()
-                                    isTeevra -> "Ma'"
-                                    else -> en
+                                text = if (isMr) {
+                                    when {
+                                        isKomal -> "$mr॒"
+                                        isTeevra -> "$mr॑"
+                                        else -> mr
+                                    }
+                                } else {
+                                    when {
+                                        isKomal -> en.lowercase()
+                                        isTeevra -> "Ma'"
+                                        else -> en
+                                    }
                                 },
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -265,7 +295,7 @@ internal fun MatraEditorDialog(
                         border = BorderStroke(1.dp, ext.hairline),
                         modifier = Modifier.testTag("matra_add_blank")
                     ) {
-                        Text("– (Repeat)")
+                        Text(if (isMr) "– (लंबवणे)" else "– (Repeat)")
                     }
 
                     // Comma pause (`,`)
@@ -277,7 +307,7 @@ internal fun MatraEditorDialog(
                         border = BorderStroke(1.dp, ext.hairline),
                         modifier = Modifier.testTag("matra_add_pause")
                     ) {
-                        Text(", (Pause)")
+                        Text(if (isMr) ", (विराम)" else ", (Pause)")
                     }
                 }
 
@@ -290,9 +320,17 @@ internal fun MatraEditorDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Meend (glide arc)", style = MaterialTheme.typography.bodyMedium, color = ext.ink)
                         Text(
-                            "Draws upper glide arc across multiple notes in this beat",
+                            if (isMr) "मींड (कंस चिन्ह)" else "Meend (glide arc)",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ext.ink
+                        )
+                        Text(
+                            if (isMr) {
+                                "या मात्रेतील अनेक स्वरांवर जोड कंस दाखवतो"
+                            } else {
+                                "Draws upper glide arc across multiple notes in this beat"
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = ext.secondaryInk
                         )
@@ -307,7 +345,7 @@ internal fun MatraEditorDialog(
                     OutlinedTextField(
                         value = matraText,
                         onValueChange = { input -> matraText = input.filter { it.isDigit() }.take(2) },
-                        label = { Text("Matra #") },
+                        label = { Text(if (isMr) "मात्रा क्र." else "Matra #") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         singleLine = true,
                         modifier = Modifier.weight(0.42f)
@@ -321,7 +359,7 @@ internal fun MatraEditorDialog(
                             value = currentSignLabel,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Taal Sign") },
+                            label = { Text(if (isMr) "ताल चिन्ह" else "Taal Sign") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = taalMenuExpanded) },
                             modifier = Modifier
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -331,9 +369,9 @@ internal fun MatraEditorDialog(
                             expanded = taalMenuExpanded,
                             onDismissRequest = { taalMenuExpanded = false }
                         ) {
-                            AdminRaagOptions.taalSigns.forEach { (value, label) ->
+                            AdminRaagOptions.taalSigns.forEach { (value, _) ->
                                 DropdownMenuItem(
-                                    text = { Text(label) },
+                                    text = { Text(AdminRaagOptions.taalSignLabel(value, language)) },
                                     onClick = {
                                         taalSign = value
                                         taalMenuExpanded = false
@@ -347,7 +385,7 @@ internal fun MatraEditorDialog(
                 OutlinedTextField(
                     value = lyricRoman,
                     onValueChange = { lyricRoman = it },
-                    label = { Text("Lyric (English / Roman)") },
+                    label = { Text(if (isMr) "बोल (इंग्रजी / रोमन)" else "Lyric (English / Roman)") },
                     singleLine = true,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -356,7 +394,7 @@ internal fun MatraEditorDialog(
                 OutlinedTextField(
                     value = lyricDevanagari,
                     onValueChange = { lyricDevanagari = it },
-                    label = { Text("Lyric (Devanagari, optional)") },
+                    label = { Text(if (isMr) "बोल (देवनागरी, ऐच्छिक)" else "Lyric (Devanagari, optional)") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -372,10 +410,10 @@ internal fun MatraEditorDialog(
                         isMeend = false
                     }
                 ) {
-                    Text("Clear")
+                    Text(if (isMr) "साफ करा" else "Clear")
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel")
+                    Text(if (isMr) "रद्द करा" else "Cancel")
                 }
             }
         },
@@ -399,7 +437,7 @@ internal fun MatraEditorDialog(
                 },
                 modifier = Modifier.testTag("matra_apply_button")
             ) {
-                Text("Apply")
+                Text(if (isMr) "लागू करा" else "Apply")
             }
         }
     )

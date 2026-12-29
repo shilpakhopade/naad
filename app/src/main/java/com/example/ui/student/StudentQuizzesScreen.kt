@@ -1,6 +1,12 @@
 package com.example.ui.student
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,25 +27,32 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.HistoryEdu
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.QueueMusic
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -47,43 +60,72 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.local.AbgmvLevelEntity
 import com.example.model.NaadLanguage
 import com.example.ui.NaadAppState
 import com.example.ui.components.GuestDisclaimerBanner
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.StatusBadge
+import com.example.ui.components.localizedName
 import com.example.ui.theme.NaadTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentQuizzesScreen(
     state: NaadAppState,
     onQuizCompleted: (quiz: PreloadedQuiz, score: Int, answersJson: String) -> Unit,
     modifier: Modifier = Modifier,
     isGuest: Boolean = false,
-    onPromptSignIn: (String?) -> Unit = {}
+    onPromptSignIn: (String?) -> Unit = {},
+    onSelectLevelFilter: (Int?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == NaadLanguage.MR
     val studentId = state.currentStudent?.id ?: "stu_ananya"
-    val allQuizzes = remember(isGuest) {
+    val orderedLevels = remember(state.levels) {
+        state.levels.sortedBy { it.levelOrder }
+    }
+    val taalItems = remember(state.studentApprovedCurriculum) {
+        state.studentApprovedCurriculum.filter { it.pillar == "TAALS" }
+    }
+    val allQuizzes = remember(taalItems, orderedLevels, isMr, isGuest) {
+        val taalQuizzes = TaalQuizGenerator.buildQuizzes(
+            taals = taalItems,
+            levels = orderedLevels,
+            isMr = isMr
+        )
+        val raagInfoQuizzes =
+            PrarambhikRaagQuizzes.buildQuizzes(isMr = isMr) +
+                PraveshikaPrathamRaagQuizzes.buildQuizzes(isMr = isMr) +
+                PraveshikaPoornaQuizzes.buildQuizzes(isMr = isMr)
+        val combined = taalQuizzes + raagInfoQuizzes + PreloadedQuizzesCatalog.quizzes
         if (isGuest) {
-            PreloadedQuizzesCatalog.quizzes.sortedByDescending { it.isGuestFree }
+            combined.sortedByDescending { it.isGuestFree }
         } else {
-            PreloadedQuizzesCatalog.quizzes
+            combined
         }
     }
 
-    var activeQuiz by remember { mutableStateOf<PreloadedQuiz?>(null) }
+    val selectedLevel = state.prefs.selectedLevelFilter
+    var showLevelSheet by remember { mutableStateOf(false) }
+    val expandedTopics = remember { mutableStateMapOf<PreloadedQuizCategory, Boolean>() }
+
+    var activeQuizId by remember { mutableStateOf<String?>(null) }
     var currentQuestionIdx by remember { mutableIntStateOf(0) }
     var pendingOptionIdx by remember { mutableStateOf<Int?>(null) }
     var checkedAnswers by remember { mutableStateOf<Map<Int, Int>>(emptyMap()) }
     var savedReviewScore by remember { mutableStateOf<Int?>(null) }
     var showResults by remember { mutableStateOf(false) }
+
+    val activeQuiz = remember(activeQuizId, allQuizzes) {
+        activeQuizId?.let { id -> allQuizzes.firstOrNull { it.id == id } }
+    }
 
     val latestAttemptByQuizId = remember(state.quizAttempts, studentId, isGuest) {
         if (isGuest) {
@@ -98,7 +140,7 @@ fun StudentQuizzesScreen(
     }
 
     fun startQuiz(target: PreloadedQuiz) {
-        activeQuiz = target
+        activeQuizId = target.id
         currentQuestionIdx = 0
         pendingOptionIdx = null
         checkedAnswers = emptyMap()
@@ -113,7 +155,7 @@ fun StudentQuizzesScreen(
                 raw.trim().toIntOrNull()?.let { opt -> idx to opt }
             }
             .toMap()
-        activeQuiz = target
+        activeQuizId = target.id
         currentQuestionIdx = 0
         pendingOptionIdx = null
         checkedAnswers = parsed
@@ -122,7 +164,7 @@ fun StudentQuizzesScreen(
     }
 
     fun closeQuiz() {
-        activeQuiz = null
+        activeQuizId = null
         currentQuestionIdx = 0
         pendingOptionIdx = null
         checkedAnswers = emptyMap()
@@ -249,13 +291,17 @@ fun StudentQuizzesScreen(
                                         if (picked != null) {
                                             Icon(
                                                 imageVector = if (isCorrect) Icons.Filled.CheckCircle else Icons.Filled.Cancel,
-                                                contentDescription = if (isCorrect) "Correct" else "Incorrect",
+                                                contentDescription = if (isCorrect) {
+                                                    if (isMr) "बरोबर" else "Correct"
+                                                } else {
+                                                    if (isMr) "चूक" else "Incorrect"
+                                                },
                                                 tint = if (isCorrect) ext.sageLogged else MaterialTheme.colorScheme.error,
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
                                         Text(
-                                            text = "Q${idx + 1}. ${q.prompt}",
+                                            text = if (isMr) "प्र.${toDevanagariDigits((idx + 1).toString())}. ${q.prompt}" else "Q${idx + 1}. ${q.prompt}",
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.SemiBold,
                                             color = ext.ink
@@ -314,12 +360,16 @@ fun StudentQuizzesScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = "Close quiz",
+                                contentDescription = if (isMr) "प्रश्नमंजुषा बंद करा" else "Close quiz",
                                 tint = ext.onCanvas
                             )
                         }
                         Text(
-                            text = "Q ${currentQuestionIdx + 1} / ${quiz.questions.size}",
+                            text = if (isMr) {
+                                "प्र. ${toDevanagariDigits((currentQuestionIdx + 1).toString())} / ${toDevanagariDigits(quiz.questions.size.toString())}"
+                            } else {
+                                "Q ${currentQuestionIdx + 1} / ${quiz.questions.size}"
+                            },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = ext.onCanvas
@@ -412,14 +462,14 @@ fun StudentQuizzesScreen(
                                     if (isChecked && isCorrectOpt) {
                                         Icon(
                                             imageVector = Icons.Filled.CheckCircle,
-                                            contentDescription = "Correct answer",
+                                            contentDescription = if (isMr) "बरोबर उत्तर" else "Correct answer",
                                             tint = ext.sageLogged,
                                             modifier = Modifier.size(20.dp)
                                         )
                                     } else if (isPickedWrong) {
                                         Icon(
                                             imageVector = Icons.Filled.Cancel,
-                                            contentDescription = "Incorrect answer",
+                                            contentDescription = if (isMr) "चुकीचे उत्तर" else "Incorrect answer",
                                             tint = MaterialTheme.colorScheme.error,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -509,9 +559,52 @@ fun StudentQuizzesScreen(
         return
     }
 
-    // --- GROUPED QUIZ ROWS LANDING PAGE ---
-    val completedCount = allQuizzes.count { latestAttemptByQuizId.containsKey(it.id) }
-    val unlockedCount = allQuizzes.count { it.isGuestFree }
+    // --- TOPIC-GROUPED & LEVEL-FILTERED QUIZ LANDING PAGE ---
+    val topicOrder = listOf(
+        PreloadedQuizCategory.TAAL,
+        PreloadedQuizCategory.PRARAMBHIK_RAAG,
+        PreloadedQuizCategory.RAAG_RECOGNITION,
+        PreloadedQuizCategory.RAAG_TAAL_INFO,
+        PreloadedQuizCategory.CONCEPTS,
+        PreloadedQuizCategory.HISTORY,
+        PreloadedQuizCategory.MUSIC_NOTATION
+    )
+    val filteredQuizzes = remember(allQuizzes, selectedLevel) {
+        if (selectedLevel == null) {
+            allQuizzes
+        } else {
+            allQuizzes.filter { it.levelOrder <= selectedLevel }
+        }
+    }
+    val groupedQuizzes = remember(filteredQuizzes, selectedLevel) {
+        val byCat = filteredQuizzes.groupBy { it.category }
+        topicOrder.mapNotNull { cat ->
+            val raw = byCat[cat].orEmpty()
+            if (raw.isEmpty()) {
+                null
+            } else {
+                val indexed = raw.withIndex()
+                val ordered = if (selectedLevel != null) {
+                    indexed.sortedWith(
+                        compareByDescending<IndexedValue<PreloadedQuiz>> { it.value.levelOrder }
+                            .thenBy { it.index }
+                    ).map { it.value }
+                } else {
+                    indexed.sortedWith(
+                        compareBy<IndexedValue<PreloadedQuiz>> { it.value.levelOrder }
+                            .thenBy { it.index }
+                    ).map { it.value }
+                }
+                cat to ordered
+            }
+        }
+    }
+    val levelPickerLabel = selectedLevel?.let { lvlOrder ->
+        quizLevelShortName(lvlOrder, orderedLevels, state.prefs.language)
+    } ?: if (isMr) "सर्व स्तर" else "All Levels"
+
+    val completedCount = filteredQuizzes.count { latestAttemptByQuizId.containsKey(it.id) }
+    val unlockedCount = filteredQuizzes.count { it.isGuestFree }
 
     LazyColumn(
         modifier = modifier
@@ -529,61 +622,359 @@ fun StudentQuizzesScreen(
                 )
             }
         }
-        item {
+
+        item(key = "quiz_header_bar") {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
+                    .padding(horizontal = 2.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = if (isMr) "उपलब्ध प्रश्नमंजुषा" else "Available Quizzes",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ext.onCanvas
-                )
-                StatusBadge(
-                    label = when {
-                        isGuest -> if (isMr) "$unlockedCount/${allQuizzes.size} प्रारंभिक" else "$unlockedCount/${allQuizzes.size} Prarambhik"
-                        completedCount > 0 -> if (isMr) "$completedCount/${allQuizzes.size} पूर्ण" else "$completedCount/${allQuizzes.size} done"
-                        else -> if (isMr) "${allQuizzes.size} प्रश्नमंजुषा" else "${allQuizzes.size} quizzes"
-                    },
-                    containerColor = ext.onCanvas.copy(alpha = 0.14f),
-                    contentColor = ext.onCanvas
-                )
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = if (isMr) "उपलब्ध प्रश्नमंजुषा" else "Available Quizzes",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = ext.onCanvas
+                    )
+                    Text(
+                        text = when {
+                            isGuest -> if (isMr) {
+                                "${toDevanagariDigits(unlockedCount.toString())}/${toDevanagariDigits(filteredQuizzes.size.toString())} प्रारंभिक"
+                            } else {
+                                "$unlockedCount/${filteredQuizzes.size} Prarambhik"
+                            }
+                            completedCount > 0 -> if (isMr) {
+                                "${toDevanagariDigits(completedCount.toString())}/${toDevanagariDigits(filteredQuizzes.size.toString())} पूर्ण"
+                            } else {
+                                "$completedCount/${filteredQuizzes.size} done"
+                            }
+                            else -> if (isMr) {
+                                "${toDevanagariDigits(filteredQuizzes.size.toString())} प्रश्नमंजुषा"
+                            } else {
+                                "${filteredQuizzes.size} quizzes"
+                            }
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ext.onCanvasMuted
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(50))
+                        .clickable { showLevelSheet = true }
+                        .testTag("quiz_level_picker_button"),
+                    shape = RoundedCornerShape(50),
+                    color = if (selectedLevel != null) MaterialTheme.colorScheme.primaryContainer else ext.card,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (selectedLevel != null) MaterialTheme.colorScheme.primary else ext.cardBorder
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = levelPickerLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Icon(
+                            imageVector = Icons.Filled.KeyboardArrowDown,
+                            contentDescription = if (isMr) "स्तर निवडा" else "Choose level",
+                            tint = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
 
-        item {
-            ManuscriptCard {
+        groupedQuizzes.forEach { (topic, quizzesInTopic) ->
+            val isExpanded = expandedTopics[topic] ?: true
+            val topicDoneCount = quizzesInTopic.count { latestAttemptByQuizId.containsKey(it.id) }
+
+            item(key = "quiz_topic_${topic.id}") {
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (isExpanded) 180f else 0f,
+                    label = "quiz_topic_chevron_${topic.id}"
+                )
+
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    allQuizzes.forEachIndexed { idx, item ->
-                        val isLocked = isGuest && !item.isGuestFree
-                        val prev = if (isLocked) null else latestAttemptByQuizId[item.id]
-                        if (idx > 0) {
-                            HorizontalDivider(
-                                color = ext.hairline,
-                                modifier = Modifier.padding(horizontal = 16.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .minimumInteractiveComponentSize()
+                            .clickable { expandedTopics[topic] = !isExpanded }
+                            .padding(horizontal = 4.dp, vertical = 10.dp)
+                            .testTag("quiz_topic_header_${topic.id.lowercase()}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = topicIcon(topic),
+                                contentDescription = null,
+                                tint = ext.onCanvas,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Text(
+                                text = if (isMr) topic.labelMr else topic.labelEn,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ext.onCanvas,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            StatusBadge(
+                                label = if (isMr) toDevanagariDigits(quizzesInTopic.size.toString()) else "${quizzesInTopic.size}",
+                                containerColor = ext.canvasChipSelectedContainer,
+                                contentColor = ext.canvasChipSelectedLabel
                             )
                         }
-                        QuizListRow(
-                            quiz = item,
-                            isMr = isMr,
-                            isLocked = isLocked,
-                            scoreLabel = prev?.let { "${it.score}/${it.questionCount}" },
-                            onStart = {
-                                if (isLocked) {
-                                    onPromptSignIn(if (isMr) item.titleMr else item.title)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (topicDoneCount > 0) {
+                                Text(
+                                    text = if (isMr) {
+                                        "${toDevanagariDigits(topicDoneCount.toString())}/${toDevanagariDigits(quizzesInTopic.size.toString())} पूर्ण"
+                                    } else {
+                                        "$topicDoneCount/${quizzesInTopic.size} done"
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ext.onCanvasMuted
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (isExpanded) {
+                                    if (isMr) "संक्षिप्त करा" else "Collapse"
                                 } else {
-                                    startQuiz(item)
+                                    if (isMr) "विस्तार करा" else "Expand"
+                                },
+                                tint = ext.onCanvas,
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .rotate(chevronRotation)
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isExpanded,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 4.dp, bottom = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            quizzesInTopic.forEach { item ->
+                                val isLocked = isGuest && !item.isGuestFree
+                                val prev = if (isLocked) null else latestAttemptByQuizId[item.id]
+                                val displayTitle = if (isMr) item.titleMr else item.title
+                                ManuscriptCard {
+                                    QuizListRow(
+                                        quiz = item,
+                                        isMr = isMr,
+                                        isLocked = isLocked,
+                                        scoreLabel = prev?.let { "${it.score}/${it.questionCount}" },
+                                        onStart = {
+                                            if (isLocked) {
+                                                onPromptSignIn(displayTitle)
+                                            } else {
+                                                startQuiz(item)
+                                            }
+                                        },
+                                        onReview = prev?.let { attempt ->
+                                            { openReview(item, attempt.questionsJson, attempt.score) }
+                                        }
+                                    )
                                 }
-                            },
-                            onReview = prev?.let { attempt ->
-                                { openReview(item, attempt.questionsJson, attempt.score) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showLevelSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showLevelSheet = false },
+            sheetState = sheetState,
+            containerColor = ext.card
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = if (isMr) "स्तर निवडा" else "Filter by Level",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ext.ink,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Text(
+                    text = if (isMr) {
+                        "प्रत्येक स्तरात त्या स्तराचा आणि खालच्या सर्व स्तरांचा अभ्यासक्रम समाविष्ट आहे."
+                    } else {
+                        "Each level includes quizzes from that level and all levels below it."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ext.secondaryInk,
+                    modifier = Modifier.padding(bottom = 4.dp)
+                )
+                QuizLevelOptionRow(
+                    label = if (isMr) "सर्व स्तर" else "All Levels",
+                    count = allQuizzes.size,
+                    selected = selectedLevel == null,
+                    isLocked = false,
+                    isMr = isMr,
+                    testTag = "quiz_level_option_all",
+                    onClick = {
+                        onSelectLevelFilter(null)
+                        showLevelSheet = false
+                    }
+                )
+                orderedLevels.forEach { lvl ->
+                    val count = allQuizzes.count { it.levelOrder <= lvl.levelOrder }
+                    if (count > 0) {
+                        QuizLevelOptionRow(
+                            label = lvl.localizedName(state.prefs.language),
+                            count = count,
+                            selected = selectedLevel == lvl.levelOrder,
+                            isLocked = isGuest && lvl.levelOrder > 1,
+                            isMr = isMr,
+                            testTag = "quiz_level_option_${lvl.levelOrder}",
+                            onClick = {
+                                if (isGuest && lvl.levelOrder > 1) {
+                                    showLevelSheet = false
+                                    onPromptSignIn(lvl.localizedName(state.prefs.language))
+                                } else {
+                                    onSelectLevelFilter(lvl.levelOrder)
+                                    showLevelSheet = false
+                                }
                             }
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+private fun topicIcon(category: PreloadedQuizCategory): ImageVector = when (category) {
+    PreloadedQuizCategory.TAAL -> Icons.Filled.Timer
+    PreloadedQuizCategory.PRARAMBHIK_RAAG -> Icons.Filled.MusicNote
+    PreloadedQuizCategory.RAAG_RECOGNITION -> Icons.Filled.MusicNote
+    PreloadedQuizCategory.RAAG_TAAL_INFO -> Icons.Filled.QueueMusic
+    PreloadedQuizCategory.CONCEPTS -> Icons.Filled.AutoStories
+    PreloadedQuizCategory.HISTORY -> Icons.Filled.HistoryEdu
+    PreloadedQuizCategory.MUSIC_NOTATION -> Icons.Filled.MusicNote
+    PreloadedQuizCategory.ALL -> Icons.Filled.QueueMusic
+}
+
+private fun quizLevelShortName(
+    levelOrder: Int,
+    levels: List<AbgmvLevelEntity>,
+    language: NaadLanguage
+): String {
+    val full = levels.firstOrNull { it.levelOrder == levelOrder }?.localizedName(language)
+    return full?.substringBefore(" (")?.trim()
+        ?: if (language == NaadLanguage.MR) "स्तर ${toDevanagariDigits(levelOrder.toString())}" else "Level $levelOrder"
+}
+
+@Composable
+private fun QuizLevelOptionRow(
+    label: String,
+    count: Int,
+    selected: Boolean,
+    isLocked: Boolean,
+    isMr: Boolean,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    val ext = NaadTheme.colors
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .testTag(testTag),
+        shape = RoundedCornerShape(14.dp),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f) else ext.card
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isLocked) ext.secondaryInk else ext.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                StatusBadge(
+                    label = if (isMr) toDevanagariDigits(count.toString()) else "$count",
+                    containerColor = ext.tint,
+                    contentColor = ext.secondaryInk
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (isLocked) {
+                    Icon(
+                        imageVector = Icons.Filled.Lock,
+                        contentDescription = if (isMr) "स्तर उघडण्यासाठी साइन अप करा" else "Sign up to unlock level",
+                        tint = ext.secondaryInk,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
+                if (selected) {
+                    Icon(
+                        imageVector = Icons.Filled.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -600,13 +991,7 @@ private fun QuizListRow(
     onReview: (() -> Unit)?
 ) {
     val ext = NaadTheme.colors
-    val icon: ImageVector = when (quiz.category) {
-        PreloadedQuizCategory.RAAG_RECOGNITION -> Icons.Filled.MusicNote
-        PreloadedQuizCategory.RAAG_TAAL_INFO -> Icons.Filled.Timer
-        PreloadedQuizCategory.CONCEPTS -> Icons.Filled.AutoStories
-        PreloadedQuizCategory.HISTORY -> Icons.Filled.HistoryEdu
-        else -> Icons.Filled.QueueMusic
-    }
+    val icon: ImageVector = topicIcon(quiz.category)
 
     Column(
         modifier = Modifier
@@ -624,37 +1009,43 @@ private fun QuizListRow(
             Surface(
                 shape = RoundedCornerShape(12.dp),
                 color = if (isLocked) ext.tint else MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(42.dp)
+                modifier = Modifier.size(40.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
                         tint = if (isLocked) ext.secondaryInk else MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(20.dp)
                     )
                 }
             }
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = if (isMr) quiz.titleMr else quiz.title,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = ext.ink,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (isLocked) {
-                        val base = if (isMr) "${quiz.questions.size} प्रश्न" else "${quiz.questions.size} questions"
-                        val suffix = if (isMr) "साइन अप करा" else "Sign up to unlock"
-                        "$base · $suffix"
-                    } else {
-                        if (isMr) "${quiz.questions.size} प्रश्न" else "${quiz.questions.size} questions"
+                    text = buildString {
+                        append(
+                            if (isMr) {
+                                "${toDevanagariDigits(quiz.questions.size.toString())} प्रश्न"
+                            } else {
+                                "${quiz.questions.size} questions"
+                            }
+                        )
+                        if (isLocked) {
+                            append(" · ")
+                            append(if (isMr) "साइन अप करा" else "Sign up to unlock")
+                        }
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = ext.secondaryInk
@@ -664,7 +1055,11 @@ private fun QuizListRow(
             if (isLocked) {
                 Icon(
                     imageVector = Icons.Filled.Lock,
-                    contentDescription = "${if (isMr) quiz.titleMr else quiz.title} locked. Sign up to unlock",
+                    contentDescription = if (isMr) {
+                        "${quiz.titleMr} कुलूपबंद. उघडण्यासाठी साइन अप करा"
+                    } else {
+                        "${quiz.title} locked. Sign up to unlock"
+                    },
                     tint = ext.secondaryInk,
                     modifier = Modifier.size(20.dp)
                 )

@@ -72,11 +72,13 @@ internal object BhatkhandeCatalogExtra {
         antara: List<BhatkhandeCell>?,
         lyricsMr: String,
         lyricsEn: String,
-        fallbackPlay: List<SwaraToken>
+        fallbackPlay: List<SwaraToken>,
+        titleMr: String = ""
     ): List<BandishComposition> = listOf(
         BandishComposition(
             id = id,
             title = title,
+            titleMr = titleMr,
             formEn = formEn,
             formMr = formMr,
             taal = "Teental (16 Matras)",
@@ -97,6 +99,7 @@ internal object BhatkhandeCatalogExtra {
             "raag_desh_l1" -> simpleBandish(
                 id = "desh_b1",
                 title = "Desh Gunijan Gaavat",
+                titleMr = "देश गुनिजन गावत",
                 formEn = "Lakshangeet",
                 formMr = "लक्षणगीत",
                 laya = BandishLaya.MADHYA,
@@ -120,6 +123,7 @@ internal object BhatkhandeCatalogExtra {
             "raag_khamaj_l1" -> simpleBandish(
                 id = "khamaj_b1",
                 title = "Khamaj Gunijan Gaavat",
+                titleMr = "खमाज गुनिजन गावत",
                 formEn = "Lakshangeet",
                 formMr = "लक्षणगीत",
                 laya = BandishLaya.MADHYA,
@@ -138,12 +142,28 @@ internal object BhatkhandeCatalogExtra {
                 lyricsMr = "स्थायी: खमाज गुनिजन गावत, ग नि वादी संवादी सोहत।\nअंतरा: आरोह में रे वर्ज्य जानो, कोमल नि अवरोह लावत।",
                 lyricsEn = "Sthayi: Khamaj gunijan gaavat, Ga Ni vadi samvadi sohat.\nAntara: Aroh mein Re varjit jaano, komal Ni avroh laavat.",
                 fallbackPlay = fallbackPlay
+            ) + listOf(
+                BandishComposition(
+                    id = "khamaj_naa_daaro_ranga",
+                    title = "Naa Daaro Ranga Mope Kanhaiyya",
+                    titleMr = "ना डारो रंग मोपे कन्हैया",
+                    formEn = "Drut Khayal",
+                    formMr = "द्रुत ख्याल",
+                    taal = "Teental (16 Matras)",
+                    laya = "Drut",
+                    layaTag = BandishLaya.DRUT,
+                    sections = emptyList(),
+                    lyricsDevanagari = "स्थायी: ना डारो रंग मोपे कन्हैया, भीग रहा मोरा सुंदर तनवा।\nअंतरा: बेदरदी नटखट साँवरिया, देख रही मोरी छोटी ननदिया, समझाऊँ तोहे कैसे मोहनिया।",
+                    lyricsRoman = "Sthayi: Naa daaro ranga mope kanhaiyya, bheega rahaa moraa sundara tanavaa\nAntara: Bedaradi natakhata saavariya, dekh rahi mori chhoti nanadiya, samjhaau tohe kaise mohaniya",
+                    playTokens = emptyList()
+                )
             )
 
             "raag_kafi_l1" -> listOf(
                 BandishComposition(
                     id = "kafi_b1",
                     title = "Aaj Khelo Shyam Sang Hori Re",
+                    titleMr = "आज खेलो श्याम संग होरी रे",
                     formEn = "Chhota Khayal",
                     formMr = "छोटा ख्याल",
                     taal = "Teental (16 Matras)",
@@ -225,10 +245,6 @@ internal object BhatkhandeCatalogExtra {
                                 BhatkhandeAvartan(
                                     listOf(
                                         listOf(
-                                            c(7, "m", "आ", "Aa"),
-                                            c(8, "m", "ज", "j")
-                                        ),
-                                        listOf(
                                             c(9, "P", "कुँ", "Kun", "०"),
                                             c(10, "P", "व", "wa"),
                                             c(11, "D", "र", "r"),
@@ -285,8 +301,8 @@ internal object BhatkhandeCatalogExtra {
                             )
                         )
                     ),
-                    lyricsDevanagari = "स्थायी: आज खेलो श्याम संग होरी रे,\nपिचकारी रंग भरी केसर की।\nअंतरा: आज कुँवर कन्हैया संग सखी राधा,\nरंग भरी जोड़ी सोहत री।",
-                    lyricsRoman = "Sthayi: Aaj khelo Shyam sang hori re,\npichkari rang bhari kesar ki.\nAntara: Aaj kunwar Kanhaiya sang sakhi Radha,\nrang bhari jodi sohat ri.",
+                    lyricsDevanagari = "स्थायी: आज खेलो श्याम संग होरी रे,\nपिचकारी रंग भरी केसर की।\nअंतरा: कुँवर कन्हैया संग सखी राधा,\nरंग भरी जोड़ी सोहत री।",
+                    lyricsRoman = "Sthayi: Aaj khelo Shyam sang hori re,\npichkari rang bhari kesar ki.\nAntara: Kunwar Kanhaiya sang sakhi Radha,\nrang bhari jodi sohat ri.",
                     playTokens = NotationParser.parseSwaraTokens(
                         "रे|R|2|360;म|m|5|360;प|P|7|380;ध|D|9|380;नि॒|n|10|240;ध|D|9|240;प|P|7|420;म|m|5|360;ग॒|g|3|220;रे|R|2|220;म|m|5|360;म|m|5|360;प|P|7|520;प|P|7|520;म|m|5|380;ग॒|g|3|240;रे|R|2|460"
                     ).ifEmpty { fallbackPlay }
@@ -294,6 +310,7 @@ internal object BhatkhandeCatalogExtra {
             ) + simpleBandish(
                 id = "kafi_b2",
                 title = "Aaj Biraj Mein Hori Re",
+                titleMr = "आज बिरज में होरी रे",
                 formEn = "Hori / Khayal",
                 formMr = "होरी / ख्याल",
                 laya = BandishLaya.MADHYA,
@@ -314,32 +331,27 @@ internal object BhatkhandeCatalogExtra {
                 fallbackPlay = fallbackPlay
             )
 
-            "raag_bhairavi_l3" -> simpleBandish(
-                id = "bhairavi_b1",
-                title = "Bhavani Dayani",
-                formEn = "Chhota Khayal",
-                formMr = "छोटा ख्याल",
-                laya = BandishLaya.MADHYA,
-                sthayi = listOf(
-                    c(1, "S", "भ", "Bha", "×"), c(2, "r", "वा", "vaa"), c(3, "g", "नी", "ni"), c(4, "m", "द", "da"),
-                    c(5, "P", "या", "yaa", "२"), c(6, "d", "नी", "ni"), c(7, "P", "म", "ma"), c(8, "m", "हा", "haa"),
-                    c(9, "g", "वा", "vaa", "०"), c(10, "r", "क", "ka"), c(11, "S", "वा", "vaa"), c(12, "n.", "नी", "ni"),
-                    c(13, "d.", "सु", "su", "३"), c(14, "n.", "र", "ra"), c(15, "S", "न", "na"), c(16, "r", "र", "ra")
-                ),
-                antara = listOf(
-                    c(1, "m", "ज", "Ja", "×"), c(2, "P", "ग", "ga"), c(3, "d", "त", "ta"), c(4, "n", "ज", "ja"),
-                    c(5, "S'", "न", "na", "२"), c(6, "S'", "नी", "ni"), c(7, "n", "सं", "san"), c(8, "d", "क", "ka"),
-                    c(9, "P", "ट", "ta", "०"), c(10, "m", "ह", "ha"), c(11, "g", "र", "ra"), c(12, "r", "नी", "ni"),
-                    c(13, "S", "कृ", "kri", "३"), c(14, "r", "पा", "paa"), c(15, "g", "क", "ka"), c(16, "S", "रो", "ro")
-                ),
-                lyricsMr = "स्थायी: भवानी दयानी महावाक वानी, सुरनर मुनिजन ध्यावे।\nअंतरा: जगत जननी संकट हरनी, कृपा करो मातु भवानी।",
-                lyricsEn = "Sthayi: Bhavani dayani mahavak vaani, surnar munijan dhyave.\nAntara: Jagat janani sankat harani, kripa karo maatu Bhavani.",
-                fallbackPlay = fallbackPlay
+            "raag_bhairavi_l3" -> listOf(
+                BandishComposition(
+                    id = "bhairavi_shyama_sundara",
+                    title = "Shyama Sundara Madana Mohana",
+                    titleMr = "श्याम सुंदर मदन मोहन",
+                    formEn = "Khayal",
+                    formMr = "ख्याल",
+                    taal = "Dadra (6 Matras)",
+                    laya = "Madhya",
+                    layaTag = BandishLaya.MADHYA,
+                    sections = emptyList(),
+                    lyricsDevanagari = "स्थायी: श्याम सुंदर मदन मोहन, जागो मेरे लाला।\nअंतरा: प्रात भानु प्रगट भये, ग्वाल बाल मिलन आये, तुमरे दरस काज ठाड़े, मोहन मुरली वाला।",
+                    lyricsRoman = "Sthayi: Shyama Sundara Madana Mohana Jaago Mere Lala\nAntara: Praata Bhaanu prakat bhaye, gwaala baala milana aaye, tumare darasa kaaja thaade, mohana murali wala",
+                    playTokens = emptyList()
+                )
             )
 
             "raag_asawari_l3" -> simpleBandish(
                 id = "asawari_b1",
                 title = "Asawari Gunijan Gaavat",
+                titleMr = "आसावरी गुनिजन गावत",
                 formEn = "Lakshangeet",
                 formMr = "लक्षणगीत",
                 laya = BandishLaya.MADHYA,
@@ -358,57 +370,61 @@ internal object BhatkhandeCatalogExtra {
                 lyricsMr = "स्थायी: आसावरी गुनिजन गावत, ध ग वादी संवादी मन भावत।\nअंतरा: ग नि वर्ज्य आरोह में राखो, कोमल ग ध नि अवरोह सोहत।",
                 lyricsEn = "Sthayi: Asawari gunijan gaavat, Dha Ga vadi samvadi man bhavat.\nAntara: Ga Ni varjit aroh mein raakho, komal Ga Dha Ni avroh sohat.",
                 fallbackPlay = fallbackPlay
+            ) + listOf(
+                BandishComposition(
+                    id = "asawari_bhor_kai_milana",
+                    title = "Bhor Kai Milana Bhailawa More",
+                    titleMr = "भोर कै मिलन भैलवा मोरे",
+                    formEn = "Drut Khayal",
+                    formMr = "द्रुत ख्याल",
+                    taal = "Teental (16 Matras)",
+                    laya = "Drut",
+                    layaTag = BandishLaya.DRUT,
+                    sections = emptyList(),
+                    lyricsDevanagari = "स्थायी: भोर कै मिलन भैलवा मोरे, वा प्रीतम ढिंगवा, रास मंदिलरा, बाजे मंदिलरा।\nअंतरा: आओ गाओ नाचो सब सखिया सहेली, सदारंग गले लागे रहिलवा।",
+                    lyricsRoman = "Sthayi: Bhor kai milana bhailawa more, wa preetama dhingawa, raas mandilara, baaje mandilaraa\nAntara: Aao gaao naacho sab sakhiya saheli, sadaaranga gale laage rahilawa",
+                    playTokens = emptyList()
+                )
             )
 
-            "raag_tilak_kamod_l3" -> simpleBandish(
-                id = "tilak_kamod_b1",
-                title = "Neer Bharan Kaise Jaaun",
-                formEn = "Chhota Khayal",
-                formMr = "छोटा ख्याल",
-                laya = BandishLaya.MADHYA,
-                sthayi = listOf(
-                    c(1, "P.", "नी", "Nee", "×"), c(2, "N.", "र", "ra"), c(3, "S", "भ", "bha"), c(4, "R", "र", "ra"),
-                    c(5, "G", "न", "na", "२"), c(6, "S", "कै", "kai"), c(7, "R", "से", "se"), c(8, "m", "जा", "jaa"),
-                    c(9, "P", "ऊँ", "un", "०"), c(10, "-", "ऽ", "ऽ"), c(11, "D", "ड", "da"), c(12, "m", "ग", "ga"),
-                    c(13, "G", "रि", "ri", "३"), c(14, "S", "या", "ya"), c(15, "R", "रो", "ro"), c(16, "S", "क", "ka")
-                ),
-                antara = listOf(
-                    c(1, "m", "म", "Ma", "×"), c(2, "P", "ट", "ta"), c(3, "S'", "की", "ki"), c(4, "S'", "फो", "pho"),
-                    c(5, "R'", "री", "ri", "२"), c(6, "G'", "मो", "mo"), c(7, "S'", "री", "ri"), c(8, "P", "ब", "ba"),
-                    c(9, "D", "इ", "i", "०"), c(10, "m", "याँ", "yaan"), c(11, "P", "म", "ma"), c(12, "m", "रो", "ro"),
-                    c(13, "G", "री", "ri", "३"), c(14, "S", "का", "Kaa"), c(15, "R", "न्हा", "nhaa"), c(16, "S", "ऽ", "ऽ")
-                ),
-                lyricsMr = "स्थायी: नीर भरन कैसे जाऊँ, डगरिया रोकत श्याम।\nअंतरा: मटकी फोरी मोरी बइयाँ मरोरी, लाज ना आवत कान्हा।",
-                lyricsEn = "Sthayi: Neer bharan kaise jaaun, dagariya rokat Shyam.\nAntara: Matki phori mori baiyaan marori, laaj na aavat Kanha.",
-                fallbackPlay = fallbackPlay
+            "raag_tilak_kamod_l3" -> listOf(
+                BandishComposition(
+                    id = "tilak_kamod_b1",
+                    title = "Neer Bharan Kaise Jaoon Sakhi Ab",
+                    titleMr = "नीर भरन कैसे जाऊँ सखी अब",
+                    formEn = "Bandish",
+                    formMr = "बंदिश",
+                    taal = "Teental (16 Matras)",
+                    laya = "Madhya",
+                    layaTag = BandishLaya.MADHYA,
+                    sections = emptyList(),
+                    lyricsDevanagari = "स्थायी: नीर भरन कैसे जाऊँ सखी अब\n(राधा सखीला म्हणते: हे सखे, मी पाणी भरायला कशी जाऊ?)\nडगर चलत मोसे करत रार मैं\n(वाटेत चालताना तो कृष्ण माझी खोडी काढतो)\nअंतरा:\nऐसो चंचल चपल हठ नटखट मान,\n(तो खूप चंचल, खोडकर, नाटकी आणि हट्टी आहे);\nतन कहु की बात\n(तो कोणाचेही ऐकत नाही)\nविनती करत मैं गई रे हार अब\n(त्याला विनवणी करून मी आता थकले आहे)",
+                    lyricsRoman = "Sthayi: Neer bharan kaise jaoon sakhi ab\n(Radha says: O my sakhi (female friend), How do I go to fill water)\nDagar chalat mo seh karat raar mein\n(On the way he (Krishna) teases me)\nAntara:\nEiso chanchal chapal hat nat khat maan,\n(He is clever & naughty, is dramatic and very stubborn);\nTana kahu ki baat\n(Doesn’t listen to anybody)\nVinati karat mein gayi re haar ab\n(I am tired of requesting him not to tease me)",
+                    playTokens = emptyList()
+                )
             )
 
-            "raag_kedar_l3" -> simpleBandish(
-                id = "kedar_b1",
-                title = "Kanha Re Nand Nandan",
-                formEn = "Chhota Khayal",
-                formMr = "छोटा ख्याल",
-                laya = BandishLaya.MADHYA,
-                sthayi = listOf(
-                    c(1, "S", "का", "Kaa", "×"), c(2, "m", "न्हा", "nhaa"), c(3, "m", "रे", "re"), c(4, "P", "नं", "Nan"),
-                    c(5, "M'", "द", "da", "२"), c(6, "P", "नं", "nan"), c(7, "D", "द", "da"), c(8, "P", "न", "na"),
-                    c(9, "m", "बं", "ban", "०"), c(10, "P", "सी", "si"), c(11, "m", "ब", "ba"), c(12, "G", "ज", "ja"),
-                    c(13, "m", "इ", "i", "३"), c(14, "R", "या", "ya"), c(15, "S", "ऽ", "ऽ"), c(16, "-", "ऽ", "ऽ")
-                ),
-                antara = listOf(
-                    c(1, "m", "य", "Ya", "×"), c(2, "P", "मु", "mu"), c(3, "D", "ना", "naa"), c(4, "P", "त", "ta"),
-                    c(5, "S'", "ट", "ta", "२"), c(6, "S'", "रा", "raa"), c(7, "R'", "स", "sa"), c(8, "S'", "र", "ra"),
-                    c(9, "N", "चा", "chaa", "०"), c(10, "D", "व", "va"), c(11, "P", "त", "ta"), c(12, "M'", "सु", "su"),
-                    c(13, "P", "न", "na", "३"), c(14, "m", "त", "ta"), c(15, "R", "रे", "re"), c(16, "S", "ऽ", "ऽ")
-                ),
-                lyricsMr = "स्थायी: कान्हा रे नंद नंदन, बंसी बजइया मनमोहन।\nअंतरा: यमुना तट रास रचावत, सुनत मोरी सुध बिसरी।",
-                lyricsEn = "Sthayi: Kanha re Nand Nandan, bansi bajaiya Manmohan.\nAntara: Yamuna tat raas rachaavat, sunat mori sudh bisri.",
-                fallbackPlay = fallbackPlay
+            "raag_kedar_l3" -> listOf(
+                BandishComposition(
+                    id = "kedar_b1",
+                    title = "Kanha Re Nand Nandan",
+                    titleMr = "कान्हा रे नंद नंदन",
+                    formEn = "Bandish",
+                    formMr = "बंदिश",
+                    taal = "Teental (16 Matras)",
+                    laya = "Madhya",
+                    layaTag = BandishLaya.MADHYA,
+                    sections = emptyList(),
+                    lyricsDevanagari = "स्थायी: कान्हा रे नंद नंदन, कान्हा रे नंद नंदन, परम निरंजन, हे दुख भंजन।\nअंतरा: कंठ बनी मोतियन की माला, कंठ बनी मोतियन की माला, पेहरत मुदित हरि बृजबाला रे।",
+                    lyricsRoman = "Sthayi: Kanha re nand nandan, Kanha re nand nandan, Param niranjan, Hey dukh bhanjan\nAntara: Kanth bani motiyan ki maala, Kanth bani motiyan ki maala, Pehrat muddit hari brijbala re",
+                    playTokens = emptyList()
+                )
             )
 
             "raag_vrindavani_sarang_l3" -> simpleBandish(
                 id = "vrindavani_sarang_b1",
                 title = "Jaaun Main Tope Vaari",
+                titleMr = "जाऊँ मैं तोपे वारी",
                 formEn = "Chhota Khayal",
                 formMr = "छोटा ख्याल",
                 laya = BandishLaya.MADHYA,
@@ -429,55 +445,44 @@ internal object BhatkhandeCatalogExtra {
                 fallbackPlay = fallbackPlay
             )
 
-            "raag_bihag_l3" -> simpleBandish(
-                id = "bihag_b1",
-                title = "Kaise Sukh Sove",
-                formEn = "Chhota Khayal",
-                formMr = "छोटा ख्याल",
-                laya = BandishLaya.MADHYA,
-                sthayi = listOf(
-                    c(1, "N.", "कै", "Kai", "×"), c(2, "S", "से", "se"), c(3, "G", "सु", "su"), c(4, "m", "ख", "kha"),
-                    c(5, "P", "सो", "so", "२"), c(6, "M'", "वे", "ve"), c(7, "P", "निं", "nin"), c(8, "G", "दि", "di"),
-                    c(9, "m", "या", "ya", "०"), c(10, "G", "ना", "naa"), c(11, "R", "आ", "aa"), c(12, "S", "वे", "ve"),
-                    c(13, "N.", "पि", "pi", "३"), c(14, "S", "या", "ya"), c(15, "G", "ऽ", "ऽ"), c(16, "m", "ऽ", "ऽ")
-                ),
-                antara = listOf(
-                    c(1, "G", "बि", "Bi", "×"), c(2, "m", "र", "ra"), c(3, "P", "हा", "haa"), c(4, "N", "स", "sa"),
-                    c(5, "S'", "ता", "taa", "२"), c(6, "S'", "वे", "ve"), c(7, "N", "जि", "ji"), c(8, "D", "या", "ya"),
-                    c(9, "P", "घ", "gha", "०"), c(10, "M'", "ब", "ba"), c(11, "P", "रा", "raa"), c(12, "G", "वे", "ve"),
-                    c(13, "m", "अ", "a", "३"), c(14, "G", "ब", "ba"), c(15, "R", "आ", "aa"), c(16, "S", "वो", "vo")
-                ),
-                lyricsMr = "स्थायी: कैसे सुख सोवे निंदिया ना आवे, पिया परदेस सिधारे।\nअंतरा: बिरहा सतावे जिया घबरावे, अब घर आओ प्यारे।",
-                lyricsEn = "Sthayi: Kaise sukh sove nindiya na aave, piya pardes sidhaare.\nAntara: Biraha sataave jiya ghabraave, ab ghar aao pyaare.",
-                fallbackPlay = fallbackPlay
+            "raag_bihag_l3" -> listOf(
+                BandishComposition(
+                    id = "bihag_jhanana_jhanana",
+                    title = "Jhanana Jhanana Moree Baaje Paijaniya",
+                    titleMr = "झनन झनन मोरी बाजे पैजनिया",
+                    formEn = "Drut Khayal",
+                    formMr = "द्रुत ख्याल",
+                    taal = "Teental (16 Matras)",
+                    laya = "Drut",
+                    layaTag = BandishLaya.DRUT,
+                    sections = emptyList(),
+                    lyricsDevanagari = "स्थायी: झनन झनन मोरी बाजे पैजनिया, लटक लटक तोरी चाल मोहनिया।\nअंतरा: नैन बसे री साँवरी सूरत, लिपटत दधी माखन मुख बहिया।",
+                    lyricsRoman = "Sthayi: Jhanana jhanana moree baaje paijaniya, lataka lataka toree chaala mohaniya\nAntara: Naina base ree saanvaree soorata, lipatata dadhee maakhana mukha bahiya",
+                    playTokens = emptyList()
+                )
             )
 
-            "raag_alhaiyya_bilawal_l3" -> simpleBandish(
-                id = "alhaiyya_bilawal_b1",
-                title = "Suno Mori Sakhi Ri",
-                formEn = "Chhota Khayal",
-                formMr = "छोटा ख्याल",
-                laya = BandishLaya.MADHYA,
-                sthayi = listOf(
-                    c(1, "G", "सु", "Su", "×"), c(2, "R", "नो", "no"), c(3, "G", "मो", "mo"), c(4, "P", "री", "ri"),
-                    c(5, "D", "स", "sa", "२"), c(6, "n", "खी", "khi"), c(7, "D", "री", "ri"), c(8, "P", "ऽ", "ऽ"),
-                    c(9, "m", "आ", "aa", "०"), c(10, "G", "ज", "ja"), c(11, "R", "भो", "bho"), c(12, "S", "र", "ra"),
-                    c(13, "D.", "भ", "bha", "३"), c(14, "S", "ई", "ee"), c(15, "R", "सु", "su"), c(16, "G", "हा", "haa")
-                ),
-                antara = listOf(
-                    c(1, "G", "पं", "Pan", "×"), c(2, "P", "छी", "chhi"), c(3, "D", "बो", "bo"), c(4, "N", "ल", "la"),
-                    c(5, "S'", "त", "ta", "२"), c(6, "S'", "मी", "mee"), c(7, "N", "ठी", "thi"), c(8, "D", "बा", "baa"),
-                    c(9, "n", "नी", "ni", "०"), c(10, "D", "जा", "jaa"), c(11, "P", "गो", "go"), c(12, "m", "न", "Na"),
-                    c(13, "G", "न्द", "nda", "३"), c(14, "R", "ला", "laa"), c(15, "S", "ल", "la"), c(16, "-", "ऽ", "ऽ")
-                ),
-                lyricsMr = "स्थायी: सुनो मोरी सखी री, आज भोर भई सुहानी।\nअंतरा: पंछी बोलत मीठी बानी, जागो अब नंदलाल।",
-                lyricsEn = "Sthayi: Suno mori sakhi ri, aaj bhor bhai suhaani.\nAntara: Panchhi bolat meethi baani, jaago ab Nandlal.",
-                fallbackPlay = fallbackPlay
+            "raag_alhaiyya_bilawal_l3" -> listOf(
+                BandishComposition(
+                    id = "alhaiyya_bilawal_sumiran",
+                    title = "Sumiran Kar Bhajnaam Raam Ko",
+                    titleMr = "सुमिरन कर भजनाम राम को",
+                    formEn = "Drut Khayal",
+                    formMr = "द्रुत ख्याल",
+                    taal = "Teental (16 Matras)",
+                    laya = "Drut",
+                    layaTag = BandishLaya.DRUT,
+                    sections = emptyList(),
+                    lyricsDevanagari = "स्थायी: सुमिरन कर भजनाम राम को, जो कछु भला होवे तेरा बंदे।\nअंतरा: इक दिन पा घर जाना होगा, सोच समझ अपने नामा धाम को।",
+                    lyricsRoman = "Sthayi: Sumiran kar bhajnaam raam ko, jo kachhu bhala hove tera bande\nAntara: Ik din pa ghar jaana hoga, soch samajh apane naama dhaam ko",
+                    playTokens = emptyList()
+                )
             )
 
             "raag_jaunpuri_l4" -> simpleBandish(
                 id = "jaunpuri_b1",
                 title = "Baje Re Muraliya",
+                titleMr = "बाजे रे मुरलिया",
                 formEn = "Chhota Khayal",
                 formMr = "छोटा ख्याल",
                 laya = BandishLaya.MADHYA,
@@ -501,6 +506,7 @@ internal object BhatkhandeCatalogExtra {
             "raag_kalingada_l4" -> simpleBandish(
                 id = "kalingada_b1",
                 title = "Kalingada Man Bhavat",
+                titleMr = "कलिंगडा मन भावत",
                 formEn = "Lakshangeet",
                 formMr = "लक्षणगीत",
                 laya = BandishLaya.DRUT,
@@ -519,6 +525,7 @@ internal object BhatkhandeCatalogExtra {
             "raag_hameer_l4" -> simpleBandish(
                 id = "hameer_b1",
                 title = "Chameli Phuli Champa",
+                titleMr = "चमेली फूली चंपा",
                 formEn = "Chhota Khayal",
                 formMr = "छोटा ख्याल",
                 laya = BandishLaya.MADHYA,
@@ -542,6 +549,7 @@ internal object BhatkhandeCatalogExtra {
             "raag_patdeep_l4" -> simpleBandish(
                 id = "patdeep_b1",
                 title = "Manva Kaise Dheer Dharun",
+                titleMr = "मनवा कैसे धीर धरूँ",
                 formEn = "Chhota Khayal",
                 formMr = "छोटा ख्याल",
                 laya = BandishLaya.MADHYA,
@@ -565,6 +573,7 @@ internal object BhatkhandeCatalogExtra {
             "raag_tilang_l4" -> simpleBandish(
                 id = "tilang_b1",
                 title = "Kahe Karat Mose Barjori",
+                titleMr = "काहे करत मोसे बरजोरी",
                 formEn = "Chhota Khayal",
                 formMr = "छोटा ख्याल",
                 laya = BandishLaya.DRUT,
@@ -583,6 +592,7 @@ internal object BhatkhandeCatalogExtra {
             "raag_deskar_l4" -> simpleBandish(
                 id = "deskar_b1",
                 title = "Hoon To Tore Gun Gaavat",
+                titleMr = "हूँ तो तोरे गुन गावत",
                 formEn = "Lakshangeet",
                 formMr = "लक्षणगीत",
                 laya = BandishLaya.MADHYA,

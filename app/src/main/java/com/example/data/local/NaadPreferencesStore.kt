@@ -38,6 +38,8 @@ data class NaadUserPreferences(
     val activeStudentId: String = "stu_ananya",
     val activeParentChildId: String = "stu_ananya",
     val lastBackupEpochMs: Long = 0L,
+    val selectedLevelFilter: Int? = null,
+    val displayName: String = "",
     val serverConfig: ServerAppConfig = ServerAppConfig()
 )
 
@@ -53,6 +55,8 @@ class NaadPreferencesStore(private val context: Context) {
         val ACTIVE_STUDENT_ID = stringPreferencesKey("active_student_id")
         val ACTIVE_PARENT_CHILD_ID = stringPreferencesKey("active_parent_child_id")
         val LAST_BACKUP_MS = longPreferencesKey("last_backup_ms")
+        val SELECTED_LEVEL_FILTER = intPreferencesKey("selected_level_filter")
+        val DISPLAY_NAME = stringPreferencesKey("display_name")
         val SERVER_CURRICULUM_VERSION = intPreferencesKey("server_curriculum_version")
         val SERVER_FEATURED_RAAG_ID = stringPreferencesKey("server_featured_raag_id")
         val SERVER_ANNOUNCEMENT = stringPreferencesKey("server_announcement")
@@ -79,6 +83,8 @@ class NaadPreferencesStore(private val context: Context) {
             activeStudentId = prefs[Keys.ACTIVE_STUDENT_ID] ?: "stu_ananya",
             activeParentChildId = prefs[Keys.ACTIVE_PARENT_CHILD_ID] ?: "stu_ananya",
             lastBackupEpochMs = prefs[Keys.LAST_BACKUP_MS] ?: 0L,
+            selectedLevelFilter = prefs[Keys.SELECTED_LEVEL_FILTER]?.takeIf { it > 0 },
+            displayName = prefs[Keys.DISPLAY_NAME].orEmpty(),
             serverConfig = ServerAppConfig(
                 curriculumVersion = prefs[Keys.SERVER_CURRICULUM_VERSION] ?: 1,
                 featuredRaagId = prefs[Keys.SERVER_FEATURED_RAAG_ID].orEmpty(),
@@ -131,6 +137,27 @@ class NaadPreferencesStore(private val context: Context) {
 
     suspend fun setLastBackupEpochMs(epochMs: Long) {
         context.naadDataStore.edit { it[Keys.LAST_BACKUP_MS] = epochMs }
+    }
+
+    suspend fun setSelectedLevelFilter(levelOrder: Int?) {
+        context.naadDataStore.edit { prefs ->
+            if (levelOrder == null || levelOrder <= 0) {
+                prefs.remove(Keys.SELECTED_LEVEL_FILTER)
+            } else {
+                prefs[Keys.SELECTED_LEVEL_FILTER] = levelOrder.coerceIn(1, 7)
+            }
+        }
+    }
+
+    suspend fun setDisplayName(displayName: String) {
+        val clean = displayName.trim().take(80)
+        context.naadDataStore.edit { prefs ->
+            if (clean.isBlank()) {
+                prefs.remove(Keys.DISPLAY_NAME)
+            } else {
+                prefs[Keys.DISPLAY_NAME] = clean
+            }
+        }
     }
 
     suspend fun cacheServerConfig(config: ServerAppConfig) {

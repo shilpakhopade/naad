@@ -44,15 +44,15 @@ internal object NaadSyllabusPrarambhikRaags {
             bodyHi = "थाट: बिलावल | वादी: म | संवादी: सा | जाति: औडव–औडव (ग, नि वर्ज्य) | सभी शुद्ध स्वर | समय: रात्रि का द्वितीय प्रहर।",
             bodyMr = "थाट: बिलावल | वादी: म | संवादी: सा | जाती: औडव–औडव (ग व नि वर्ज्य) | सर्व शुद्ध स्वर | समय: रात्रीचा दुसरा प्रहर.",
             arohTokens = "सा|S|0|420;रे|R|2|420;म|m|5|420;प|P|7|420;ध|D|9|420;सां|S'|12|650",
-            avrohTokens = "सां|S'|12|420;ध|D|9|420;प|P|7|420;म|m|5|420;रे|R|2|420;सा|S|0|680",
-            pakadTokens = "रे|R|2|400;म|m|5|460;प|P|7|420;ध|D|9|480;म|m|5|420;रे|R|2|380;सा|S|0|460;ध़|D.|-3|400;सा|S|0|650",
+            avrohTokens = "सां|S'|12|420;ध|D|9|420;म|m|5|420;रे|R|2|460;,|,|0|220;सा|S|0|400;रे|R|2|400;ध़|D.|-3|420;सा|S|0|680",
+            pakadTokens = "म|m|5|400;प|P|7|400;ध|D|9|480;,|,|0|220;म|m|5|400;रे|R|2|400;प|P|7|480;,|,|0|220;ध|D|9|400;म|m|5|400;रे|R|2|460;,|,|0|220;ध़|D.|-3|400;,|,|0|180;ध़|D.|-3|420;सा|S|0|680",
             palteTokens = "सा|S|0|350;रे|R|2|350;म|m|5|350;रे|R|2|350;म|m|5|350;प|P|7|350;म|m|5|350;प|P|7|350;ध|D|9|350;प|P|7|350;ध|D|9|350;सां|S'|12|620",
-            bandishTitle = "Lakshangeet: Durga Gunijan Gaavat (Teental)",
+            bandishTitle = "Drut Khayal: Mana Mohana Muraliwala (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: दुर्गा गुनिजन गावत, ग नि वर्जित सुहावत।\nअंतरा: म सा वादी संवादी, बिलावल थाट से आवत।",
-            bandishLyricsRoman = "Sthayi: Durga gunijan gaavat, Ga Ni varjit suhavat.\nAntara: Ma Sa vadi samvadi, Bilawal thaat se aavat.",
+            bandishLyricsDevanagari = "स्थायी: मन मोहन मुरलीवाला, मुरली वाला सखी है काला।\nअंतरा: निसदिन जाको ध्यान धरत है, मुनि निगमागम गुण गावत है, जित जइये उत हम देखत है, सीस मुकुट गले बनमाला।",
+            bandishLyricsRoman = "Sthayi: Mana mohana muraliwala, murali wala sakhi hai kaala\nAntara: Nisadina jaako dhyaan dharat hai, muni nigamaagam guna gaavata hai, jita jaiyye uta hum dekhata hai, seesa mukuta gale banamaalaa",
             sharingTier = "OFFICIAL",
-            contentVersion = 2
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_kafi_l1",
@@ -75,10 +75,10 @@ internal object NaadSyllabusPrarambhikRaags {
             palteTokens = "सा|S|0|350;रे|R|2|350;ग॒|g|3|350;रे|R|2|350;ग॒|g|3|350;म|m|5|350;ग॒|g|3|350;म|m|5|350;प|P|7|350;म|m|5|350;प|P|7|350;ध|D|9|350",
             bandishTitle = "Dhrut Khyal: Aaj Khelo Shyam Sang Hori Re (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: आज खेलो श्याम संग होरी रे, पिचकारी रंग भरी केसर की।\nअंतरा: आज कुँवर कन्हैया संग सखी राधा, रंग भरी जोड़ी सोहत री।",
-            bandishLyricsRoman = "Sthayi: Aaj khelo Shyam sang hori re, pichkari rang bhari kesar ki.\nAntara: Aaj kunwar Kanhaiya sang sakhi Radha, rang bhari jodi sohat ri.",
+            bandishLyricsDevanagari = "स्थायी: आज खेलो श्याम संग होरी रे, पिचकारी रंग भरी केसर की।\nअंतरा: कुँवर कन्हैया संग सखी राधा, रंग भरी जोड़ी सोहत री।",
+            bandishLyricsRoman = "Sthayi: Aaj khelo Shyam sang hori re, pichkari rang bhari kesar ki.\nAntara: Kunwar Kanhaiya sang sakhi Radha, rang bhari jodi sohat ri.",
             sharingTier = "OFFICIAL",
-            contentVersion = 1
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_bhimpalasi_l3",
@@ -96,15 +96,15 @@ internal object NaadSyllabusPrarambhikRaags {
             bodyHi = "थाट: काफ़ी | वादी: म | संवादी: सा | जाति: औडव–संपूर्ण (आरोह में रे, ध वर्ज्य) | कोमल ग (ग॒) व कोमल नि (नि॒) | समय: दिन का तीसरा प्रहर।",
             bodyMr = "थाट: काफी | वादी: म | संवादी: सा | जाती: औडव–संपूर्ण (आरोहात रे, ध वर्ज्य) | कोमल ग (ग॒) व कोमल नि (नि॒) | समय: दुपारचा तिसरा प्रहर.",
             arohTokens = "नि़॒|n.|-2|420;सा|S|0|420;ग॒|g|3|420;म|m|5|420;प|P|7|420;नि॒|n|10|420;सां|S'|12|650",
-            avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध|D|9|420;प|P|7|420;म|m|5|420;ग॒|g|3|420;रे|R|2|420;सा|S|0|680",
-            pakadTokens = "नि़॒|n.|-2|400;सा|S|0|420;म|m|5|480;ग॒|g|3|380;म|m|5|420;प|P|7|420;ग॒|g|3|380;म|m|5|420;ग॒|g|3|380;रे|R|2|380;सा|S|0|650",
+            avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध|D|9|420;प|P|7|480;,|,|0|220;म|m|5|400;प|P|7|400;ग॒|g|3|400;म|m|5|460;,|,|0|220;ग॒|g|3|420;,|,|0|180;रे|R|2|420;,|,|0|180;सा|S|0|680",
+            pakadTokens = "ग॒|g|3|400;म|m|5|400;प|P|7|400;नि॒|n|10|460;,|,|0|220;ध|D|9|400;प|P|7|400;म|m|5|400;प|P|7|400;ग॒|g|3|400;म|m|5|460;,|,|0|220;सा|S|0|400;ग॒|g|3|400;म|m|5|400;ग॒|g|3|400;रे|R|2|460;,|,|0|200;सा|S|0|680",
             palteTokens = "सा|S|0|360;ग॒|g|3|360;म|m|5|360;ग॒|g|3|360;म|m|5|360;प|P|7|360;म|m|5|360;प|P|7|360;नि॒|n|10|360;प|P|7|360;नि॒|n|10|360;सां|S'|12|600",
-            bandishTitle = "Bandish: Ja Ja Re Apne Mandirva (Teental) / Ektal Vilambit",
-            bandishTaal = "Teental (16 Matras) · Also practiced in Ektal (12 Matras)",
-            bandishLyricsDevanagari = "स्थायी: जा जा रे अपने मंदिरवा, सुन पावेगी मोरी ननदिया।\nअंतरा: अबके बिछुरे ना मिलो कबहूँ, मैं तो भई बावरिया।",
-            bandishLyricsRoman = "Sthayi: Ja ja re apne mandirva, sun paavegi mori nanadiya.\nAntara: Abke bichhure na milo kabahun, main to bhai baavariya.",
+            bandishTitle = "Drut Khayal: Ja Ja Re Apne Mandirava (Teental)",
+            bandishTaal = "Teental (16 Matras)",
+            bandishLyricsDevanagari = "स्थायी: जा जा रे अपने मंदिरवा, सुन पावे मोरी सास ननदिया।\nअंतरा: सुन हु सदारंग तुमको चाहत है, क्या तुम हमको वचन दिया।",
+            bandishLyricsRoman = "Sthayi: Ja Ja Re apne mandirava, suna paave mori saas nanadiya\nAntara: Suna hu sadaaranga tumako chaahata hai, kya tuma humko vachana diya",
             sharingTier = "OFFICIAL",
-            contentVersion = 2
+            contentVersion = 4
         ),
         CurriculumItemEntity(
             id = "raag_bageshri_l4",
@@ -121,16 +121,16 @@ internal object NaadSyllabusPrarambhikRaags {
             bodyEn = "Thaat: Kafi | Vadi: Ma | Samvadi: Sa | Jaati: Audav–Shadav/Sampoorna | Time: 2nd Prahar of Night.",
             bodyHi = "थाट: काफ़ी | वादी: म | संवादी: सा | जाति: औडव–षाडव/संपूर्ण | समय: रात्रि द्वितीय प्रहर।",
             bodyMr = "थाट: काफी | वादी: म | संवादी: सा | जाती: औडव–षाडव/संपूर्ण | समय: रात्रीचा दुसरा प्रहर.",
-            arohTokens = "सा|S|0|420;ग॒|g|3|420;म|m|5|420;ध|D|9|420;नि॒|n|10|420;सां|S'|12|650",
-            avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध|D|9|420;म|m|5|420;प|P|7|380;ध|D|9|380;ग॒|g|3|420;रे|R|2|420;सा|S|0|680",
-            pakadTokens = "ध़|D.|-3|400;नि़॒|n.|-2|400;सा|S|0|420;म|m|5|480;ग॒|g|3|380;रे|R|2|380;सा|S|0|650",
-            palteTokens = "सा|S|0|360;ग॒|g|3|360;म|m|5|360;ध|D|9|360;नि॒|n|10|360;सां|S'|12|600",
-            bandishTitle = "Bandish: Kaun Gat Bhai Mori (Ektal)",
-            bandishTaal = "Ektal (12 Matras)",
-            bandishLyricsDevanagari = "स्थायी: कौन गत भई मोरी, पिया बिन जिया ना माने।",
-            bandishLyricsRoman = "Sthayi: Kaun gat bhai mori, piya bin jiya na maane.",
+            arohTokens = "नि़॒|n.|-2|420;सा|S|0|420;ग॒|g|3|420;म|m|5|420;ध|D|9|420;नि॒|n|10|420;सां|S'|12|650",
+            avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध|D|9|420;म|m|5|480;,|,|0|220;प|P|7|380;ध|D|9|380;म|m|5|440;,|,|0|220;ग॒|g|3|420;रे|R|2|420;सा|S|0|680",
+            pakadTokens = "ग॒|g|3|400;म|m|5|400;ध|D|9|400;नि॒|n|10|400;ध|D|9|400;म|m|5|480;,|,|0|220;प|P|7|380;ध|D|9|380;म|m|5|440;,|,|0|220;ग॒|g|3|420;,|,|0|180;रे|R|2|420;,|,|0|180;सा|S|0|680",
+            palteTokens = "नि़॒|n.|-2|360;सा|S|0|360;ग॒|g|3|360;म|m|5|360;ध|D|9|360;नि॒|n|10|360;सां|S'|12|600",
+            bandishTitle = "Drut Khayal: Payala Baaje Mori (Teental)",
+            bandishTaal = "Teental (16 Matras)",
+            bandishLyricsDevanagari = "स्थायी: पायल बाजे मोरी झांजर प्यारे, कैसे आऊँ तोरे मिलनारे।\nअंतरा: जाग रही मोरी सास ननंदरी, जिया डर पावत रैना अंधेरी।",
+            bandishLyricsRoman = "Sthayi: Payal baaje mori jhaanjhar pyaare, kaise aaon tore milanaare.\nAntara: Jaag rahi mori saas nanandri, jiya dar paavat raina andheri.",
             sharingTier = "OFFICIAL",
-            contentVersion = 3
+            contentVersion = 6
         ),
         CurriculumItemEntity(
             id = "raag_desh_l1",
@@ -147,16 +147,16 @@ internal object NaadSyllabusPrarambhikRaags {
             bodyEn = "Thaat: Khamaj | Vadi: Re | Samvadi: Pa | Jaati: Audav–Sampoorna (Ga & Dha omitted in Aroh; Ni Shuddha in Aroh, Komal Ni in Avroh) | Time: Night (2nd Prahar).",
             bodyHi = "थाट: खमाज | वादी: रे | संवादी: प | जाति: औडव–संपूर्ण (आरोह में ग, ध वर्ज्य; आरोह में शुद्ध नि, अवरोह में कोमल नि) | समय: रात्रि का द्वितीय प्रहर।",
             bodyMr = "थाट: खमाज | वादी: रे | संवादी: प | जाती: औडव–संपूर्ण (आरोहात ग, ध वर्ज्य; आरोहात शुद्ध नि, अवरोहात कोमल नि) | समय: रात्रीचा दुसरा प्रहर.",
-            arohTokens = "सा|S|0|420;रे|R|2|420;म|m|5|420;प|P|7|420;नि|N|11|420;सां|S'|12|650",
-            avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध|D|9|420;प|P|7|420;म|m|5|420;ग|G|4|420;रे|R|2|420;ग|G|4|380;सा|S|0|680",
-            pakadTokens = "रे|R|2|400;म|m|5|420;प|P|7|440;नि॒|n|10|420;ध|D|9|400;प|P|7|440;म|m|5|400;ग|G|4|380;रे|R|2|460;ग|G|4|380;सा|S|0|650",
-            palteTokens = "सा|S|0|350;रे|R|2|350;म|m|5|350;प|P|7|350;रे|R|2|350;म|m|5|350;प|P|7|350;नि|N|11|350;म|m|5|350;प|P|7|350;नि|N|11|350;सां|S'|12|620",
-            bandishTitle = "Bandish: Desh Gunijan Gaavat (Teental)",
+            arohTokens = "नि़|N.|-1|420;सा|S|0|420;रे|R|2|420;म|m|5|420;प|P|7|420;नि|N|11|420;सां|S'|12|650",
+            avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध|D|9|420;प|P|7|480;,|,|0|220;ध|D|9|400;म|m|5|400;ग|G|4|400;रे|R|2|460;,|,|0|220;प|P|7|400;म|m|5|400;ग|G|4|400;रे|R|2|460;,|,|0|220;ग|G|4|420;,|,|0|180;नि़|N.|-1|420;,|,|0|180;सा|S|0|680",
+            pakadTokens = "रे|R|2|400;म|m|5|400;प|P|7|400;नि॒|n|10|400;ध|D|9|400;प|P|7|480;,|,|0|220;ध|D|9|400;म|m|5|400;ग|G|4|400;रे|R|2|460;,|,|0|220;प|P|7|400;म|m|5|400;ग|G|4|400;रे|R|2|460;,|,|0|220;ग|G|4|420;,|,|0|180;नि़|N.|-1|420;,|,|0|180;सा|S|0|680",
+            palteTokens = "नि़|N.|-1|350;सा|S|0|350;रे|R|2|350;म|m|5|350;प|P|7|350;नि|N|11|350;सां|S'|12|620",
+            bandishTitle = "Drut Khayal: Paniya Bharana Kaise Jaaun (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: देश गुनिजन गावत, री प वादी संवादी।\nअंतरा: खमाज थाट से उपज्यो, कोमल नि अवरोह सोहत।",
-            bandishLyricsRoman = "Sthayi: Desh gunijan gaavat, Re Pa vadi samvadi.\nAntara: Khamaj thaat se upjyo, komal Ni avroh sohat.",
+            bandishLyricsDevanagari = "स्थायी: पनिया भरन कैसे जाऊँ सखी री, लागत डर मोहे नंद कुँवर की।\nअंतरा: कंकरिया मारे चोरी चोरी, मानत नाहीं गगरिया फोरी, भीग गई चुनरिया सब मोरी।",
+            bandishLyricsRoman = "Sthayi: Paniya bharana kaise jaaun sakhi ri, laagata dara mohe nanda kuwar ki\nAntara: Kaakariya maare chori chori, maanat naahi gagariya phori, bheega gayi chunariya sab mori",
             sharingTier = "OFFICIAL",
-            contentVersion = 1
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_khamaj_l1",
@@ -175,14 +175,14 @@ internal object NaadSyllabusPrarambhikRaags {
             bodyMr = "थाट: खमाज | वादी: ग | संवादी: नि | जाती: षाडव–संपूर्ण (आरोहात रे वर्ज्य; अवरोहात कोमल नि) | समय: रात्रीचा दुसरा प्रहर.",
             arohTokens = "सा|S|0|420;ग|G|4|420;म|m|5|420;प|P|7|420;ध|D|9|420;नि|N|11|420;सां|S'|12|650",
             avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध|D|9|420;प|P|7|420;म|m|5|420;ग|G|4|420;रे|R|2|420;सा|S|0|680",
-            pakadTokens = "नि॒|n|10|420;ध|D|9|400;म|m|5|420;प|P|7|420;ध|D|9|400;म|m|5|400;ग|G|4|520",
+            pakadTokens = "ग|G|4|400;म|m|5|400;प|P|7|400;ध|D|9|400;नि॒|n|10|400;ध|D|9|400;प|P|7|400;ध|D|9|480;,|,|0|220;ग|G|4|400;प|P|7|400;म|m|5|400;ग|G|4|480;,|,|0|220;रे|R|2|420;सा|S|0|680",
             palteTokens = "सा|S|0|350;ग|G|4|350;म|m|5|350;ग|G|4|350;म|m|5|350;प|P|7|350;म|m|5|350;प|P|7|350;ध|D|9|350;प|P|7|350;ध|D|9|350;नि|N|11|350;सां|S'|12|620",
-            bandishTitle = "Lakshangeet: Khamaj Gunijan Gaavat (Teental)",
+            bandishTitle = "Drut Khayal: Naa Daaro Ranga Mope Kanhaiyya (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: खमाज गुनिजन गावत, ग नि वादी संवादी सोहत।\nअंतरा: आरोह में रे वर्ज्य जानो, कोमल नि अवरोह लावत।",
-            bandishLyricsRoman = "Sthayi: Khamaj gunijan gaavat, Ga Ni vadi samvadi sohat.\nAntara: Aroh mein Re varjit jaano, komal Ni avroh laavat.",
+            bandishLyricsDevanagari = "स्थायी: ना डारो रंग मोपे कन्हैया, भीग रहा मोरा सुंदर तनवा।\nअंतरा: बेदरदी नटखट साँवरिया, देख रही मोरी छोटी ननदिया, समझाऊँ तोहे कैसे मोहनिया।",
+            bandishLyricsRoman = "Sthayi: Naa daaro ranga mope kanhaiyya, bheega rahaa moraa sundara tanavaa\nAntara: Bedaradi natakhata saavariya, dekh rahi mori chhoti nanadiya, samjhaau tohe kaise mohaniya",
             sharingTier = "OFFICIAL",
-            contentVersion = 1
+            contentVersion = 3
         )
     )
 }

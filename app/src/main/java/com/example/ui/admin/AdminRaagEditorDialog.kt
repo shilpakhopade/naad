@@ -115,6 +115,7 @@ internal fun AdminRaagEditorDialog(
     onConfirmSave: (CurriculumItemEntity) -> Unit
 ) {
     val ext = NaadTheme.colors
+    val isMr = language == NaadLanguage.MR
     val parsedMeta = remember(raag.id, raag.bodyEn, raag.thaatOrGroup) {
         parseRaagMetadata(raag.bodyEn, raag.thaatOrGroup)
     }
@@ -158,7 +159,7 @@ internal fun AdminRaagEditorDialog(
 
     val selectedLevelLabel = levels.firstOrNull { it.levelOrder == selectedLevelOrder }
         ?.let { "L${it.levelOrder}: ${it.localizedName(language).substringBefore(" (")}" }
-        ?: "Level $selectedLevelOrder"
+        ?: if (isMr) "स्तर $selectedLevelOrder" else "Level $selectedLevelOrder"
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -176,12 +177,16 @@ internal fun AdminRaagEditorDialog(
                         title = {
                             Column {
                                 Text(
-                                    text = "Edit Raag",
+                                    text = if (isMr) "राग संपादित करा" else "Edit Raag",
                                     style = MaterialTheme.typography.titleMedium,
                                     maxLines = 1
                                 )
                                 Text(
-                                    text = raagTitle.ifBlank { raag.id },
+                                    text = if (isMr) {
+                                        raag.titleMr.substringBefore("—").trim().ifBlank { raagTitle.ifBlank { raag.id } }
+                                    } else {
+                                        raagTitle.ifBlank { raag.id }
+                                    },
                                     style = MaterialTheme.typography.bodySmall,
                                     color = ext.secondaryInk,
                                     maxLines = 1,
@@ -191,7 +196,7 @@ internal fun AdminRaagEditorDialog(
                         },
                         navigationIcon = {
                             IconButton(onClick = onDismiss) {
-                                Icon(Icons.Filled.Close, contentDescription = "Close editor")
+                                Icon(Icons.Filled.Close, contentDescription = if (isMr) "संपादक बंद करा" else "Close editor")
                             }
                         },
                         actions = {
@@ -205,7 +210,7 @@ internal fun AdminRaagEditorDialog(
                             ) {
                                 Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Save")
+                                Text(if (isMr) "जतन करा" else "Save")
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
@@ -220,19 +225,19 @@ internal fun AdminRaagEditorDialog(
                         Tab(
                             selected = selectedTab == 0,
                             onClick = { selectedTab = 0 },
-                            text = { Text("Raag Info", maxLines = 1) },
+                            text = { Text(if (isMr) "राग माहिती" else "Raag Info", maxLines = 1) },
                             modifier = Modifier.testTag("admin_raag_tab_info")
                         )
                         Tab(
                             selected = selectedTab == 1,
                             onClick = { selectedTab = 1 },
-                            text = { Text("Swaras", maxLines = 1) },
+                            text = { Text(if (isMr) "स्वर" else "Swaras", maxLines = 1) },
                             modifier = Modifier.testTag("admin_raag_tab_swaras")
                         )
                         Tab(
                             selected = selectedTab == 2,
                             onClick = { selectedTab = 2 },
-                            text = { Text("Compositions", maxLines = 1) },
+                            text = { Text(if (isMr) "रचना" else "Compositions", maxLines = 1) },
                             modifier = Modifier.testTag("admin_raag_tab_compositions")
                         )
                     }
@@ -258,12 +263,12 @@ internal fun AdminRaagEditorDialog(
                                     OutlinedTextField(
                                         value = raagTitle,
                                         onValueChange = { raagTitle = it },
-                                        label = { Text("Raag Name *") },
+                                        label = { Text(if (isMr) "रागाचे नाव *" else "Raag Name *") },
                                         singleLine = true,
                                         modifier = Modifier.fillMaxWidth()
                                     )
                                     RaagDropdownField(
-                                        label = "Level",
+                                        label = if (isMr) "स्तर" else "Level",
                                         selectedLabel = selectedLevelLabel,
                                         options = levels.map {
                                             "L${it.levelOrder}: ${it.localizedName(language).substringBefore(" (")}"
@@ -276,10 +281,11 @@ internal fun AdminRaagEditorDialog(
                                         testTag = "admin_raag_level_dropdown"
                                     )
                                     RaagDropdownField(
-                                        label = "Thaat",
-                                        selectedLabel = selectedThaat,
+                                        label = if (isMr) "थाट" else "Thaat",
+                                        selectedLabel = AdminRaagOptions.thaatLabel(selectedThaat, language),
                                         options = AdminRaagOptions.thaats,
                                         onSelect = { selectedThaat = it },
+                                        optionLabel = { AdminRaagOptions.thaatLabel(it, language) },
                                         testTag = "admin_raag_thaat_dropdown"
                                     )
                                     Row(
@@ -287,40 +293,44 @@ internal fun AdminRaagEditorDialog(
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
                                         RaagDropdownField(
-                                            label = "Vadi",
-                                            selectedLabel = selectedVadi,
+                                            label = if (isMr) "वादी" else "Vadi",
+                                            selectedLabel = AdminRaagOptions.vadiLabel(selectedVadi, language),
                                             options = AdminRaagOptions.vadiSamvadiSwaras,
                                             onSelect = { selectedVadi = it },
+                                            optionLabel = { AdminRaagOptions.vadiLabel(it, language) },
                                             modifier = Modifier.weight(1f),
                                             testTag = "admin_raag_vadi_dropdown"
                                         )
                                         RaagDropdownField(
-                                            label = "Samvadi",
-                                            selectedLabel = selectedSamvadi,
+                                            label = if (isMr) "संवादी" else "Samvadi",
+                                            selectedLabel = AdminRaagOptions.vadiLabel(selectedSamvadi, language),
                                             options = AdminRaagOptions.vadiSamvadiSwaras,
                                             onSelect = { selectedSamvadi = it },
+                                            optionLabel = { AdminRaagOptions.vadiLabel(it, language) },
                                             modifier = Modifier.weight(1f),
                                             testTag = "admin_raag_samvadi_dropdown"
                                         )
                                     }
                                     RaagDropdownField(
-                                        label = "Jaati",
-                                        selectedLabel = selectedJaati,
+                                        label = if (isMr) "जाती" else "Jaati",
+                                        selectedLabel = AdminRaagOptions.jaatiLabel(selectedJaati, language),
                                         options = AdminRaagOptions.jaatis,
                                         onSelect = { selectedJaati = it },
+                                        optionLabel = { AdminRaagOptions.jaatiLabel(it, language) },
                                         testTag = "admin_raag_jaati_dropdown"
                                     )
                                     RaagDropdownField(
-                                        label = "Time (Prahar)",
-                                        selectedLabel = selectedTime,
+                                        label = if (isMr) "गायन समय (प्रहर)" else "Time (Prahar)",
+                                        selectedLabel = AdminRaagOptions.timeLabel(selectedTime, language),
                                         options = AdminRaagOptions.times,
                                         onSelect = { selectedTime = it },
+                                        optionLabel = { AdminRaagOptions.timeLabel(it, language) },
                                         testTag = "admin_raag_time_dropdown"
                                     )
                                     OutlinedTextField(
                                         value = extraNotes,
                                         onValueChange = { extraNotes = it },
-                                        label = { Text("Notes (optional)") },
+                                        label = { Text(if (isMr) "नोंदी (ऐच्छिक)" else "Notes (optional)") },
                                         minLines = 1,
                                         modifier = Modifier.fillMaxWidth()
                                     )
@@ -333,7 +343,11 @@ internal fun AdminRaagEditorDialog(
                     1 -> {
                         item {
                             Text(
-                                text = "Tap Edit on any phrase to add notes, komal/teevra forms, mandra/taar octaves, or comma pauses.",
+                                text = if (isMr) {
+                                    "स्वर, कोमल/तीव्र रूपे, मंद्र/तार सप्तक किंवा विराम जोडण्यासाठी कोणत्याही भागावर 'संपादित करा' दाबा."
+                                } else {
+                                    "Tap Edit on any phrase to add notes, komal/teevra forms, mandra/taar octaves, or comma pauses."
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = ext.secondaryInk,
                                 modifier = Modifier.padding(horizontal = 2.dp)
@@ -341,42 +355,46 @@ internal fun AdminRaagEditorDialog(
                         }
                         item {
                             AdminSwaraPhraseCard(
-                                title = "Aroh (Ascent)",
-                                subtitle = "Ascending scale notes",
+                                title = if (isMr) "आरोह" else "Aroh (Ascent)",
+                                subtitle = if (isMr) "चढत्या क्रमाने स्वर" else "Ascending scale notes",
                                 swaras = arohSwaras,
                                 notationSystem = notationSystem,
                                 onChange = { arohSwaras = it },
-                                testTagPrefix = "admin_aroh"
+                                testTagPrefix = "admin_aroh",
+                                language = language
                             )
                         }
                         item {
                             AdminSwaraPhraseCard(
-                                title = "Avroh (Descent)",
-                                subtitle = "Descending scale notes",
+                                title = if (isMr) "अवरोह" else "Avroh (Descent)",
+                                subtitle = if (isMr) "उतरत्या क्रमाने स्वर" else "Descending scale notes",
                                 swaras = avrohSwaras,
                                 notationSystem = notationSystem,
                                 onChange = { avrohSwaras = it },
-                                testTagPrefix = "admin_avroh"
+                                testTagPrefix = "admin_avroh",
+                                language = language
                             )
                         }
                         item {
                             AdminSwaraPhraseCard(
-                                title = "Pakad (Signature Phrase)",
-                                subtitle = "Use , Pause between phrases",
+                                title = if (isMr) "पकड (वैशिष्ट्यपूर्ण स्वरसमूह)" else "Pakad (Signature Phrase)",
+                                subtitle = if (isMr) "दोन स्वरसमूहांमध्ये ', विराम' वापरा" else "Use , Pause between phrases",
                                 swaras = pakadSwaras,
                                 notationSystem = notationSystem,
                                 onChange = { pakadSwaras = it },
-                                testTagPrefix = "admin_pakad"
+                                testTagPrefix = "admin_pakad",
+                                language = language
                             )
                         }
                         item {
                             AdminSwaraPhraseCard(
-                                title = "Palte / Alankar",
-                                subtitle = "Practice note pattern",
+                                title = if (isMr) "पलटे / अलंकार" else "Palte / Alankar",
+                                subtitle = if (isMr) "सरावाचे स्वर नमुने" else "Practice note pattern",
                                 swaras = palteSwaras,
                                 notationSystem = notationSystem,
                                 onChange = { palteSwaras = it },
-                                testTagPrefix = "admin_palte"
+                                testTagPrefix = "admin_palte",
+                                language = language
                             )
                         }
                     }
@@ -447,7 +465,11 @@ internal fun AdminRaagEditorDialog(
                                         Spacer(Modifier.width(8.dp))
                                         Icon(
                                             imageVector = Icons.Filled.KeyboardArrowDown,
-                                            contentDescription = if (isCatExpanded) "Collapse" else "Expand",
+                                            contentDescription = if (isCatExpanded) {
+                                                if (isMr) "बंद करा" else "Collapse"
+                                            } else {
+                                                if (isMr) "उघडा" else "Expand"
+                                            },
                                             tint = if (entriesForCat.isNotEmpty() || isCatExpanded) {
                                                 ext.ink
                                             } else {
@@ -473,7 +495,11 @@ internal fun AdminRaagEditorDialog(
                                             if (entriesForCat.isEmpty()) {
                                                 ManuscriptCard {
                                                     Text(
-                                                        text = "No ${category.labelEn} added for $raagTitle yet.",
+                                                        text = if (isMr) {
+                                                            "${raag.titleMr.substringBefore("—").trim().ifBlank { raagTitle }} साठी अद्याप ${category.labelMr} जोडलेले नाही."
+                                                        } else {
+                                                            "No ${category.labelEn} added for $raagTitle yet."
+                                                        },
                                                         style = MaterialTheme.typography.bodyMedium,
                                                         color = ext.secondaryInk,
                                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
@@ -485,6 +511,7 @@ internal fun AdminRaagEditorDialog(
                                                         comp = comp,
                                                         compIdx = compIdx,
                                                         isExpanded = expandedCompIndex == compIdx,
+                                                        language = language,
                                                         notationSystem = notationSystem,
                                                         onToggleExpand = {
                                                             expandedCompIndex = if (expandedCompIndex == compIdx) -1 else compIdx
@@ -518,7 +545,7 @@ internal fun AdminRaagEditorDialog(
                                             ) {
                                                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                                 Spacer(Modifier.width(6.dp))
-                                                Text("Add ${category.labelEn}")
+                                                Text(if (isMr) "${category.labelMr} जोडा" else "Add ${category.labelEn}")
                                             }
                                         }
                                     }
@@ -538,6 +565,7 @@ internal fun AdminRaagEditorDialog(
         MatraEditorDialog(
             cell = target.cell,
             notationSystem = notationSystem,
+            language = language,
             onDismiss = { editingMatraTarget = null },
             onApply = { updatedCell ->
                 val comp = compositions[target.compIndex]
@@ -561,35 +589,72 @@ internal fun AdminRaagEditorDialog(
     if (showConfirmSave) {
         AlertDialog(
             onDismissRequest = { showConfirmSave = false },
-            title = { Text("Confirm Raag Changes") },
+            title = { Text(if (isMr) "रागातील बदल निश्चित करा" else "Confirm Raag Changes") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = if (isSignedIn) {
-                            "Publish these updates live to the shared library?"
+                            if (isMr) {
+                                "हे बदल थेट सामायिक ग्रंथालयात प्रकाशित करायचे का?"
+                            } else {
+                                "Publish these updates live to the shared library?"
+                            }
                         } else {
-                            "Save these updates locally on this device?"
+                            if (isMr) {
+                                "हे बदल या डिव्हाइसवर स्थानिक पातळीवर जतन करायचे का?"
+                            } else {
+                                "Save these updates locally on this device?"
+                            }
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = ext.ink
                     )
                     HorizontalDivider(color = ext.hairline, modifier = Modifier.padding(vertical = 4.dp))
-                    Text("• Raag: ${raagTitle.trim()}", style = MaterialTheme.typography.bodySmall)
-                    Text("• Level: $selectedLevelLabel", style = MaterialTheme.typography.bodySmall)
-                    Text("• Thaat: $selectedThaat", style = MaterialTheme.typography.bodySmall)
-                    Text("• Vadi / Samvadi: $selectedVadi / $selectedSamvadi", style = MaterialTheme.typography.bodySmall)
-                    Text("• Jaati: $selectedJaati", style = MaterialTheme.typography.bodySmall)
-                    Text("• Time: $selectedTime", style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "• Aroh / Avroh / Pakad / Palte: ${arohSwaras.size} / ${avrohSwaras.size} / ${pakadSwaras.count { !it.isRest }} / ${palteSwaras.size} notes",
+                        if (isMr) "• राग: ${raagTitle.trim()}" else "• Raag: ${raagTitle.trim()}",
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Text("• Compositions saved: ${compositions.size}", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (isMr) "• स्तर: $selectedLevelLabel" else "• Level: $selectedLevelLabel",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        if (isMr) "• थाट: ${AdminRaagOptions.thaatLabel(selectedThaat, language)}" else "• Thaat: $selectedThaat",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        if (isMr) {
+                            "• वादी / संवादी: ${AdminRaagOptions.vadiLabel(selectedVadi, language)} / ${AdminRaagOptions.vadiLabel(selectedSamvadi, language)}"
+                        } else {
+                            "• Vadi / Samvadi: $selectedVadi / $selectedSamvadi"
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        if (isMr) "• जाती: ${AdminRaagOptions.jaatiLabel(selectedJaati, language)}" else "• Jaati: $selectedJaati",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        if (isMr) "• समय: ${AdminRaagOptions.timeLabel(selectedTime, language)}" else "• Time: $selectedTime",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        if (isMr) {
+                            "• आरोह / अवरोह / पकड / पलटे: ${arohSwaras.size} / ${avrohSwaras.size} / ${pakadSwaras.count { !it.isRest }} / ${palteSwaras.size} स्वर"
+                        } else {
+                            "• Aroh / Avroh / Pakad / Palte: ${arohSwaras.size} / ${avrohSwaras.size} / ${pakadSwaras.count { !it.isRest }} / ${palteSwaras.size} notes"
+                        },
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        if (isMr) "• जतन केलेल्या रचना: ${compositions.size}" else "• Compositions saved: ${compositions.size}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showConfirmSave = false }) {
-                    Text("Cancel")
+                    Text(if (isMr) "रद्द करा" else "Cancel")
                 }
             },
             confirmButton = {
@@ -604,13 +669,23 @@ internal fun AdminRaagEditorDialog(
                             time = selectedTime,
                             extraNotes = extraNotes
                         )
+                        val updatedBodyMr = buildRaagBodyMr(
+                            thaat = selectedThaat,
+                            vadi = selectedVadi,
+                            samvadi = selectedSamvadi,
+                            jaati = selectedJaati,
+                            time = selectedTime,
+                            extraNotes = extraNotes
+                        )
                         val encodedComps = BandishJsonCodec.encode(compositions.toList())
                         val updatedItem = raag.copy(
                             levelOrder = selectedLevelOrder,
                             raagOrTopic = cleanTitle,
                             thaatOrGroup = selectedThaat,
                             titleEn = "$cleanTitle — Aroh, Avroh, Pakad & Compositions",
+                            titleMr = raag.titleMr.ifBlank { "$cleanTitle — आरोह, अवरोह, पकड आणि रचना" },
                             bodyEn = updatedBodyEn,
+                            bodyMr = updatedBodyMr,
                             arohTokens = encodeSwaraPhrase(arohSwaras, defaultDurationMs = 420),
                             avrohTokens = encodeSwaraPhrase(avrohSwaras, defaultDurationMs = 420),
                             pakadTokens = encodeSwaraPhrase(pakadSwaras, defaultDurationMs = 400),
@@ -623,7 +698,13 @@ internal fun AdminRaagEditorDialog(
                     },
                     modifier = Modifier.testTag("admin_raag_confirm_save_button")
                 ) {
-                    Text(if (isSignedIn) "Confirm & Publish" else "Confirm & Save")
+                    Text(
+                        if (isSignedIn) {
+                            if (isMr) "निश्चित व प्रकाशित करा" else "Confirm & Publish"
+                        } else {
+                            if (isMr) "निश्चित व जतन करा" else "Confirm & Save"
+                        }
+                    )
                 }
             }
         )
@@ -635,6 +716,7 @@ private fun AdminCollapsibleCompositionCard(
     comp: BandishComposition,
     compIdx: Int,
     isExpanded: Boolean,
+    language: NaadLanguage,
     notationSystem: NotationSystem,
     onToggleExpand: () -> Unit,
     onUpdate: (BandishComposition) -> Unit,
@@ -642,6 +724,7 @@ private fun AdminCollapsibleCompositionCard(
     onEditMatra: (MatraEditTarget) -> Unit
 ) {
     val ext = NaadTheme.colors
+    val isMr = language == NaadLanguage.MR
     val chevronRotation by animateFloatAsState(
         targetValue = if (isExpanded) 180f else 0f,
         label = "admin_comp_chevron_$compIdx"
@@ -666,7 +749,7 @@ private fun AdminCollapsibleCompositionCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = comp.title,
+                            text = comp.localizedTitle(language),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -674,7 +757,7 @@ private fun AdminCollapsibleCompositionCard(
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = "${comp.formEn} · ${comp.taal} · ${comp.laya}",
+                            text = "${AdminRaagOptions.formLabel(comp.formEn, comp.formMr, language)} · ${comp.localizedTaal(language)} · ${comp.localizedLaya(language)}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f),
                             maxLines = 1,
@@ -685,14 +768,18 @@ private fun AdminCollapsibleCompositionCard(
                         IconButton(onClick = onDelete) {
                             Icon(
                                 Icons.Filled.DeleteOutline,
-                                contentDescription = "Delete composition",
+                                contentDescription = if (isMr) "रचना हटवा" else "Delete composition",
                                 tint = MaterialTheme.colorScheme.error,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
                         Icon(
                             Icons.Filled.KeyboardArrowDown,
-                            contentDescription = if (isExpanded) "Collapse" else "Expand",
+                            contentDescription = if (isExpanded) {
+                                if (isMr) "बंद करा" else "Collapse"
+                            } else {
+                                if (isMr) "उघडा" else "Expand"
+                            },
                             tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier
                                 .size(22.dp)
@@ -714,9 +801,11 @@ private fun AdminCollapsibleCompositionCard(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     OutlinedTextField(
-                        value = comp.title,
-                        onValueChange = { onUpdate(comp.copy(title = it)) },
-                        label = { Text("Composition Title") },
+                        value = if (isMr) comp.titleMr.ifBlank { comp.title } else comp.title,
+                        onValueChange = { updatedText ->
+                            onUpdate(if (isMr) comp.copy(titleMr = updatedText) else comp.copy(title = updatedText))
+                        },
+                        label = { Text(if (isMr) "रचनेचे शीर्षक" else "Composition Title") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -725,36 +814,45 @@ private fun AdminCollapsibleCompositionCard(
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         RaagDropdownField(
-                            label = "Form",
-                            selectedLabel = comp.formEn,
+                            label = if (isMr) "प्रकार" else "Form",
+                            selectedLabel = AdminRaagOptions.formLabel(comp.formEn, comp.formMr, language),
                             options = AdminRaagOptions.forms.map { it.first },
                             onSelect = { formEn ->
                                 val mr = AdminRaagOptions.forms.firstOrNull { it.first == formEn }?.second ?: formEn
                                 onUpdate(comp.copy(formEn = formEn, formMr = mr))
                             },
+                            optionLabel = { en ->
+                                AdminRaagOptions.formLabel(en, "", language)
+                            },
                             modifier = Modifier.weight(1f)
                         )
                         RaagDropdownField(
-                            label = "Laya",
-                            selectedLabel = comp.laya,
+                            label = if (isMr) "लय" else "Laya",
+                            selectedLabel = AdminRaagOptions.layaLabel(comp.laya, language),
                             options = AdminRaagOptions.layas,
                             onSelect = { laya ->
                                 onUpdate(comp.copy(laya = laya, layaTag = inferBandishLaya(laya)))
                             },
+                            optionLabel = { AdminRaagOptions.layaLabel(it, language) },
                             modifier = Modifier.weight(0.8f)
                         )
                     }
                     RaagDropdownField(
-                        label = "Taal",
-                        selectedLabel = comp.taal,
+                        label = if (isMr) "ताल" else "Taal",
+                        selectedLabel = AdminRaagOptions.taalLabel(comp.taal, language),
                         options = AdminRaagOptions.taalOptions.map { it.first },
-                        onSelect = { taal -> onUpdate(comp.copy(taal = taal)) }
+                        onSelect = { taal -> onUpdate(comp.copy(taal = taal)) },
+                        optionLabel = { AdminRaagOptions.taalLabel(it, language) }
                     )
 
                     HorizontalDivider(color = ext.hairline)
 
                     Text(
-                        text = "Tap any Matra cell to edit swara(s), notation, lyric, or taal sign:",
+                        text = if (isMr) {
+                            "स्वर, स्वरलिपी, बोल किंवा ताल चिन्ह संपादित करण्यासाठी कोणत्याही मात्रेवर टॅप करा:"
+                        } else {
+                            "Tap any Matra cell to edit swara(s), notation, lyric, or taal sign:"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = ext.secondaryInk
                     )
@@ -770,7 +868,11 @@ private fun AdminCollapsibleCompositionCard(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 StatusBadge(
-                                    label = "${section.labelEn} (${section.avartans.size} line${if (section.avartans.size == 1) "" else "s"})",
+                                    label = if (isMr) {
+                                        "${section.labelMr.ifBlank { section.labelEn }} (${section.avartans.size} ओळी)"
+                                    } else {
+                                        "${section.labelEn} (${section.avartans.size} line${if (section.avartans.size == 1) "" else "s"})"
+                                    },
                                     containerColor = ext.tint,
                                     contentColor = ext.ink
                                 )
@@ -784,14 +886,14 @@ private fun AdminCollapsibleCompositionCard(
                                 ) {
                                     Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Add Line")
+                                    Text(if (isMr) "ओळ जोडा" else "Add Line")
                                 }
                             }
 
                             section.avartans.forEachIndexed { avIdx, avartan ->
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Text(
-                                        text = "Line ${avIdx + 1}",
+                                        text = if (isMr) "ओळ ${avIdx + 1}" else "Line ${avIdx + 1}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = ext.secondaryInk
                                     )
@@ -849,7 +951,7 @@ private fun AdminCollapsibleCompositionCard(
                                                                     cell.notes.forEach { sw ->
                                                                         BhatkhandeSwaraGlyph(
                                                                             swara = sw,
-                                                                            language = NaadLanguage.EN,
+                                                                            language = language,
                                                                             color = ext.ink,
                                                                             fontSize = 11.sp,
                                                                             notationSystem = notationSystem
@@ -857,7 +959,11 @@ private fun AdminCollapsibleCompositionCard(
                                                                     }
                                                                 }
                                                                 Text(
-                                                                    text = cell.lyricRoman.ifBlank { cell.lyricDevanagari },
+                                                                    text = if (isMr) {
+                                                                        cell.lyricDevanagari.ifBlank { cell.lyricRoman }
+                                                                    } else {
+                                                                        cell.lyricRoman.ifBlank { cell.lyricDevanagari }
+                                                                    },
                                                                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                                                                     color = ext.secondaryInk,
                                                                     maxLines = 1,
@@ -868,7 +974,7 @@ private fun AdminCollapsibleCompositionCard(
                                                                     bhatkhandeSign = cell.taalSign,
                                                                     matraNumber = cell.matra,
                                                                     notationSystem = notationSystem,
-                                                                    language = NaadLanguage.EN
+                                                                    language = language
                                                                 )
                                                                 if (sign.isNotBlank()) {
                                                                     Text(
@@ -906,7 +1012,7 @@ private fun AdminCollapsibleCompositionCard(
                         ) {
                             Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Add Antara")
+                            Text(if (isMr) "अंतरा जोडा" else "Add Antara")
                         }
                     }
                 }
@@ -923,6 +1029,7 @@ private fun RaagDropdownField(
     options: List<String>,
     onSelect: (String) -> Unit,
     modifier: Modifier = Modifier,
+    optionLabel: (String) -> String = { it },
     testTag: String? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -949,7 +1056,7 @@ private fun RaagDropdownField(
         ) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(option) },
+                    text = { Text(optionLabel(option)) },
                     onClick = {
                         onSelect(option)
                         expanded = false

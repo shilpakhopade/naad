@@ -350,10 +350,12 @@ fun StudentTheoryJourney(
     notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     onSelectNotation: (NotationSystem) -> Unit = {},
     isGuest: Boolean = false,
-    onPromptSignIn: (String?) -> Unit = {}
+    onPromptSignIn: (String?) -> Unit = {},
+    selectedLevelFilter: Int? = null,
+    onSelectLevelFilter: (Int?) -> Unit = {}
 ) {
     var selectedItemId by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedLevel by rememberSaveable { mutableStateOf<Int?>(null) }
+    val selectedLevel = selectedLevelFilter
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
 
     val activeCategory = remember(selectedCategoryName) {
@@ -424,7 +426,7 @@ fun StudentTheoryJourney(
                     isGuest = isGuest,
                     onPromptSignIn = onPromptSignIn,
                     onBackToHub = { selectedCategoryName = null },
-                    onSelectLevel = { selectedLevel = it }
+                    onSelectLevel = onSelectLevelFilter
                 )
             }
             key.startsWith("category_") && activeCategory != null -> {
@@ -441,7 +443,7 @@ fun StudentTheoryJourney(
                     isGuest = isGuest,
                     onPromptSignIn = onPromptSignIn,
                     onBackToHub = { selectedCategoryName = null },
-                    onSelectLevel = { selectedLevel = it },
+                    onSelectLevel = onSelectLevelFilter,
                     onOpenItem = { item ->
                         if (isGuest && item.levelOrder > 1) {
                             onPromptSignIn(theoryCleanTitle(item, language))
@@ -461,7 +463,7 @@ fun StudentTheoryJourney(
                     isGuest = isGuest,
                     onPromptSignIn = onPromptSignIn,
                     onBackToHome = onBackToHome,
-                    onSelectLevel = { selectedLevel = it },
+                    onSelectLevel = onSelectLevelFilter,
                     onOpenCategory = { selectedCategoryName = it.name }
                 )
             }
@@ -592,6 +594,7 @@ internal fun TheoryLevelBottomSheet(
                 count = allItems.size,
                 selected = selectedLevel == null,
                 isLocked = false,
+                isMr = isMr,
                 testTag = "theory_level_option_all",
                 onClick = {
                     onSelectLevel(null)
@@ -606,6 +609,7 @@ internal fun TheoryLevelBottomSheet(
                         count = cumulativeCount,
                         selected = selectedLevel == lvl.levelOrder,
                         isLocked = isGuest && lvl.levelOrder > 1,
+                        isMr = isMr,
                         testTag = "theory_level_option_${lvl.levelOrder}",
                         onClick = {
                             onSelectLevel(lvl.levelOrder)
@@ -800,7 +804,7 @@ private fun TheoryCategoryCard(
             if (isGuestLocked) {
                 Icon(
                     imageVector = Icons.Filled.Lock,
-                    contentDescription = "Locked",
+                    contentDescription = if (language == NaadLanguage.MR) "कुलूपबंद" else "Locked",
                     tint = ext.secondaryInk,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -894,7 +898,7 @@ private fun TheoryCategoryWideCard(
             if (isGuestLocked) {
                 Icon(
                     imageVector = Icons.Filled.Lock,
-                    contentDescription = "Locked",
+                    contentDescription = if (language == NaadLanguage.MR) "कुलूपबंद" else "Locked",
                     tint = ext.secondaryInk,
                     modifier = Modifier.size(16.dp)
                 )
@@ -1547,6 +1551,7 @@ private fun TheoryLevelOptionRow(
     count: Int,
     selected: Boolean,
     isLocked: Boolean = false,
+    isMr: Boolean = false,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -1591,7 +1596,7 @@ private fun TheoryLevelOptionRow(
                 if (isLocked) {
                     Icon(
                         imageVector = Icons.Filled.Lock,
-                        contentDescription = "Sign up to unlock level",
+                        contentDescription = if (isMr) "स्तर उघडण्यासाठी साइन अप करा" else "Sign up to unlock level",
                         tint = ext.secondaryInk,
                         modifier = Modifier.size(16.dp)
                     )

@@ -265,7 +265,7 @@ fun NaadSettingsScreen(
                                         {
                                             Icon(
                                                 imageVector = Icons.Filled.Check,
-                                                contentDescription = "Selected",
+                                                contentDescription = if (isMr) "निवडले" else "Selected",
                                                 tint = MaterialTheme.colorScheme.primary
                                             )
                                         }
@@ -445,7 +445,7 @@ fun NaadSettingsScreen(
                                 if (selected) {
                                     Icon(
                                         imageVector = Icons.Filled.Check,
-                                        contentDescription = "Selected theme",
+                                        contentDescription = if (isMr) "निवडलेली थीम" else "Selected theme",
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(18.dp)
                                     )
@@ -492,7 +492,8 @@ fun MyRecordingsScreen(
     availableRaags: List<String> = emptyList(),
     onUploadAudio: ((title: String, raag: String, compositionType: String, visibility: String, uriString: String) -> Unit)? = null,
     onCreatePracticePlan: (() -> Unit)? = null,
-    onCreateHomework: (() -> Unit)? = null
+    onCreateHomework: (() -> Unit)? = null,
+    studentRecordingsOnly: Boolean = false
 ) {
     val ext = NaadTheme.colors
     val isMr = prefs.language == NaadLanguage.MR
@@ -508,6 +509,13 @@ fun MyRecordingsScreen(
     val homeworkRecs = remember(recordings) {
         recordings.filter { RecordingSection.HOMEWORK.matches(it) }
     }
+    val groupedStudentRecordings = remember(recordings, isMr, studentRecordingsOnly) {
+        if (studentRecordingsOnly) {
+            groupRecordingsByDay(recordings.sortedByDescending { it.createdAtMs }, isMr)
+        } else {
+            emptyList()
+        }
+    }
 
     var expandedSections by remember {
         mutableStateOf(
@@ -515,7 +523,7 @@ fun MyRecordingsScreen(
         )
     }
 
-    if (showUploadDialog && onUploadAudio != null) {
+    if (showUploadDialog && onUploadAudio != null && !studentRecordingsOnly) {
         UploadAudioDialog(
             availableRaags = availableRaags,
             isMr = isMr,
@@ -596,94 +604,156 @@ fun MyRecordingsScreen(
             }
         }
 
-        // Collapsible Section 1: Compositions
-        item(key = "section_composition") {
-            CollapsibleRecordingSectionCard(
-                title = if (isMr) "रचना" else "Compositions",
-                icon = Icons.Filled.LibraryMusic,
-                items = compositionRecs,
-                expanded = expandedSections.contains(RecordingSection.COMPOSITION),
-                emptyText = if (isMr) {
-                    "राग, रचना प्रकार आणि दृश्यतेसह ऑडिओ अपलोड करण्यासाठी + दाबा."
-                } else {
-                    "Tap + to upload audio with Raag, composition type, and Public or Restricted visibility."
-                },
-                playbackState = playbackState,
-                isMr = isMr,
-                sectionTag = "composition",
-                onToggleExpanded = {
-                    expandedSections = if (expandedSections.contains(RecordingSection.COMPOSITION)) {
-                        expandedSections - RecordingSection.COMPOSITION
-                    } else {
-                        expandedSections + RecordingSection.COMPOSITION
+        if (studentRecordingsOnly) {
+            if (recordings.isEmpty()) {
+                item(key = "student_recordings_empty") {
+                    ManuscriptCard(
+                        modifier = Modifier.testTag("student_recordings_empty_card")
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.LibraryMusic,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(32.dp)
+                            )
+                            Text(
+                                text = if (isMr) "अजून रेकॉर्डिंग्ज नाहीत" else "No recordings yet",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = ext.ink
+                            )
+                            Text(
+                                text = if (isMr) {
+                                    "तुम्ही रियाझ आणि गृहपाठात केलेली सर्व रेकॉर्डिंग्ज येथे दिसतील."
+                                } else {
+                                    "Recordings you make during Riyaaz practice or Homework will appear here."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.secondaryInk
+                            )
+                        }
                     }
-                },
-                onAddClick = if (onUploadAudio != null) { { showUploadDialog = true } } else null,
-                addContentDescription = if (isMr) "रचना अपलोड करा" else "Upload composition audio",
-                onPlayRecording = onPlayRecording,
-                onStopAudio = onStopAudio,
-                onRequestDelete = { pendingDelete = it }
-            )
-        }
+                }
+            } else {
+                groupedStudentRecordings.forEach { (dayLabel, dayItems) ->
+                    item(key = "student_day_$dayLabel") {
+                        Text(
+                            text = dayLabel,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ext.onCanvasMuted,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                        )
+                    }
+                    items(dayItems, key = { it.id }) { rec ->
+                        val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == "rec_${rec.id}"
+                        RecordingItemCard(
+                            recording = rec,
+                            isPlaying = isPlaying,
+                            isMr = isMr,
+                            onPlayOrStop = { if (isPlaying) onStopAudio() else onPlayRecording(rec) },
+                            onRequestDelete = { pendingDelete = rec }
+                        )
+                    }
+                }
+            }
+        } else {
+            // Collapsible Section 1: Compositions
+            item(key = "section_composition") {
+                CollapsibleRecordingSectionCard(
+                    title = if (isMr) "रचना" else "Compositions",
+                    icon = Icons.Filled.LibraryMusic,
+                    items = compositionRecs,
+                    expanded = expandedSections.contains(RecordingSection.COMPOSITION),
+                    emptyText = if (isMr) {
+                        "राग, रचना प्रकार आणि दृश्यतेसह ऑडिओ अपलोड करण्यासाठी + दाबा."
+                    } else {
+                        "Tap + to upload audio with Raag, composition type, and Public or Restricted visibility."
+                    },
+                    playbackState = playbackState,
+                    isMr = isMr,
+                    sectionTag = "composition",
+                    onToggleExpanded = {
+                        expandedSections = if (expandedSections.contains(RecordingSection.COMPOSITION)) {
+                            expandedSections - RecordingSection.COMPOSITION
+                        } else {
+                            expandedSections + RecordingSection.COMPOSITION
+                        }
+                    },
+                    onAddClick = if (onUploadAudio != null) { { showUploadDialog = true } } else null,
+                    addContentDescription = if (isMr) "रचना अपलोड करा" else "Upload composition audio",
+                    onPlayRecording = onPlayRecording,
+                    onStopAudio = onStopAudio,
+                    onRequestDelete = { pendingDelete = it }
+                )
+            }
 
-        // Collapsible Section 2: Practice Plans (renamed from Riyaaz)
-        item(key = "section_practice_plans") {
-            CollapsibleRecordingSectionCard(
-                title = if (isMr) "सराव योजना" else "Practice Plans",
-                icon = Icons.Filled.EditCalendar,
-                items = practicePlanRecs,
-                expanded = expandedSections.contains(RecordingSection.PRACTICE_PLANS),
-                emptyText = if (isMr) {
-                    "सराव योजना किंवा मार्गदर्शक ऑडिओ तयार करण्यासाठी + दाबा."
-                } else {
-                    "Tap + to create a practice plan or record a guided practice take."
-                },
-                playbackState = playbackState,
-                isMr = isMr,
-                sectionTag = "practice_plans",
-                onToggleExpanded = {
-                    expandedSections = if (expandedSections.contains(RecordingSection.PRACTICE_PLANS)) {
-                        expandedSections - RecordingSection.PRACTICE_PLANS
+            // Collapsible Section 2: Practice Plans (renamed from Riyaaz)
+            item(key = "section_practice_plans") {
+                CollapsibleRecordingSectionCard(
+                    title = if (isMr) "सराव योजना" else "Practice Plans",
+                    icon = Icons.Filled.EditCalendar,
+                    items = practicePlanRecs,
+                    expanded = expandedSections.contains(RecordingSection.PRACTICE_PLANS),
+                    emptyText = if (isMr) {
+                        "सराव योजना किंवा मार्गदर्शक ऑडिओ तयार करण्यासाठी + दाबा."
                     } else {
-                        expandedSections + RecordingSection.PRACTICE_PLANS
-                    }
-                },
-                onAddClick = onCreatePracticePlan,
-                addContentDescription = if (isMr) "सराव योजना तयार करा" else "Create practice plan",
-                onPlayRecording = onPlayRecording,
-                onStopAudio = onStopAudio,
-                onRequestDelete = { pendingDelete = it }
-            )
-        }
+                        "Tap + to create a practice plan or record a guided practice take."
+                    },
+                    playbackState = playbackState,
+                    isMr = isMr,
+                    sectionTag = "practice_plans",
+                    onToggleExpanded = {
+                        expandedSections = if (expandedSections.contains(RecordingSection.PRACTICE_PLANS)) {
+                            expandedSections - RecordingSection.PRACTICE_PLANS
+                        } else {
+                            expandedSections + RecordingSection.PRACTICE_PLANS
+                        }
+                    },
+                    onAddClick = onCreatePracticePlan,
+                    addContentDescription = if (isMr) "सराव योजना तयार करा" else "Create practice plan",
+                    onPlayRecording = onPlayRecording,
+                    onStopAudio = onStopAudio,
+                    onRequestDelete = { pendingDelete = it }
+                )
+            }
 
-        // Collapsible Section 3: Homework
-        item(key = "section_homework") {
-            CollapsibleRecordingSectionCard(
-                title = if (isMr) "गृहपाठ" else "Homework",
-                icon = Icons.Filled.Assignment,
-                items = homeworkRecs,
-                expanded = expandedSections.contains(RecordingSection.HOMEWORK),
-                emptyText = if (isMr) {
-                    "गृहपाठ ऑडिओ देण्यासाठी किंवा जोडण्यासाठी + दाबा."
-                } else {
-                    "Tap + to open Homework and add or assign a recording."
-                },
-                playbackState = playbackState,
-                isMr = isMr,
-                sectionTag = "homework",
-                onToggleExpanded = {
-                    expandedSections = if (expandedSections.contains(RecordingSection.HOMEWORK)) {
-                        expandedSections - RecordingSection.HOMEWORK
+            // Collapsible Section 3: Homework
+            item(key = "section_homework") {
+                CollapsibleRecordingSectionCard(
+                    title = if (isMr) "गृहपाठ" else "Homework",
+                    icon = Icons.Filled.Assignment,
+                    items = homeworkRecs,
+                    expanded = expandedSections.contains(RecordingSection.HOMEWORK),
+                    emptyText = if (isMr) {
+                        "गृहपाठ ऑडिओ देण्यासाठी किंवा जोडण्यासाठी + दाबा."
                     } else {
-                        expandedSections + RecordingSection.HOMEWORK
-                    }
-                },
-                onAddClick = onCreateHomework,
-                addContentDescription = if (isMr) "गृहपाठ जोडा" else "Add homework",
-                onPlayRecording = onPlayRecording,
-                onStopAudio = onStopAudio,
-                onRequestDelete = { pendingDelete = it }
-            )
+                        "Tap + to open Homework and add or assign a recording."
+                    },
+                    playbackState = playbackState,
+                    isMr = isMr,
+                    sectionTag = "homework",
+                    onToggleExpanded = {
+                        expandedSections = if (expandedSections.contains(RecordingSection.HOMEWORK)) {
+                            expandedSections - RecordingSection.HOMEWORK
+                        } else {
+                            expandedSections + RecordingSection.HOMEWORK
+                        }
+                    },
+                    onAddClick = onCreateHomework,
+                    addContentDescription = if (isMr) "गृहपाठ जोडा" else "Add homework",
+                    onPlayRecording = onPlayRecording,
+                    onStopAudio = onStopAudio,
+                    onRequestDelete = { pendingDelete = it }
+                )
+            }
         }
 
         item { Spacer(Modifier.height(12.dp)) }
@@ -952,7 +1022,7 @@ private fun RecordingItemCard(
             ) {
                 Icon(
                     imageVector = Icons.Filled.Delete,
-                    contentDescription = "Delete recording",
+                    contentDescription = if (isMr) "रेकॉर्डिंग हटवा" else "Delete recording",
                     tint = ext.secondaryInk,
                     modifier = Modifier.size(20.dp)
                 )
@@ -969,7 +1039,7 @@ private fun localizedRecordingCategory(category: String, isMr: Boolean): String 
     category.equals("RIYAAZ_GUIDE", ignoreCase = true) ->
         if (isMr) "सराव मार्गदर्शक" else "Practice Guide"
     category.equals("RIYAAZ", ignoreCase = true) ->
-        if (isMr) "सराव योजना" else "Practice Plans"
+        if (isMr) "रियाझ" else "Riyaaz"
     else -> category.lowercase().replaceFirstChar { it.uppercase() }
 }
 
@@ -1435,7 +1505,11 @@ fun NaadProfileScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
                                 Spacer(Modifier.width(8.dp))
-                                Text("Syncing with Firestore...", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                                Text(
+                                    if (isMr) "Firestore सोबत सिंक होत आहे..." else "Syncing with Firestore...",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.secondaryInk
+                                )
                             }
                         }
                         is CloudSyncState.Message -> {

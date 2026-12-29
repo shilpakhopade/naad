@@ -2,6 +2,8 @@ package com.example.ui.student
 
 enum class PreloadedQuizCategory(val id: String, val labelEn: String, val labelMr: String) {
     ALL("ALL", "Mixed", "मिश्र"),
+    TAAL("TAAL", "Taal", "ताल"),
+    PRARAMBHIK_RAAG("PRARAMBHIK_RAAG", "Raag Information", "राग माहिती"),
     RAAG_RECOGNITION("RAAG_RECOGNITION", "Raag recognition", "राग ओळख"),
     RAAG_TAAL_INFO("RAAG_TAAL_INFO", "Raag & Taal info", "राग आणि ताल"),
     CONCEPTS("CONCEPTS", "Concepts", "संकल्पना"),
@@ -32,7 +34,8 @@ data class PreloadedQuiz(
     val category: PreloadedQuizCategory,
     val difficulty: PreloadedQuizDifficulty,
     val questions: List<PreloadedQuizQuestion>,
-    val isGuestFree: Boolean = false
+    val isGuestFree: Boolean = false,
+    val levelOrder: Int = 1
 )
 
 object PreloadedQuizzesCatalog {
@@ -317,7 +320,8 @@ object PreloadedQuizzesCatalog {
             category = PreloadedQuizCategory.RAAG_RECOGNITION,
             difficulty = PreloadedQuizDifficulty.FOUNDATION,
             questions = allQuestions.filter { it.category == PreloadedQuizCategory.RAAG_RECOGNITION },
-            isGuestFree = true
+            isGuestFree = true,
+            levelOrder = 1
         ),
         PreloadedQuiz(
             id = "quiz_raag_taal_info",
@@ -325,7 +329,8 @@ object PreloadedQuizzesCatalog {
             titleMr = "राग आणि ताल",
             category = PreloadedQuizCategory.RAAG_TAAL_INFO,
             difficulty = PreloadedQuizDifficulty.INTERMEDIATE,
-            questions = allQuestions.filter { it.category == PreloadedQuizCategory.RAAG_TAAL_INFO }
+            questions = allQuestions.filter { it.category == PreloadedQuizCategory.RAAG_TAAL_INFO },
+            levelOrder = 4
         ),
         PreloadedQuiz(
             id = "quiz_concepts",
@@ -333,7 +338,8 @@ object PreloadedQuizzesCatalog {
             titleMr = "संकल्पना",
             category = PreloadedQuizCategory.CONCEPTS,
             difficulty = PreloadedQuizDifficulty.FOUNDATION,
-            questions = allQuestions.filter { it.category == PreloadedQuizCategory.CONCEPTS }
+            questions = allQuestions.filter { it.category == PreloadedQuizCategory.CONCEPTS },
+            levelOrder = 1
         ),
         PreloadedQuiz(
             id = "quiz_history",
@@ -341,7 +347,8 @@ object PreloadedQuizzesCatalog {
             titleMr = "इतिहास",
             category = PreloadedQuizCategory.HISTORY,
             difficulty = PreloadedQuizDifficulty.FOUNDATION,
-            questions = allQuestions.filter { it.category == PreloadedQuizCategory.HISTORY }
+            questions = allQuestions.filter { it.category == PreloadedQuizCategory.HISTORY },
+            levelOrder = 1
         ),
         PreloadedQuiz(
             id = "quiz_music_notation",
@@ -350,7 +357,8 @@ object PreloadedQuizzesCatalog {
             category = PreloadedQuizCategory.MUSIC_NOTATION,
             difficulty = PreloadedQuizDifficulty.FOUNDATION,
             questions = allQuestions.filter { it.category == PreloadedQuizCategory.MUSIC_NOTATION },
-            isGuestFree = true
+            isGuestFree = true,
+            levelOrder = 1
         )
     )
 

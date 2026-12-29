@@ -254,6 +254,11 @@ fun NaadAppShell(
                                             .clip(CircleShape)
                                     )
                                 }
+                                val topBarDisplayName = (authSession as? AuthSessionState.Ready)
+                                    ?.profile?.displayName?.ifBlank { null }
+                                    ?: prefs.displayName.ifBlank { null }
+                                    ?: appState.currentStudent?.name?.ifBlank { null }
+                                    ?: strings.appTitle
                                 if (isGuest) {
                                     Text(
                                         text = strings.appTitle,
@@ -275,36 +280,29 @@ fun NaadAppShell(
                                             else -> ext.saffronToday
                                         }
                                     )
-                                } else if (effectiveRole == UserRole.STUDENT) {
-                                    Text(
-                                        text = appState.currentStudent?.name?.ifBlank { strings.appTitle }
-                                            ?: strings.appTitle,
-                                        style = MaterialTheme.typography.titleLarge,
-                                        color = ext.topBarContent,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
                                 } else {
                                     Text(
-                                        text = strings.appTitle,
+                                        text = topBarDisplayName,
                                         style = MaterialTheme.typography.titleLarge,
                                         color = ext.topBarContent,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    StatusBadge(
-                                        label = effectiveRole.localizedName(prefs.language),
-                                        containerColor = when {
-                                            ext.isDarkCardTheme -> MaterialTheme.colorScheme.primaryContainer
-                                            ext.isDarkCanvas -> ext.card.copy(alpha = 0.2f)
-                                            else -> ext.tint
-                                        },
-                                        contentColor = when {
-                                            ext.isDarkCardTheme -> MaterialTheme.colorScheme.onPrimaryContainer
-                                            ext.isDarkCanvas -> ext.topBarContent
-                                            else -> ext.ink
-                                        }
-                                    )
+                                    if (effectiveRole != UserRole.STUDENT) {
+                                        StatusBadge(
+                                            label = effectiveRole.localizedName(prefs.language),
+                                            containerColor = when {
+                                                ext.isDarkCardTheme -> MaterialTheme.colorScheme.primaryContainer
+                                                ext.isDarkCanvas -> ext.card.copy(alpha = 0.2f)
+                                                else -> ext.tint
+                                            },
+                                            contentColor = when {
+                                                ext.isDarkCardTheme -> MaterialTheme.colorScheme.onPrimaryContainer
+                                                ext.isDarkCanvas -> ext.topBarContent
+                                                else -> ext.ink
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         },
@@ -350,7 +348,7 @@ fun NaadAppShell(
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Filled.AccountCircle,
-                                            contentDescription = "Open profile",
+                                            contentDescription = if (prefs.language == NaadLanguage.MR) "प्रोफाइल उघडा" else "Open profile",
                                             tint = MaterialTheme.colorScheme.primary,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -581,7 +579,8 @@ fun NaadAppShell(
                                         onOpenHomework = { activeStudentTab = StudentTab.HOMEWORK },
                                         onOpenAssessment = { activeStudentTab = StudentTab.PROGRESS },
                                         isGuest = isGuest,
-                                        onPromptSignIn = promptGuestSignIn
+                                        onPromptSignIn = promptGuestSignIn,
+                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) }
                                     )
                                 }
                                 StudentTab.STUDY -> {
@@ -630,7 +629,8 @@ fun NaadAppShell(
                                         isGuest = isGuest,
                                         showNotation = !isGuest &&
                                             prefs.registeredRole in setOf(UserRole.TEACHER, UserRole.ADMIN),
-                                        onPromptSignIn = promptGuestSignIn
+                                        onPromptSignIn = promptGuestSignIn,
+                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) }
                                     )
                                 }
                                 StudentTab.RIYAAZ -> {
@@ -706,17 +706,11 @@ fun NaadAppShell(
                                             }
                                         },
                                         isGuest = isGuest,
-                                        onPromptSignIn = promptGuestSignIn
+                                        onPromptSignIn = promptGuestSignIn,
+                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) }
                                     )
                                 }
                                 StudentTab.RECORDINGS -> {
-                                    val raagOptions = remember(appState.studentApprovedCurriculum) {
-                                        appState.studentApprovedCurriculum
-                                            .filter { it.pillar == "RAAG" }
-                                            .map { it.raagOrTopic }
-                                            .distinct()
-                                            .sorted()
-                                    }
                                     MyRecordingsScreen(
                                         prefs = prefs,
                                         strings = strings,
@@ -725,16 +719,7 @@ fun NaadAppShell(
                                         onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
                                         onStopAudio = { viewModel.stopAudio() },
                                         onDeleteRecording = { viewModel.deleteRecording(it) },
-                                        availableRaags = raagOptions,
-                                        onUploadAudio = if (isGuest) null else { title, raag, compType, visibility, uri ->
-                                            viewModel.saveUploadedLibraryAudio(title, raag, compType, visibility, uri)
-                                        },
-                                        onCreatePracticePlan = if (isGuest) null else {
-                                            { activeStudentTab = StudentTab.RIYAAZ }
-                                        },
-                                        onCreateHomework = if (isGuest) null else {
-                                            { activeStudentTab = StudentTab.HOMEWORK }
-                                        }
+                                        studentRecordingsOnly = true
                                     )
                                 }
                                 StudentTab.SETTINGS -> {

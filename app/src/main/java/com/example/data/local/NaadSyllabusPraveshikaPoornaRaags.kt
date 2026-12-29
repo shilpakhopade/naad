@@ -21,12 +21,12 @@ internal object NaadSyllabusPraveshikaPoornaRaags {
             avrohTokens = "सां|S'|12|420;नि|N|11|420;ध॒|d|8|450;प|P|7|420;म|m|5|420;ग|G|4|420;रे॒|r|1|450;सा|S|0|680",
             pakadTokens = "ग|G|4|420;म|m|5|420;ध॒|d|8|520;ध॒|d|8|420;प|P|7|420;ग|G|4|400;म|m|5|400;रे॒|r|1|500;रे॒|r|1|420;सा|S|0|650",
             palteTokens = "सा|S|0|380;रे॒|r|1|380;ग|G|4|380;रे॒|r|1|380;ग|G|4|380;म|m|5|380;ग|G|4|380;म|m|5|380;प|P|7|380;म|m|5|380;प|P|7|380;ध॒|d|8|420",
-            bandishTitle = "Bandish: Jago Mohan Pyare (Ektal)",
-            bandishTaal = "Ektal (12 Matras · Vilambit/Madhya)",
-            bandishLyricsDevanagari = "स्थायी: जागो मोहन प्यारे, भोर भई अब रैण कहाँ।\nअंतरा: सखा सब द्वार खड़े तुम्हरे, नैन खोलो नंदलाल।",
-            bandishLyricsRoman = "Sthayi: Jago Mohan pyare, bhor bhai ab rain kahan.\nAntara: Sakha sab dwaar khade tumhare, nain kholo Nandlal.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 3
+            bandishTitle = "Bandish: Jaago Mohana Pyaare (Teental)",
+            bandishTaal = "Teental (16 Matras)",
+            bandishLyricsDevanagari = "स्थायी: जागो मोहन प्यारे, साँवरी सूरत तोरी मन ही भाये, सुंदर श्याम हमारे तुम।\nअंतरा: प्रात समय उठ भानुदय भय, ग्वाल बाल सब भूपति आये, तुमरे दरस के काज ठाड़े, उठि उठि नंद किशोर तुम।",
+            bandishLyricsRoman = "Sthayi: Jaago mohana pyaare, Sawari surata tori mana hi bhaaye, sundara shyaam humaare tum.\nAntara: Praata Samaya utha bhaanudaya bhaya, gwaala baala sab bhoopati aaye, tumare darasa ke kaaja thaade, uthi uthi nanda kishorey tum.",
+            sharingTier = "OFFICIAL",
+            contentVersion = 6
         ),
         CurriculumItemEntity(
             id = "raag_vrindavani_sarang_l3",
@@ -51,8 +51,8 @@ internal object NaadSyllabusPraveshikaPoornaRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: जाऊँ मैं तोपे वारी, श्याम सुंदर बनवारी।\nअंतरा: बृंदावन की कुंज गलियन में, बाजे बाँसुरी प्यारी।",
             bandishLyricsRoman = "Sthayi: Jaaun main tope vaari, Shyam sundar Banwari.\nAntara: Brindavan ki kunj galiyan mein, baaje baansuri pyaari.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 2
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_bhairavi_l3",
@@ -73,12 +73,12 @@ internal object NaadSyllabusPraveshikaPoornaRaags {
             avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध॒|d|8|420;प|P|7|420;म|m|5|420;ग॒|g|3|420;रे॒|r|1|420;सा|S|0|680",
             pakadTokens = "म|m|5|440;ग॒|g|3|400;सा|S|0|440;रे॒|r|1|420;सा|S|0|420;ध़॒|d.|-4|440;नि़॒|n.|-2|400;सा|S|0|650",
             palteTokens = "सा|S|0|350;रे॒|r|1|350;ग॒|g|3|350;म|m|5|350;प|P|7|350;ध॒|d|8|350;नि॒|n|10|350;सां|S'|12|600",
-            bandishTitle = "Bandish: Bhavani Dayani (Teental)",
-            bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: भवानी दयानी महावाक वानी, सुरनर मुनिजन ध्यावे।\nअंतरा: जगत जननी संकट हरनी, कृपा करो मातु भवानी।",
-            bandishLyricsRoman = "Sthayi: Bhavani dayani mahavak vaani, surnar munijan dhyave.\nAntara: Jagat janani sankat harani, kripa karo maatu Bhavani.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            bandishTitle = "Khayal: Shyama Sundara Madana Mohana (Dadra)",
+            bandishTaal = "Dadra (6 Matras)",
+            bandishLyricsDevanagari = "स्थायी: श्याम सुंदर मदन मोहन, जागो मेरे लाला।\nअंतरा: प्रात भानु प्रगट भये, ग्वाल बाल मिलन आये, तुमरे दरस काज ठाड़े, मोहन मुरली वाला।",
+            bandishLyricsRoman = "Sthayi: Shyama Sundara Madana Mohana Jaago Mere Lala\nAntara: Praata Bhaanu prakat bhaye, gwaala baala milana aaye, tumare darasa kaaja thaade, mohana murali wala",
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_bihag_l3",
@@ -99,12 +99,12 @@ internal object NaadSyllabusPraveshikaPoornaRaags {
             avrohTokens = "सां|S'|12|420;नि|N|11|420;ध|D|9|420;प|P|7|420;म॑|M'|6|360;प|P|7|400;ग|G|4|440;म|m|5|400;ग|G|4|420;रे|R|2|400;सा|S|0|680",
             pakadTokens = "नि़|N.|-1|400;सा|S|0|420;ग|G|4|480;म|m|5|420;प|P|7|480;म॑|M'|6|360;ग|G|4|440;म|m|5|400;ग|G|4|420;रे|R|2|380;सा|S|0|650",
             palteTokens = "सा|S|0|350;ग|G|4|350;म|m|5|350;प|P|7|350;नि|N|11|350;सां|S'|12|600",
-            bandishTitle = "Bandish: Kaise Sukh Sove (Teental)",
+            bandishTitle = "Drut Khayal: Jhanana Jhanana Moree Baaje Paijaniya (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: कैसे सुख सोवे निंदिया ना आवे, पिया परदेस सिधारे।\nअंतरा: बिरहा सतावे जिया घबरावे, अब घर आओ प्यारे।",
-            bandishLyricsRoman = "Sthayi: Kaise sukh sove nindiya na aave, piya pardes sidhaare.\nAntara: Biraha sataave jiya ghabraave, ab ghar aao pyaare.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            bandishLyricsDevanagari = "स्थायी: झनन झनन मोरी बाजे पैजनिया, लटक लटक तोरी चाल मोहनिया।\nअंतरा: नैन बसे री साँवरी सूरत, लिपटत दधी माखन मुख बहिया।",
+            bandishLyricsRoman = "Sthayi: Jhanana jhanana moree baaje paijaniya, lataka lataka toree chaala mohaniya\nAntara: Naina base ree saanvaree soorata, lipatata dadhee maakhana mukha bahiya",
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_kedar_l3",
@@ -122,15 +122,15 @@ internal object NaadSyllabusPraveshikaPoornaRaags {
             bodyHi = "थाट: कल्याण | वादी: म | संवादी: सा | जाति: औडव–षाडव (दोनों मध्यम—शुद्ध म व तीव्र म॑) | समय: रात्रि प्रथम–द्वितीय प्रहर।",
             bodyMr = "थाट: कल्याण | वादी: म | संवादी: सा | जाती: औडव–षाडव (शुद्ध म आणि तीव्र म॑ दोन्ही मध्यम) | समय: रात्रीचा पहिला–दुसरा प्रहर.",
             arohTokens = "सा|S|0|420;म|m|5|480;म॑|M'|6|400;प|P|7|440;ध|D|9|420;प|P|7|400;नि|N|11|420;सां|S'|12|650",
-            avrohTokens = "सां|S'|12|420;नि|N|11|400;ध|D|9|400;प|P|7|420;म॑|M'|6|400;प|P|7|420;म|m|5|460;ग|G|4|380;रे|R|2|400;सा|S|0|680",
-            pakadTokens = "सा|S|0|420;म|m|5|500;म|m|5|420;प|P|7|440;म॑|M'|6|380;प|P|7|440;ध|D|9|400;प|P|7|420;म|m|5|480;रे|R|2|380;सा|S|0|650",
+            avrohTokens = "सां|S'|12|420;नि|N|11|400;ध|D|9|400;प|P|7|460;,|,|0|220;म॑|M'|6|400;प|P|7|400;ध|D|9|400;प|P|7|400;म|m|5|460;,|,|0|220;रे|R|2|420;,|,|0|180;सा|S|0|680",
+            pakadTokens = "सा|S|0|420;म|m|5|480;,|,|0|220;म|m|5|400;प|P|7|460;,|,|0|220;म॑|M'|6|380;प|P|7|400;ध|D|9|400;प|P|7|400;म|m|5|480;,|,|0|220;प|P|7|400;म|m|5|400;रे|R|2|460;,|,|0|200;सा|S|0|680",
             palteTokens = "सा|S|0|360;म|m|5|360;म॑|M'|6|360;प|P|7|360;ध|D|9|360;प|P|7|360;सां|S'|12|600",
             bandishTitle = "Bandish: Kanha Re Nand Nandan (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: कान्हा रे नंद नंदन, बंसी बजइया मनमोहन।\nअंतरा: यमुना तट रास रचावत, सुनत मोरी सुध बिसरी।",
-            bandishLyricsRoman = "Sthayi: Kanha re Nand Nandan, bansi bajaiya Manmohan.\nAntara: Yamuna tat raas rachaavat, sunat mori sudh bisri.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            bandishLyricsDevanagari = "स्थायी: कान्हा रे नंद नंदन, कान्हा रे नंद नंदन, परम निरंजन, हे दुख भंजन।\nअंतरा: कंठ बनी मोतियन की माला, कंठ बनी मोतियन की माला, पेहरत मुदित हरि बृजबाला रे।",
+            bandishLyricsRoman = "Sthayi: Kanha re nand nandan, Kanha re nand nandan, Param niranjan, Hey dukh bhanjan\nAntara: Kanth bani motiyan ki maala, Kanth bani motiyan ki maala, Pehrat muddit hari brijbala re",
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_alhaiyya_bilawal_l3",
@@ -147,16 +147,16 @@ internal object NaadSyllabusPraveshikaPoornaRaags {
             bodyEn = "Thaat: Bilawal | Vadi: Dha | Samvadi: Ga | Jaati: Shadav–Sampoorna (Ma omitted in Aroh; delicate Komal Ni in Avroh) | Time: Morning (1st Prahar).",
             bodyHi = "थाट: बिलावल | वादी: ध | संवादी: ग | जाति: षाडव–संपूर्ण (आरोह में म वर्ज्य; अवरोह में कोमल नि का प्रयोग) | समय: प्रातः प्रथम प्रहर।",
             bodyMr = "थाट: बिलावल | वादी: ध | संवादी: ग | जाती: षाडव–संपूर्ण (आरोहात म वर्ज्य; अवरोहात अल्प कोमल नि) | समय: सकाळचा पहिला प्रहर.",
-            arohTokens = "सा|S|0|420;रे|R|2|420;ग|G|4|420;प|P|7|420;ध|D|9|460;नि|N|11|420;सां|S'|12|650",
-            avrohTokens = "सां|S'|12|420;नि|N|11|400;ध|D|9|440;नि॒|n|10|380;ध|D|9|400;प|P|7|420;म|m|5|420;ग|G|4|440;रे|R|2|420;सा|S|0|680",
+            arohTokens = "सा|S|0|420;ग|G|4|420;रे|R|2|420;ग|G|4|420;प|P|7|420;ध|D|9|460;नि|N|11|420;सां|S'|12|650",
+            avrohTokens = "सां|S'|12|420;नि|N|11|400;ध|D|9|420;प|P|7|480;,|,|0|220;ध|D|9|400;नि॒|n|10|380;ध|D|9|400;प|P|7|480;,|,|0|220;म|m|5|400;ग|G|4|400;म|m|5|400;रे|R|2|460;,|,|0|200;सा|S|0|680",
             pakadTokens = "ग|G|4|420;रे|R|2|400;ग|G|4|420;प|P|7|420;ध|D|9|480;नि॒|n|10|380;ध|D|9|420;प|P|7|420;म|m|5|400;ग|G|4|420;रे|R|2|400;सा|S|0|650",
             palteTokens = "सा|S|0|350;रे|R|2|350;ग|G|4|350;प|P|7|350;ध|D|9|350;नि|N|11|350;सां|S'|12|600",
-            bandishTitle = "Bandish: Suno Mori Sakhi Ri (Teental)",
+            bandishTitle = "Drut Khayal: Sumiran Kar Bhajnaam Raam Ko (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: सुनो मोरी सखी री, आज भोर भई सुहानी।\nअंतरा: पंछी बोलत मीठी बानी, जागो अब नंदलाल।",
-            bandishLyricsRoman = "Sthayi: Suno mori sakhi ri, aaj bhor bhai suhaani.\nAntara: Panchhi bolat meethi baani, jaago ab Nandlal.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            bandishLyricsDevanagari = "स्थायी: सुमिरन कर भजनाम राम को, जो कछु भला होवे तेरा बंदे।\nअंतरा: इक दिन पा घर जाना होगा, सोच समझ अपने नामा धाम को।",
+            bandishLyricsRoman = "Sthayi: Sumiran kar bhajnaam raam ko, jo kachhu bhala hove tera bande\nAntara: Ik din pa ghar jaana hoga, soch samajh apane naama dhaam ko",
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_asawari_l3",
@@ -174,15 +174,15 @@ internal object NaadSyllabusPraveshikaPoornaRaags {
             bodyHi = "थाट: आसावरी | वादी: ध॒ | संवादी: ग॒ | जाति: औडव–संपूर्ण (आरोह में ग, नि वर्ज्य; कोमल ग, ध, नि) | समय: दिन का दूसरा प्रहर।",
             bodyMr = "थाट: आसावरी | वादी: ध॒ | संवादी: ग॒ | जाती: औडव–संपूर्ण (आरोहात ग, नि वर्ज्य; कोमल ग, ध, नि) | समय: सकाळचा दुसरा प्रहर.",
             arohTokens = "सा|S|0|420;रे|R|2|420;म|m|5|420;प|P|7|420;ध॒|d|8|440;सां|S'|12|650",
-            avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध॒|d|8|440;प|P|7|420;म|m|5|420;ग॒|g|3|420;रे|R|2|420;सा|S|0|680",
-            pakadTokens = "रे|R|2|400;म|m|5|420;प|P|7|420;ध॒|d|8|500;म|m|5|400;प|P|7|400;ग॒|g|3|440;रे|R|2|400;सा|S|0|650",
+            avrohTokens = "सां|S'|12|420;नि॒|n|10|420;ध॒|d|8|440;प|P|7|480;,|,|0|220;म|m|5|400;प|P|7|400;ध॒|d|8|480;,|,|0|220;म|m|5|400;प|P|7|400;ग॒|g|3|460;,|,|0|200;रे|R|2|420;,|,|0|180;सा|S|0|680",
+            pakadTokens = "म|m|5|400;प|P|7|400;नि॒|n|10|400;ध॒|d|8|480;,|,|0|220;म|m|5|400;प|P|7|400;ध॒|d|8|480;,|,|0|220;म|m|5|400;प|P|7|400;ग॒|g|3|460;,|,|0|200;रे|R|2|420;,|,|0|180;सा|S|0|680",
             palteTokens = "सा|S|0|360;रे|R|2|360;म|m|5|360;प|P|7|360;ध॒|d|8|360;सां|S'|12|600",
-            bandishTitle = "Lakshangeet: Asawari Gunijan Gaavat (Teental)",
+            bandishTitle = "Drut Khayal: Bhor Kai Milana Bhailawa More (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: आसावरी गुनिजन गावत, ध ग वादी संवादी मन भावत।\nअंतरा: ग नि वर्ज्य आरोह में राखो, कोमल ग ध नि अवरोह सोहत।",
-            bandishLyricsRoman = "Sthayi: Asawari gunijan gaavat, Dha Ga vadi samvadi man bhavat.\nAntara: Ga Ni varjit aroh mein raakho, komal Ga Dha Ni avroh sohat.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            bandishLyricsDevanagari = "स्थायी: भोर कै मिलन भैलवा मोरे, वा प्रीतम ढिंगवा, रास मंदिलरा, बाजे मंदिलरा।\nअंतरा: आओ गाओ नाचो सब सखिया सहेली, सदारंग गले लागे रहिलवा।",
+            bandishLyricsRoman = "Sthayi: Bhor kai milana bhailawa more, wa preetama dhingawa, raas mandilara, baaje mandilaraa\nAntara: Aao gaao naacho sab sakhiya saheli, sadaaranga gale laage rahilawa",
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_tilak_kamod_l3",
@@ -199,16 +199,16 @@ internal object NaadSyllabusPraveshikaPoornaRaags {
             bodyEn = "Thaat: Khamaj | Vadi: Re | Samvadi: Pa | Jaati: Vakra Sampoorna (All Shuddha swaras; playful Sa–Re–Ga–Sa phrasing) | Time: Night (2nd Prahar).",
             bodyHi = "थाट: खमाज | वादी: रे | संवादी: प | जाति: वक्र संपूर्ण (प्रायः सभी शुद्ध स्वर; सा–रे–ग–सा की चलन) | समय: रात्रि का द्वितीय प्रहर।",
             bodyMr = "थाट: खमाज | वादी: रे | संवादी: प | जाती: वक्र संपूर्ण (सर्व शुद्ध स्वर; सा–रे–ग–सा ची विशिष्ट चलन) | समय: रात्रीचा दुसरा प्रहर.",
-            arohTokens = "सा|S|0|400;रे|R|2|420;ग|G|4|400;सा|S|0|400;रे|R|2|400;म|m|5|420;प|P|7|440;ध|D|9|400;म|m|5|400;प|P|7|420;सां|S'|12|650",
+            arohTokens = "सा|S|0|420;रे|R|2|420;म|m|5|420;प|P|7|420;सां|S'|12|650",
             avrohTokens = "सां|S'|12|420;प|P|7|420;ध|D|9|400;म|m|5|420;ग|G|4|400;सा|S|0|420;रे|R|2|420;ग|G|4|380;सा|S|0|420;नि़|N.|-1|420;सा|S|0|650",
-            pakadTokens = "प़|P.|-5|400;नि़|N.|-1|400;सा|S|0|420;रे|R|2|420;ग|G|4|380;सा|S|0|420;रे|R|2|420;म|m|5|420;प|P|7|500",
+            pakadTokens = "प़|P.|-5|380;नि़|N.|-1|380;सा|S|0|400;रे|R|2|400;ग|G|4|380;सा|S|0|460;,|,|0|220;रे|R|2|400;प|P|7|420;म|m|5|400;ग|G|4|460;,|,|0|220;सा|S|0|400;रे|R|2|400;ग|G|4|380;सा|S|0|400;नि़|N.|-1|460;,|,|0|220;प़|P.|-5|380;नि़|N.|-1|380;सा|S|0|400;रे|R|2|400;ग|G|4|380;सा|S|0|680",
             palteTokens = "सा|S|0|360;रे|R|2|360;ग|G|4|360;सा|S|0|360;रे|R|2|360;म|m|5|360;प|P|7|360;ध|D|9|360;म|m|5|360;प|P|7|360;सां|S'|12|600",
-            bandishTitle = "Bandish: Neer Bharan Kaise Jaaun (Teental)",
+            bandishTitle = "Bandish: Neer Bharan Kaise Jaoon Sakhi Ab (Teental)",
             bandishTaal = "Teental (16 Matras)",
-            bandishLyricsDevanagari = "स्थायी: नीर भरन कैसे जाऊँ, डगरिया रोकत श्याम।\nअंतरा: मटकी फोरी मोरी बइयाँ मरोरी, लाज ना आवत कान्हा।",
-            bandishLyricsRoman = "Sthayi: Neer bharan kaise jaaun, dagariya rokat Shyam.\nAntara: Matki phori mori baiyaan marori, laaj na aavat Kanha.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            bandishLyricsDevanagari = "स्थायी: नीर भरन कैसे जाऊँ सखी अब\n(राधा सखीला म्हणते: हे सखे, मी पाणी भरायला कशी जाऊ?)\nडगर चलत मोसे करत रार मैं\n(वाटेत चालताना तो कृष्ण माझी खोडी काढतो)\nअंतरा:\nऐसो चंचल चपल हठ नटखट मान,\n(तो खूप चंचल, खोडकर, नाटकी आणि हट्टी आहे);\nतन कहु की बात\n(तो कोणाचेही ऐकत नाही)\nविनती करत मैं गई रे हार अब\n(त्याला विनवणी करून मी आता थकले आहे)",
+            bandishLyricsRoman = "Sthayi: Neer bharan kaise jaoon sakhi ab\n(Radha says: O my sakhi (female friend), How do I go to fill water)\nDagar chalat mo seh karat raar mein\n(On the way he (Krishna) teases me)\nAntara:\nEiso chanchal chapal hat nat khat maan,\n(He is clever & naughty, is dramatic and very stubborn);\nTana kahu ki baat\n(Doesn’t listen to anybody)\nVinati karat mein gayi re haar ab\n(I am tired of requesting him not to tease me)",
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         )
     )
 }

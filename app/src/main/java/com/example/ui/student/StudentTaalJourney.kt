@@ -161,7 +161,9 @@ fun StudentTaalJourney(
     notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
     onSelectNotation: (NotationSystem) -> Unit = {},
     isGuest: Boolean = false,
-    onPromptSignIn: (String?) -> Unit = {}
+    onPromptSignIn: (String?) -> Unit = {},
+    selectedLevelFilter: Int? = null,
+    onSelectLevelFilter: (Int?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     val isMr = language == NaadLanguage.MR
@@ -172,7 +174,7 @@ fun StudentTaalJourney(
             AbgmvLevelEntity(lvl, "L$lvl", "Level $lvl", "स्तर $lvl", "स्तर $lvl", "", "", "")
         }
     }
-    var selectedLevel by rememberSaveable { mutableStateOf<Int?>(null) }
+    val selectedLevel = selectedLevelFilter
     var showLevelSheet by remember { mutableStateOf(false) }
     var expandedTaalIds by remember { mutableStateOf(setOf<String>()) }
 
@@ -390,9 +392,10 @@ fun StudentTaalJourney(
                     count = taals.size,
                     selected = selectedLevel == null,
                     isLocked = false,
+                    isMr = isMr,
                     testTag = "taal_level_option_all",
                     onClick = {
-                        selectedLevel = null
+                        onSelectLevelFilter(null)
                         showLevelSheet = false
                     }
                 )
@@ -404,9 +407,10 @@ fun StudentTaalJourney(
                             count = count,
                             selected = selectedLevel == lvl.levelOrder,
                             isLocked = isGuest && lvl.levelOrder > 1,
+                            isMr = isMr,
                             testTag = "taal_level_option_${lvl.levelOrder}",
                             onClick = {
-                                selectedLevel = lvl.levelOrder
+                                onSelectLevelFilter(lvl.levelOrder)
                                 showLevelSheet = false
                             }
                         )
@@ -771,6 +775,7 @@ private fun TaalLevelRow(
     count: Int,
     selected: Boolean,
     isLocked: Boolean = false,
+    isMr: Boolean = false,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -815,7 +820,7 @@ private fun TaalLevelRow(
                 if (isLocked) {
                     Icon(
                         imageVector = Icons.Filled.Lock,
-                        contentDescription = "Sign up to unlock level",
+                        contentDescription = if (isMr) "स्तर उघडण्यासाठी साइन अप करा" else "Sign up to unlock level",
                         tint = ext.secondaryInk,
                         modifier = Modifier.size(16.dp)
                     )

@@ -51,6 +51,8 @@ internal fun AdminItemEditorDialog(
     onConfirmSave: (CurriculumItemEntity) -> Unit
 ) {
     val ext = NaadTheme.colors
+    val isMr = language == NaadLanguage.MR
+    val pillarLabel = AdminRaagOptions.pillarSingularLabel(pillar, language)
     var levelOrder by remember(existingItem) { mutableIntStateOf(existingItem?.levelOrder ?: defaultLevelOrder) }
     var levelMenuExpanded by remember { mutableStateOf(false) }
     var titleEn by remember(existingItem) { mutableStateOf(existingItem?.titleEn.orEmpty()) }
@@ -70,14 +72,18 @@ internal fun AdminItemEditorDialog(
 
     val selectedLevelLabel = levels.firstOrNull { it.levelOrder == levelOrder }
         ?.let { "L${it.levelOrder}: ${it.localizedName(language).substringBefore(" (")}" }
-        ?: "Level $levelOrder"
+        ?: if (isMr) "स्तर $levelOrder" else "Level $levelOrder"
 
     if (!showConfirm) {
         AlertDialog(
             onDismissRequest = onDismiss,
             title = {
                 Text(
-                    text = if (existingItem != null) "Edit $pillar" else "Add $pillar",
+                    text = if (existingItem != null) {
+                        if (isMr) "$pillarLabel संपादित करा" else "Edit $pillarLabel"
+                    } else {
+                        if (isMr) "$pillarLabel जोडा" else "Add $pillarLabel"
+                    },
                     style = MaterialTheme.typography.titleLarge
                 )
             },
@@ -96,7 +102,7 @@ internal fun AdminItemEditorDialog(
                             value = selectedLevelLabel,
                             onValueChange = {},
                             readOnly = true,
-                            label = { Text("Level") },
+                            label = { Text(if (isMr) "स्तर" else "Level") },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = levelMenuExpanded) },
                             modifier = Modifier
                                 .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable)
@@ -108,7 +114,10 @@ internal fun AdminItemEditorDialog(
                         ) {
                             levels.forEach { lvl ->
                                 DropdownMenuItem(
-                                    text = { Text("L${lvl.levelOrder}: ${lvl.localizedName(language).substringBefore(" (")}") },
+                                    text = {
+                                        val prefix = if (isMr) "स्तर ${com.example.ui.student.toDevanagariDigits(lvl.levelOrder.toString())}" else "L${lvl.levelOrder}"
+                                        Text("$prefix: ${lvl.localizedName(language).substringBefore(" (")}")
+                                    },
                                     onClick = {
                                         levelOrder = lvl.levelOrder
                                         levelMenuExpanded = false
@@ -120,28 +129,28 @@ internal fun AdminItemEditorDialog(
                     OutlinedTextField(
                         value = titleEn,
                         onValueChange = { titleEn = it },
-                        label = { Text("Title (English) *") },
+                        label = { Text(if (isMr) "शीर्षक (इंग्रजी) *" else "Title (English) *") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = titleMr,
                         onValueChange = { titleMr = it },
-                        label = { Text("Title (Marathi, optional)") },
+                        label = { Text(if (isMr) "शीर्षक (मराठी, ऐच्छिक)" else "Title (Marathi, optional)") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = bodyEn,
                         onValueChange = { bodyEn = it },
-                        label = { Text("Content (English) *") },
+                        label = { Text(if (isMr) "मजकूर (इंग्रजी) *" else "Content (English) *") },
                         minLines = 3,
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = bodyMr,
                         onValueChange = { bodyMr = it },
-                        label = { Text("Content (Marathi, optional)") },
+                        label = { Text(if (isMr) "मजकूर (मराठी, ऐच्छिक)" else "Content (Marathi, optional)") },
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -149,7 +158,7 @@ internal fun AdminItemEditorDialog(
                         OutlinedTextField(
                             value = taalBeats,
                             onValueChange = { input -> taalBeats = input.filter { it.isDigit() } },
-                            label = { Text("Beats per cycle") },
+                            label = { Text(if (isMr) "प्रत्येक आवर्तनातील मात्रा" else "Beats per cycle") },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
@@ -157,7 +166,7 @@ internal fun AdminItemEditorDialog(
                         OutlinedTextField(
                             value = taalBolGrid,
                             onValueChange = { taalBolGrid = it },
-                            label = { Text("Bol Grid") },
+                            label = { Text(if (isMr) "बोल तक्ता" else "Bol Grid") },
                             minLines = 2,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -165,14 +174,14 @@ internal fun AdminItemEditorDialog(
                     OutlinedTextField(
                         value = sourceId,
                         onValueChange = { sourceId = it },
-                        label = { Text("Source ID") },
+                        label = { Text(if (isMr) "स्रोत आयडी" else "Source ID") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(if (isMr) "रद्द करा" else "Cancel") }
             },
             confirmButton = {
                 Button(
@@ -180,33 +189,50 @@ internal fun AdminItemEditorDialog(
                     enabled = titleEn.isNotBlank() && bodyEn.isNotBlank(),
                     modifier = Modifier.testTag("admin_item_review_save_button")
                 ) {
-                    Text("Save")
+                    Text(if (isMr) "जतन करा" else "Save")
                 }
             }
         )
     } else {
         AlertDialog(
             onDismissRequest = { showConfirm = false },
-            title = { Text("Confirm Changes") },
+            title = { Text(if (isMr) "बदल निश्चित करा" else "Confirm Changes") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = if (isSignedIn) {
-                            "Publish these updates live to the shared library?"
+                            if (isMr) {
+                                "हे बदल थेट सामायिक ग्रंथालयात प्रकाशित करायचे का?"
+                            } else {
+                                "Publish these updates live to the shared library?"
+                            }
                         } else {
-                            "Save these updates locally on this device?"
+                            if (isMr) {
+                                "हे बदल या डिव्हाइसवर स्थानिक पातळीवर जतन करायचे का?"
+                            } else {
+                                "Save these updates locally on this device?"
+                            }
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = ext.ink
                     )
                     HorizontalDivider(color = ext.hairline)
-                    Text("• Title: ${titleEn.trim()}", style = MaterialTheme.typography.bodySmall)
-                    Text("• Pillar: $pillar", style = MaterialTheme.typography.bodySmall)
-                    Text("• Level: $selectedLevelLabel", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        if (isMr) "• शीर्षक: ${titleMr.ifBlank { titleEn }.trim()}" else "• Title: ${titleEn.trim()}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        if (isMr) "• विभाग: $pillarLabel" else "• Pillar: $pillarLabel",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        if (isMr) "• स्तर: $selectedLevelLabel" else "• Level: $selectedLevelLabel",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showConfirm = false }) { Text("Back") }
+                TextButton(onClick = { showConfirm = false }) { Text(if (isMr) "मागे" else "Back") }
             },
             confirmButton = {
                 Button(
@@ -246,7 +272,13 @@ internal fun AdminItemEditorDialog(
                     },
                     modifier = Modifier.testTag("admin_item_confirm_save_button")
                 ) {
-                    Text(if (isSignedIn) "Confirm & Publish" else "Confirm & Save")
+                    Text(
+                        if (isSignedIn) {
+                            if (isMr) "निश्चित व प्रकाशित करा" else "Confirm & Publish"
+                        } else {
+                            if (isMr) "निश्चित व जतन करा" else "Confirm & Save"
+                        }
+                    )
                 }
             }
         )

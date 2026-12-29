@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -138,7 +139,9 @@ data class NaadAppState(
                 it.levelOrder <= maxLvl &&
                     it.contentStatus == "ACTIVE" &&
                     if (it.pillar == "RAAG") {
-                        it.sharingTier == "PUBLIC_APPROVED" ||
+                        it.sharingTier == "OFFICIAL" ||
+                            it.sharingTier == "GROUP" ||
+                            it.sharingTier == "PUBLIC_APPROVED" ||
                             (it.subType == "RAAG_COMPLETE" && allCurriculum.any { composition ->
                                 composition.subType == "BANDISH" &&
                                     composition.contentStatus == "ACTIVE" &&
@@ -160,19 +163,15 @@ data class NaadAppState(
 
     fun visibleRecordingsFor(role: UserRole, isGuest: Boolean): List<AudioRecordingEntity> {
         val activeStudentId = if (role == UserRole.PARENT) currentParentChild?.id else currentStudent?.id
-        val isAssignedToTeacher = activeStudentId != null && students.any { it.id == activeStudentId }
         return recordings.filter { rec ->
             when {
                 role == UserRole.TEACHER || role == UserRole.ADMIN -> true
-                isGuest -> rec.visibility == "PUBLIC"
-                rec.visibility == "PUBLIC" -> true
-                rec.visibility == "RESTRICTED" -> {
-                    if (rec.ownerRole == "TEACHER" || rec.ownerRole == "ADMIN") {
-                        isAssignedToTeacher
-                    } else {
-                        rec.studentId == activeStudentId
-                    }
-                }
+                isGuest -> false
+                role == UserRole.STUDENT ->
+                    rec.ownerRole.equals("STUDENT", ignoreCase = true) &&
+                        !rec.category.equals("COMPOSITION", ignoreCase = true) &&
+                        rec.compositionType.isBlank() &&
+                        (activeStudentId == null || rec.studentId == activeStudentId)
                 else -> rec.studentId == activeStudentId || activeStudentId == null
             }
         }
@@ -303,6 +302,18 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     init {
         seedJob = viewModelScope.launch {
             repository.ensureSeeded()
+            if (disableAuthForTesting) {
+                val savedPrefs = repository.preferences.first()
+                val savedName = savedPrefs.displayName.ifBlank { null }
+                if (savedName != null) {
+                    val currentReady = _authSessionState.value as? AuthSessionState.Ready
+                    if (currentReady != null) {
+                        _authSessionState.value = currentReady.copy(
+                            profile = currentReady.profile.copy(displayName = savedName)
+                        )
+                    }
+                }
+            }
         }
         if (disableAuthForTesting) {
             _isGuestSession.value = false
@@ -668,6 +679,10 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setNotationSystem(system: NotationSystem) {
         viewModelScope.launch { repository.setNotationSystem(system) }
+    }
+
+    fun setSelectedLevelFilter(levelOrder: Int?) {
+        viewModelScope.launch { repository.setSelectedLevelFilter(levelOrder) }
     }
 
     fun selectParentChild(studentId: String) {

@@ -16,6 +16,7 @@ object BandishJsonCodec {
             val obj = JSONObject().apply {
                 put("id", b.id)
                 put("title", b.title)
+                if (b.titleMr.isNotEmpty()) put("titleMr", b.titleMr)
                 put("formEn", b.formEn)
                 put("formMr", b.formMr)
                 put("taal", b.taal)
@@ -156,7 +157,8 @@ object BandishJsonCodec {
                             startNoteMr = obj.optString("startNoteMr", ""),
                             sections = sections,
                             lyricsDevanagari = obj.optString("lyricsDevanagari", ""),
-                            lyricsRoman = obj.optString("lyricsRoman", "")
+                            lyricsRoman = obj.optString("lyricsRoman", ""),
+                            titleMr = obj.optString("titleMr", "")
                         )
                     )
                 }

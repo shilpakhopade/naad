@@ -149,7 +149,8 @@ fun StudentStudyHubScreen(
     onSelectNotation: (NotationSystem) -> Unit = {},
     isGuest: Boolean = false,
     showNotation: Boolean = false,
-    onPromptSignIn: (String?) -> Unit = {}
+    onPromptSignIn: (String?) -> Unit = {},
+    onSelectLevelFilter: (Int?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     val curriculum = if (isGuest) state.guestPreviewCatalog else state.studentApprovedCurriculum
@@ -200,7 +201,9 @@ fun StudentStudyHubScreen(
                     onSelectNotation = onSelectNotation,
                     isGuest = isGuest,
                     showNotation = showNotation,
-                    onPromptSignIn = onPromptSignIn
+                    onPromptSignIn = onPromptSignIn,
+                    selectedLevelFilter = state.prefs.selectedLevelFilter,
+                    onSelectLevelFilter = onSelectLevelFilter
                 )
             } else if (activePillar == StudyPillar.TAALS) {
                 val taalItems = curriculum.filter { it.pillar == "TAALS" }
@@ -213,7 +216,9 @@ fun StudentStudyHubScreen(
                     notationSystem = state.prefs.notationSystem,
                     onSelectNotation = onSelectNotation,
                     isGuest = isGuest,
-                    onPromptSignIn = onPromptSignIn
+                    onPromptSignIn = onPromptSignIn,
+                    selectedLevelFilter = state.prefs.selectedLevelFilter,
+                    onSelectLevelFilter = onSelectLevelFilter
                 )
             } else if (activePillar == StudyPillar.THEORY) {
                 val theoryItems = curriculum.filter { it.pillar == "THEORY" }
@@ -226,7 +231,9 @@ fun StudentStudyHubScreen(
                     notationSystem = state.prefs.notationSystem,
                     onSelectNotation = onSelectNotation,
                     isGuest = isGuest,
-                    onPromptSignIn = onPromptSignIn
+                    onPromptSignIn = onPromptSignIn,
+                    selectedLevelFilter = state.prefs.selectedLevelFilter,
+                    onSelectLevelFilter = onSelectLevelFilter
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
@@ -888,7 +895,7 @@ private fun ChartsPillarContent(
                         if (isLocked) {
                             Icon(
                                 imageVector = Icons.Filled.Lock,
-                                contentDescription = "Locked. Sign up to unlock",
+                                contentDescription = if (isMr) "कुलूपबंद. उघडण्यासाठी साइन अप करा" else "Locked. Sign up to unlock",
                                 tint = ext.secondaryInk,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -1158,7 +1165,15 @@ private fun StudentQuizPillarContent(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Text("Q${qIdx + 1} / ${questions.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                Text(
+                                    if (language == NaadLanguage.MR) {
+                                        "प्र.${toDevanagariDigits((qIdx + 1).toString())} / ${toDevanagariDigits(questions.size.toString())}"
+                                    } else {
+                                        "Q${qIdx + 1} / ${questions.size}"
+                                    },
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                                 StatusBadge(
                                     label = q.sourceId,
                                     containerColor = ext.tint,
@@ -1223,7 +1238,11 @@ private fun StudentQuizPillarContent(
                                             modifier = Modifier.weight(1f)
                                         )
                                         if (submitted && isCorrect) {
-                                            Icon(Icons.Filled.CheckCircle, contentDescription = "Correct", tint = ext.sageLogged)
+                                            Icon(
+                                                Icons.Filled.CheckCircle,
+                                                contentDescription = if (language == NaadLanguage.MR) "बरोबर" else "Correct",
+                                                tint = ext.sageLogged
+                                            )
                                         }
                                     }
                                 }

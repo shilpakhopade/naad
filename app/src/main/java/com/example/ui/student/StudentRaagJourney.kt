@@ -301,7 +301,9 @@ fun StudentRaagJourney(
     onSelectNotation: (NotationSystem) -> Unit = {},
     isGuest: Boolean = false,
     showNotation: Boolean = false,
-    onPromptSignIn: (String?) -> Unit = {}
+    onPromptSignIn: (String?) -> Unit = {},
+    selectedLevelFilter: Int? = null,
+    onSelectLevelFilter: (Int?) -> Unit = {}
 ) {
     val directoryRaags = remember(raags) {
         raags.filter { it.subType != "BANDISH" }
@@ -328,6 +330,8 @@ fun StudentRaagJourney(
                 isGuest = isGuest,
                 onPromptSignIn = onPromptSignIn,
                 onBackToHome = onBackToHome,
+                selectedLevel = selectedLevelFilter,
+                onSelectLevel = onSelectLevelFilter,
                 onOpenRaag = { item ->
                     if (isGuest && item.levelOrder > 1) {
                         onPromptSignIn(raagCleanName(item, language))
@@ -382,6 +386,8 @@ private fun RaagDirectoryScreen(
     isGuest: Boolean,
     onPromptSignIn: (String?) -> Unit,
     onBackToHome: () -> Unit,
+    selectedLevel: Int?,
+    onSelectLevel: (Int?) -> Unit,
     onOpenRaag: (CurriculumItemEntity) -> Unit
 ) {
     val ext = NaadTheme.colors
@@ -404,7 +410,6 @@ private fun RaagDirectoryScreen(
             }
         }
     }
-    var selectedLevel by rememberSaveable { mutableStateOf<Int?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showLevelSheet by remember { mutableStateOf(false) }
     val searchFocusRequester = remember { FocusRequester() }
@@ -665,9 +670,10 @@ private fun RaagDirectoryScreen(
                     count = raags.size,
                     selected = selectedLevel == null,
                     isLocked = false,
+                    isMr = isMr,
                     testTag = "raag_level_option_all",
                     onClick = {
-                        selectedLevel = null
+                        onSelectLevel(null)
                         showLevelSheet = false
                     }
                 )
@@ -678,9 +684,10 @@ private fun RaagDirectoryScreen(
                         count = count,
                         selected = selectedLevel == lvl.levelOrder,
                         isLocked = isGuest && lvl.levelOrder > 1,
+                        isMr = isMr,
                         testTag = "raag_level_option_${lvl.levelOrder}",
                         onClick = {
-                            selectedLevel = lvl.levelOrder
+                            onSelectLevel(lvl.levelOrder)
                             showLevelSheet = false
                         }
                     )
@@ -696,6 +703,7 @@ private fun LevelPickerRow(
     count: Int,
     selected: Boolean,
     isLocked: Boolean = false,
+    isMr: Boolean = false,
     testTag: String,
     onClick: () -> Unit
 ) {
@@ -735,7 +743,7 @@ private fun LevelPickerRow(
                 if (isLocked) {
                     Icon(
                         imageVector = Icons.Filled.Lock,
-                        contentDescription = "Sign up to unlock level",
+                        contentDescription = if (isMr) "स्तर उघडण्यासाठी साइन अप करा" else "Sign up to unlock level",
                         tint = ext.secondaryInk,
                         modifier = Modifier.size(16.dp)
                     )
@@ -1483,14 +1491,16 @@ private fun RaagCompositionItemContent(
             playbackState.activeStreamId?.startsWith("bandish_cell_${bandish.id}_") == true)
     val isFullPlaying = playbackState.isPlaying && playbackState.activeStreamId == compStreamId
     val activeCellIdx = if (isAnyBandishStreamActive) playbackState.activeMatraIndex else -1
-    val hasNotation = showNotation && bandish.sections.isNotEmpty()
+    val hasNotation = bandish.sections.isNotEmpty() &&
+        (showNotation || category == CompositionCategory.SARGAMGEET)
     val fullTokens = remember(bandish, selectedBpm) {
         buildPlaybackTokensForBandish(bandish, bpm = selectedBpm, includeTablaCue = true)
     }
-    val metaLine = remember(bandish, selectedBpm) {
+    val metaLine = remember(bandish, selectedBpm, language) {
+        val bpmText = if (isMr) "${toDevanagariDigits(selectedBpm.toString())} BPM" else "$selectedBpm BPM"
         listOfNotNull(
-            bandish.taal.takeIf { it.isNotBlank() },
-            "$selectedBpm BPM"
+            bandish.localizedTaal(language).takeIf { it.isNotBlank() },
+            bpmText
         ).joinToString(" · ")
     }
 
@@ -1542,7 +1552,7 @@ private fun RaagCompositionItemContent(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = bandish.title,
+                        text = bandish.localizedTitle(language),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -1684,7 +1694,7 @@ private fun RaagCompositionItemContent(
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
                                     Text(
-                                        text = "$selectedBpm BPM",
+                                        text = if (isMr) "${toDevanagariDigits(selectedBpm.toString())} BPM" else "$selectedBpm BPM",
                                         style = MaterialTheme.typography.labelLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = ext.ink,
@@ -1833,17 +1843,119 @@ private fun RaagCompositionItemContent(
                 }
             } else {
                 val lyricsText = if (isMr) {
-                    bandish.lyricsDevanagari
+                    bandish.lyricsDevanagari.ifBlank { bandish.lyricsRoman }
                 } else {
                     bandish.lyricsRoman.ifBlank { bandish.lyricsDevanagari }
                 }
-                Text(
-                    text = lyricsText,
-                    style = if (isMr) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
-                    color = ext.ink
+                FormattedLyricsSections(
+                    lyricsText = lyricsText,
+                    isMr = isMr
                 )
                 }
             }
+            }
+        }
+    }
+}
+
+private data class ParsedLyricSection(
+    val title: String?,
+    val body: String
+)
+
+private val lyricSectionHeaderRegex = Regex(
+    """^(Sthayi|Sthai|Antara|Sanchari|Abhog|स्थायी|स्थाई|अंतरा|अन्तरा|संचारी|आभोग)\s*[:\-–—]\s*(.*)$""",
+    setOf(RegexOption.IGNORE_CASE)
+)
+
+private fun localizeLyricSectionTitle(raw: String, isMr: Boolean): String = when (raw.lowercase()) {
+    "sthayi", "sthai", "स्थायी", "स्थाई" -> if (isMr) "स्थायी" else "Sthayi"
+    "antara", "अंतरा", "अन्तरा" -> if (isMr) "अंतरा" else "Antara"
+    "sanchari", "संचारी" -> if (isMr) "संचारी" else "Sanchari"
+    "abhog", "आभोग" -> if (isMr) "आभोग" else "Abhog"
+    else -> raw
+}
+
+private fun parseLyricSections(rawLyrics: String): List<ParsedLyricSection> {
+    val lines = rawLyrics.lines().map { it.trim() }.filter { it.isNotEmpty() }
+    if (lines.isEmpty()) return emptyList()
+
+    val sections = mutableListOf<ParsedLyricSection>()
+    var currentTitle: String? = null
+    val currentLines = mutableListOf<String>()
+
+    fun flush() {
+        if (currentTitle != null || currentLines.isNotEmpty()) {
+            sections.add(
+                ParsedLyricSection(
+                    title = currentTitle,
+                    body = currentLines.joinToString("\n")
+                )
+            )
+            currentTitle = null
+            currentLines.clear()
+        }
+    }
+
+    lines.forEach { line ->
+        val match = lyricSectionHeaderRegex.matchEntire(line)
+        if (match != null) {
+            flush()
+            currentTitle = match.groupValues[1].trim()
+            val remainder = match.groupValues[2].trim()
+            if (remainder.isNotEmpty()) currentLines.add(remainder)
+        } else {
+            currentLines.add(line)
+        }
+    }
+    flush()
+    return sections
+}
+
+@Composable
+private fun FormattedLyricsSections(
+    lyricsText: String,
+    isMr: Boolean
+) {
+    val ext = NaadTheme.colors
+    val sections = remember(lyricsText) { parseLyricSections(lyricsText) }
+
+    if (sections.isEmpty()) {
+        Text(
+            text = if (isMr) "या रचनेचे बोल अद्याप उपलब्ध नाहीत." else "Lyrics are not available for this composition yet.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = ext.secondaryInk
+        )
+        return
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        sections.forEachIndexed { idx, section ->
+            if (idx > 0) {
+                HorizontalDivider(color = ext.hairline)
+            }
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (!section.title.isNullOrBlank()) {
+                    Text(
+                        text = localizeLyricSectionTitle(section.title, isMr),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                if (section.body.isNotBlank()) {
+                    Text(
+                        text = section.body,
+                        style = if (isMr) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
+                        color = ext.ink
+                    )
+                }
             }
         }
     }

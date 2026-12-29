@@ -192,9 +192,11 @@ internal fun AdminSwaraPhraseCard(
     swaras: List<BhatkhandeSwara>,
     notationSystem: NotationSystem,
     onChange: (List<BhatkhandeSwara>) -> Unit,
-    testTagPrefix: String
+    testTagPrefix: String,
+    language: NaadLanguage = NaadLanguage.EN
 ) {
     val ext = NaadTheme.colors
+    val isMr = language == NaadLanguage.MR
     var isEditing by remember { mutableStateOf(false) }
     var selectedOctave by remember { mutableIntStateOf(0) } // -1 Mandra, 0 Madhya, +1 Taar
     var modifierKind by remember { mutableIntStateOf(0) }   // 0 Shuddha, 1 Komal, 2 Teevra Ma
@@ -225,7 +227,11 @@ internal fun AdminSwaraPhraseCard(
                             color = ext.ink
                         )
                         StatusBadge(
-                            label = "$noteCount note${if (noteCount == 1) "" else "s"}",
+                            label = if (isMr) {
+                                "$noteCount स्वर"
+                            } else {
+                                "$noteCount note${if (noteCount == 1) "" else "s"}"
+                            },
                             containerColor = ext.tint,
                             contentColor = ext.ink
                         )
@@ -246,7 +252,13 @@ internal fun AdminSwaraPhraseCard(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text(if (isEditing) "Done" else "Edit")
+                    Text(
+                        if (isEditing) {
+                            if (isMr) "पूर्ण" else "Done"
+                        } else {
+                            if (isMr) "संपादित करा" else "Edit"
+                        }
+                    )
                 }
             }
 
@@ -259,7 +271,11 @@ internal fun AdminSwaraPhraseCard(
             ) {
                 if (swaras.isEmpty()) {
                     Text(
-                        text = "No notes added yet. Tap Edit to add swaras.",
+                        text = if (isMr) {
+                            "अद्याप स्वर जोडलेले नाहीत. स्वर जोडण्यासाठी 'संपादित करा' वर टॅप करा."
+                        } else {
+                            "No notes added yet. Tap Edit to add swaras."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = ext.secondaryInk,
                         modifier = Modifier.padding(12.dp)
@@ -298,7 +314,7 @@ internal fun AdminSwaraPhraseCard(
                                         if (isEditing) {
                                             Icon(
                                                 Icons.Filled.Close,
-                                                contentDescription = "Remove pause",
+                                                contentDescription = if (isMr) "विराम काढा" else "Remove pause",
                                                 tint = MaterialTheme.colorScheme.onSecondaryContainer,
                                                 modifier = Modifier.size(12.dp)
                                             )
@@ -328,7 +344,7 @@ internal fun AdminSwaraPhraseCard(
                                     ) {
                                         BhatkhandeSwaraGlyph(
                                             swara = sw,
-                                            language = NaadLanguage.EN,
+                                            language = language,
                                             color = ext.ink,
                                             fontSize = 14.sp,
                                             notationSystem = notationSystem
@@ -336,7 +352,7 @@ internal fun AdminSwaraPhraseCard(
                                         if (isEditing) {
                                             Icon(
                                                 Icons.Filled.Close,
-                                                contentDescription = "Remove swara",
+                                                contentDescription = if (isMr) "स्वर काढा" else "Remove swara",
                                                 tint = ext.secondaryInk,
                                                 modifier = Modifier.size(12.dp)
                                             )
@@ -367,7 +383,11 @@ internal fun AdminSwaraPhraseCard(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Tap a note to append · Tap chip above to remove",
+                            text = if (isMr) {
+                                "जोडण्यासाठी स्वर दाबा · काढण्यासाठी वरील चिप दाबा"
+                            } else {
+                                "Tap a note to append · Tap chip above to remove"
+                            },
                             style = MaterialTheme.typography.labelSmall,
                             color = ext.secondaryInk,
                             modifier = Modifier.weight(1f)
@@ -379,23 +399,28 @@ internal fun AdminSwaraPhraseCard(
                             ) {
                                 Icon(Icons.Filled.Backspace, contentDescription = null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Undo")
+                                Text(if (isMr) "मागे" else "Undo")
                             }
                             TextButton(
                                 onClick = { onChange(emptyList()) },
                                 enabled = swaras.isNotEmpty()
                             ) {
-                                Text("Clear", color = MaterialTheme.colorScheme.error)
+                                Text(if (isMr) "साफ करा" else "Clear", color = MaterialTheme.colorScheme.error)
                             }
                         }
                     }
 
                     // Octave chips
+                    val octaveOptions = if (isMr) {
+                        listOf(-1 to "मंद्र (.)", 0 to "मध्य", 1 to "तार (')")
+                    } else {
+                        listOf(-1 to "Mandra (.)", 0 to "Madhya", 1 to "Taar (')")
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        listOf(-1 to "Mandra (.)", 0 to "Madhya", 1 to "Taar (')").forEach { (oct, label) ->
+                        octaveOptions.forEach { (oct, label) ->
                             FilterChip(
                                 selected = selectedOctave == oct,
                                 onClick = { selectedOctave = oct },
@@ -405,11 +430,16 @@ internal fun AdminSwaraPhraseCard(
                     }
 
                     // Alteration chips
+                    val alterationOptions = if (isMr) {
+                        listOf(0 to "शुद्ध", 1 to "कोमल", 2 to "तीव्र म")
+                    } else {
+                        listOf(0 to "Shuddha", 1 to "Komal", 2 to "Teevra Ma")
+                    }
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        listOf(0 to "Shuddha", 1 to "Komal", 2 to "Teevra Ma").forEach { (kind, label) ->
+                        alterationOptions.forEach { (kind, label) ->
                             FilterChip(
                                 selected = modifierKind == kind,
                                 onClick = { modifierKind = kind },
@@ -445,10 +475,18 @@ internal fun AdminSwaraPhraseCard(
                                 modifier = Modifier.testTag("${testTagPrefix}_add_${en.lowercase()}")
                             ) {
                                 Text(
-                                    text = when {
-                                        isKomal -> en.lowercase()
-                                        isTeevra -> "Ma'"
-                                        else -> en
+                                    text = if (isMr) {
+                                        when {
+                                            isKomal -> "$mr॒"
+                                            isTeevra -> "$mr॑"
+                                            else -> mr
+                                        }
+                                    } else {
+                                        when {
+                                            isKomal -> en.lowercase()
+                                            isTeevra -> "Ma'"
+                                            else -> en
+                                        }
                                     },
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -461,7 +499,7 @@ internal fun AdminSwaraPhraseCard(
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                             modifier = Modifier.testTag("${testTagPrefix}_add_pause")
                         ) {
-                            Text(", Pause")
+                            Text(if (isMr) ", विराम" else ", Pause")
                         }
                     }
                 }

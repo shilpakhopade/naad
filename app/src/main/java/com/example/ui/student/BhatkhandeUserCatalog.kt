@@ -52,6 +52,17 @@ internal object BhatkhandeUserCatalog {
         taalSign = sign
     )
 
+    /** 6-beat Dadra cycle (2 vibhags × 3 matras) starting on Sam (matra 1). */
+    private fun dadraLine(
+        v1: List<String>,
+        v2: List<String>
+    ) = BhatkhandeAvartan(
+        listOf(
+            listOf(c(1, v1[0], sign = "×"), c(2, v1[1]), c(3, v1[2])),
+            listOf(c(4, v2[0], sign = "०"), c(5, v2[1]), c(6, v2[2]))
+        )
+    )
+
     /** 12-beat cycle (4 vibhags × 3 matras) starting on Sam (matra 1). */
     private fun cycle12Line(
         v1: List<String>,
@@ -121,6 +132,7 @@ internal object BhatkhandeUserCatalog {
         BandishComposition(
             id = "bhupali_sargam_1",
             title = "Bhup Sargam Geet",
+            titleMr = "भूप सरगमगीत",
             formEn = "Sargamgeet",
             formMr = "सरगमगीत",
             taal = "Teental (16 Matras)",
@@ -171,6 +183,7 @@ internal object BhatkhandeUserCatalog {
         BandishComposition(
             id = "bhupali_b3",
             title = "Mangala Maya Jaya",
+            titleMr = "मंगल मय जय",
             formEn = "Chhota Khayal",
             formMr = "छोटा ख्याल",
             taal = "Teental (16 Matras)",
@@ -230,6 +243,7 @@ internal object BhatkhandeUserCatalog {
         BandishComposition(
             id = "durga_sargam_1",
             title = "Durga Sargam Geet",
+            titleMr = "दुर्गा सरगमगीत",
             formEn = "Sargamgeet",
             formMr = "सरगमगीत",
             taal = "Teental (16 Matras)",
@@ -279,81 +293,17 @@ internal object BhatkhandeUserCatalog {
         ),
         BandishComposition(
             id = "durga_b2",
-            title = "Mana Mohana Murali Vala",
-            formEn = "Chhota Khayal",
-            formMr = "छोटा ख्याल",
+            title = "Mana Mohana Muraliwala",
+            titleMr = "मन मोहन मुरलीवाला",
+            formEn = "Drut Khayal",
+            formMr = "द्रुत ख्याल",
             taal = "Teental (16 Matras)",
-            laya = "Madhya",
-            layaTag = BandishLaya.MADHYA,
-            startNoteEn = "Starts on Matra 9 (Khaali 0)",
-            startNoteMr = "मात्रा ९ (खाली ०) पासून सुरुवात",
-            sections = listOf(
-                BhatkhandeSection(
-                    labelEn = "Sthayi",
-                    labelMr = "स्थायी",
-                    avartans = listOf(
-                        teentalPairLine(
-                            s = listOf("P", "P", "-", "-", "m+P", "D+S'", "D", "D", "m", "m", "R", "-", "-", "-", "-", "-"),
-                            mr = listOf("प", "प", "-", "-", "मप", "धसां", "ध", "ध", "म", "म", "रे", "-", "वा", "-", "ला", "-"),
-                            en = listOf("Pa", "Pa", "-", "-", "MaPa", "DhaSa'", "Dha", "Dha", "Ma", "Ma", "Re", "-", "Va", "-", "la", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "S'", "D", "S'", "-", "-", "-", "-", "-"),
-                            mr = listOf("मु", "र", "ली", "-", "वा", "-", "ला", "-", "सां", "ध", "सां", "-", "-", "-", "-", "-"),
-                            en = listOf("Mu", "ra", "li", "-", "Va", "-", "la", "-", "Sa'", "Dha", "Sa'", "-", "-", "-", "-", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("S'", "S'", "m", "R", "P", "-", "P", "-", "D", "S'", "D+S'", "R'+S'", "D+S'", "D+P", "m", "P"),
-                            mr = listOf("सां", "सां", "म", "रे", "प", "-", "प", "-", "ध", "सां", "धसां", "रेंसां", "धसां", "धप", "म", "प"),
-                            en = listOf("Sa'", "Sa'", "Ma", "Re", "Pa", "-", "Pa", "-", "Dha", "Sa'", "DhaSa'", "Re'Sa'", "DhaSa'", "DhaPa", "Ma", "Pa")
-                        )
-                    )
-                ),
-                BhatkhandeSection(
-                    labelEn = "Antara",
-                    labelMr = "अंतरा",
-                    avartans = listOf(
-                        teentalPairLine(
-                            s = listOf("m", "m", "m", "m", "P", "-", "D", "-", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("म", "म", "म", "म", "प", "-", "ध", "-", "ध्या", "-", "न", "ध", "र", "ता", "है", "-"),
-                            en = listOf("Ma", "Ma", "Ma", "Ma", "Pa", "-", "Dha", "-", "Dhya", "-", "na", "Dha", "Ra", "ta", "hai", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("D", "D", "D", "D", "S'", "S'", "R'", "R'", "S'", "-", "S'", "S'", "D", "R'", "S'", "-"),
-                            mr = listOf("ध", "ध", "ध", "ध", "सां", "सां", "रें", "रें", "सां", "-", "सां", "सां", "ध", "रें", "सां", "-"),
-                            en = listOf("Dha", "Dha", "Dha", "Dha", "Sa'", "Sa'", "Re'", "Re'", "Sa'", "-", "Sa'", "Sa'", "Dha", "Re'", "Sa'", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("P", "P", "P", "-", "P", "m", "P", "D", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("प", "प", "प", "-", "प", "म", "प", "ध", "गु", "ण", "गा", "-", "व", "त", "है", "-"),
-                            en = listOf("Pa", "Pa", "Pa", "-", "Pa", "Ma", "Pa", "Dha", "Gu", "na", "ga", "-", "Va", "ta", "hai", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("S'", "-", "m", "R'", "P", "P", "m", "P", "S'", "R'", "S'", "-", "D", "D", "m", "-"),
-                            mr = listOf("सां", "-", "म", "रें", "प", "प", "म", "प", "सां", "रें", "सां", "-", "ध", "ध", "म", "-"),
-                            en = listOf("Sa'", "-", "Ma", "Re'", "Pa", "Pa", "Ma", "Pa", "Sa'", "Re'", "Sa'", "-", "Dha", "Dha", "Ma", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("-", "-", "-", "-", "-", "-", "-", "-", "ह", "म", "दे", "-", "ख", "त", "है", "-"),
-                            en = listOf("-", "-", "-", "-", "-", "-", "-", "-", "Ha", "ma", "de", "-", "Kha", "ta", "hai", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "m", "m", "R", "-", "S'", "D", "S'", "-"),
-                            mr = listOf("-", "-", "-", "-", "-", "-", "-", "-", "म", "म", "रे", "-", "सां", "ध", "सां", "-"),
-                            en = listOf("-", "-", "-", "-", "-", "-", "-", "-", "Ma", "Ma", "Re", "-", "Sa'", "Dha", "Sa'", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("-", "-", "-", "-", "-", "-", "-", "-", "ब", "न", "मा", "-", "ला", "-", "-", "-"),
-                            en = listOf("-", "-", "-", "-", "-", "-", "-", "-", "Ba", "na", "ma", "-", "La", "-", "-", "-")
-                        )
-                    )
-                )
-            ),
-            lyricsDevanagari = "स्थायी: मन मोहन मुरली वाला।\nअंतरा: ध्यान धरता है, गुण गावत है, हम देखत है वनमाला।",
-            lyricsRoman = "Sthayi: Mana mohana murali vala.\nAntara: Dhyana dharata hai, guna gaavata hai, hama dekhata hai banamala.",
-            playTokens = fallbackPlay
+            laya = "Drut",
+            layaTag = BandishLaya.DRUT,
+            sections = emptyList(),
+            lyricsDevanagari = "स्थायी: मन मोहन मुरलीवाला, मुरली वाला सखी है काला।\nअंतरा: निसदिन जाको ध्यान धरत है, मुनि निगमागम गुण गावत है, जित जइये उत हम देखत है, सीस मुकुट गले बनमाला।",
+            lyricsRoman = "Sthayi: Mana mohana muraliwala, murali wala sakhi hai kaala\nAntara: Nisadina jaako dhyaan dharat hai, muni nigamaagam guna gaavata hai, jita jaiyye uta hum dekhata hai, seesa mukuta gale banamaalaa",
+            playTokens = emptyList()
         )
     )
 
@@ -364,6 +314,7 @@ internal object BhatkhandeUserCatalog {
         BandishComposition(
             id = "bhimpalasi_sargam_1",
             title = "Bhimpalasi Sargam Geet",
+            titleMr = "भीमपलासी सरगमगीत",
             formEn = "Sargamgeet",
             formMr = "सरगमगीत",
             taal = "Ektaal (12 Matras)",
@@ -410,59 +361,6 @@ internal object BhatkhandeUserCatalog {
                 )
             ),
             playTokens = fallbackPlay
-        ),
-        BandishComposition(
-            id = "bhimpalasi_b2",
-            title = "Ja Ja Na Re Apa (Mandirava)",
-            formEn = "Chhota Khayal",
-            formMr = "छोटा ख्याल",
-            taal = "Teental (16 Matras)",
-            laya = "Madhya",
-            layaTag = BandishLaya.MADHYA,
-            startNoteEn = "Starts on Matra 9 (Khaali 0)",
-            startNoteMr = "मात्रा ९ (खाली ०) पासून सुरुवात",
-            sections = listOf(
-                BhatkhandeSection(
-                    labelEn = "Sthayi",
-                    labelMr = "स्थायी",
-                    avartans = listOf(
-                        teentalPairLine(
-                            s = listOf("P", "P", "m", "g+-", "R", "S", "R", "n.", "S", "-", "m", "-", "m+P", "n.+P", "g", "m"),
-                            mr = listOf("प", "प", "म", "ग-", "रे", "सा", "रे", "नी", "सा", "-", "म", "-", "मप", "नीप", "ग", "म"),
-                            en = listOf("Pa", "Pa", "Ma", "Ga-", "Re", "Sa", "Re", "Ni", "Sa", "-", "Ma", "-", "MaPa", "NiPa", "Ga", "Ma")
-                        ),
-                        teentalPairLine(
-                            s = listOf("g", "m", "P", "n.", "S'", "S'", "R'", "S'", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("ग", "म", "प", "नी", "सां", "सां", "रें", "सां", "ने", "-", "मं", "-", "दि", "र", "वा", "-"),
-                            en = listOf("Ga", "Ma", "Pa", "Ni", "Sa'", "Sa'", "Re'", "Sa'", "Ne", "-", "Ma", "-", "Di", "ra", "va", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "P+n.", "S'", "n.", "P", "m", "P", "g", "m"),
-                            mr = listOf("-", "-", "-", "-", "-", "-", "-", "-", "पनी", "सां", "नी", "प", "म", "प", "ग", "म"),
-                            en = listOf("-", "-", "-", "-", "-", "-", "-", "-", "PaNi", "Sa'", "Ni", "Pa", "Ma", "Pa", "Ga", "Ma")
-                        )
-                    )
-                ),
-                BhatkhandeSection(
-                    labelEn = "Antara",
-                    labelMr = "अंतरा",
-                    avartans = listOf(
-                        teentalPairLine(
-                            s = listOf("P", "P", "n.", "P", "P", "m+P", "g", "m", "P", "P", "n.", "P", "n.", "S'", "S'", "-"),
-                            mr = listOf("प", "प", "नी", "प", "प", "मप", "ग", "म", "प", "प", "नी", "प", "नी", "सां", "सां", "-"),
-                            en = listOf("Pa", "Pa", "Ni", "Pa", "Pa", "MaPa", "Ga", "Ma", "Pa", "Pa", "Ni", "Pa", "Ni", "Sa'", "Sa'", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("P", "n.", "S'", "g", "R'", "R'", "S'", "-", "P+n.", "S'", "n.", "-", "D", "P", "g", "m"),
-                            mr = listOf("प", "नी", "सां", "ग", "रें", "रें", "सां", "-", "पनी", "सां", "नी", "-", "ध", "प", "ग", "म"),
-                            en = listOf("Pa", "Ni", "Sa'", "Ga", "Re'", "Re'", "Sa'", "-", "PaNi", "Sa'", "Ni", "-", "Dha", "Pa", "Ga", "Ma")
-                        )
-                    )
-                )
-            ),
-            lyricsDevanagari = "स्थायी: जा जा न रे अपने मंदिरवा।\nअंतरा: अब के बिछुड़े ना मिलो।",
-            lyricsRoman = "Sthayi: Ja ja na re apne mandirava.",
-            playTokens = fallbackPlay
         )
     )
 
@@ -473,9 +371,10 @@ internal object BhatkhandeUserCatalog {
         BandishComposition(
             id = "desh_sargam_1",
             title = "Desh Sargam Geet",
+            titleMr = "देश सरगमगीत",
             formEn = "Sargamgeet",
             formMr = "सरगमगीत",
-            taal = "Ektaal (12 Matras)",
+            taal = "Dadra (6 Matras)",
             laya = "Madhya",
             layaTag = BandishLaya.MADHYA,
             startNoteEn = "Starts on Sam (×)",
@@ -485,42 +384,22 @@ internal object BhatkhandeUserCatalog {
                     labelEn = "Sthayi",
                     labelMr = "स्थायी",
                     avartans = listOf(
-                        cycle12Line(
-                            listOf("R", "m", "P"),
-                            listOf("n.", "D", "P"),
-                            listOf("P", "P", "D"),
-                            listOf("m", "G", "R")
-                        ),
-                        cycle12Line(
-                            listOf("P", "m", "G"),
-                            listOf("R", "G", "S"),
-                            listOf("N.", "S", "R"),
-                            listOf("m", "G", "R")
-                        )
+                        dadraLine(listOf("R", "m", "P"), listOf("n", "D", "P")),
+                        dadraLine(listOf("P", "P", "D"), listOf("m", "G", "R")),
+                        dadraLine(listOf("P", "m", "G"), listOf("R", "G", "S")),
+                        dadraLine(listOf("N.", "S", "R"), listOf("m", "G", "R"))
                     )
                 ),
                 BhatkhandeSection(
                     labelEn = "Antara",
                     labelMr = "अंतरा",
                     avartans = listOf(
-                        cycle12Line(
-                            listOf("N.", "S'", "R"),
-                            listOf("n.", "D", "P"),
-                            listOf("R", "m", "P"),
-                            listOf("N.", "N.", "S'")
-                        ),
-                        cycle12Line(
-                            listOf("P", "R'", "S'"),
-                            listOf("R'", "n.", "S'"),
-                            listOf("P", "S'", "n."),
-                            listOf("D", "m", "P")
-                        ),
-                        cycle12Line(
-                            listOf("n.", "D", "P"),
-                            listOf("m", "G", "R"),
-                            listOf("P", "m", "G"),
-                            listOf("R", "N.", "S")
-                        )
+                        dadraLine(listOf("N", "S'", "R"), listOf("n", "D", "P")),
+                        dadraLine(listOf("R", "m", "P"), listOf("N", "N", "S'")),
+                        dadraLine(listOf("P", "R'", "S'"), listOf("R'", "n", "S'")),
+                        dadraLine(listOf("P", "S'", "n"), listOf("D", "m", "P")),
+                        dadraLine(listOf("n", "D", "P"), listOf("m", "G", "R")),
+                        dadraLine(listOf("P", "m", "G"), listOf("R", "N.", "S"))
                     )
                 )
             ),
@@ -528,71 +407,17 @@ internal object BhatkhandeUserCatalog {
         ),
         BandishComposition(
             id = "desh_b2",
-            title = "Pa Ni Ya Bharana Kaise",
-            formEn = "Chhota Khayal",
-            formMr = "छोटा ख्याल",
+            title = "Paniya Bharana Kaise Jaaun",
+            titleMr = "पनिया भरन कैसे जाऊँ",
+            formEn = "Drut Khayal",
+            formMr = "द्रुत ख्याल",
             taal = "Teental (16 Matras)",
-            laya = "Madhya",
-            layaTag = BandishLaya.MADHYA,
-            startNoteEn = "Starts on Matra 9 (Khaali 0)",
-            startNoteMr = "मात्रा ९ (खाली ०) पासून सुरुवात",
-            sections = listOf(
-                BhatkhandeSection(
-                    labelEn = "Sthayi",
-                    labelMr = "स्थायी",
-                    avartans = listOf(
-                        teentalPairLine(
-                            s = listOf("P", "D", "m", "G", "R", "G", "N.", "S", "R", "-", "m", "P", "R+m", "P+n.", "D", "P"),
-                            mr = listOf("प", "ध", "म", "ग", "रे", "ग", "नी", "सा", "रे", "-", "म", "प", "रेम", "पनी", "ध", "प"),
-                            en = listOf("Pa", "Dha", "Ma", "Ga", "Re", "Ga", "Ni", "Sa", "Re", "-", "Ma", "Pa", "ReMa", "PaNi", "Dha", "Pa")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("प", "नी", "या", "भ", "र", "न", "कैसे", "-", "जा", "-", "ऊ", "स", "खी", "-", "री", "-"),
-                            en = listOf("Pa", "Ni", "Ya", "Bha", "Ra", "na", "Kai", "se", "Ja", "-", "u", "sa", "Khi", "-", "ri", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("P", "-", "S'", "-", "R", "n.", "D+P", "D", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("प", "-", "सां", "-", "रे", "नी", "धप", "ध", "ला", "-", "ग", "त", "ड", "र", "मो", "हे"),
-                            en = listOf("Pa", "-", "Sa'", "-", "Re", "Ni", "DhaPa", "Dha", "La", "-", "ga", "ta", "Da", "ra", "Mo", "he")
-                        ),
-                        teentalPairLine(
-                            s = listOf("-", "-", "-", "-", "-", "-", "-", "-", "P+D", "m+D", "m", "G", "R+G", "R+G", "N.", "S"),
-                            mr = listOf("-", "-", "-", "-", "-", "-", "-", "-", "पध", "मध", "म", "ग", "रेग", "रेग", "नी", "सा"),
-                            en = listOf("-", "-", "-", "-", "-", "-", "-", "-", "PaDha", "MaDha", "Ma", "Ga", "ReGa", "ReGa", "Ni", "Sa")
-                        )
-                    )
-                ),
-                BhatkhandeSection(
-                    labelEn = "Antara",
-                    labelMr = "अंतरा",
-                    avartans = listOf(
-                        teentalPairLine(
-                            s = listOf("m", "-", "m", "-", "P", "-", "N.", "-", "S'", "-", "S'", "-", "R'", "n.", "S'", "-"),
-                            mr = listOf("म", "-", "म", "-", "प", "-", "नी", "-", "सां", "-", "सां", "-", "रें", "नी", "सां", "-"),
-                            en = listOf("Ma", "-", "Ma", "-", "Pa", "-", "Ni", "-", "Sa'", "-", "Sa'", "-", "Re'", "Ni", "Sa'", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("N.", "-", "S'", "R'", "S'", "S'", "R+m", "G+R", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("नी", "-", "सां", "रें", "सां", "सां", "रेम", "गरे", "चो", "-", "री", "-", "चो", "-", "री", "-"),
-                            en = listOf("Ni", "-", "Sa'", "Re'", "Sa'", "Sa'", "ReMa", "GaRe", "Co", "-", "ri", "-", "Co", "-", "ri", "-")
-                        ),
-                        teentalPairLine(
-                            s = listOf("P", "R'", "S'", "R'", "n.", "S", "n.+D", "P", "S'", "S'", "R'", "S'", "n.", "D", "m", "P"),
-                            mr = listOf("प", "रें", "सां", "रें", "नी", "सा", "नीध", "प", "सां", "सां", "रें", "सां", "नी", "ध", "म", "प"),
-                            en = listOf("Pa", "Re'", "Sa'", "Re'", "Ni", "Sa", "NiDha", "Pa", "Sa'", "Sa'", "Re'", "Sa'", "Ni", "Dha", "Ma", "Pa")
-                        ),
-                        teentalPairLine(
-                            s = listOf("P+D", "P+D", "m", "G", "R+G", "R+G", "N.", "S", "-", "-", "-", "-", "-", "-", "-", "-"),
-                            mr = listOf("पध", "पध", "म", "ग", "रेग", "रेग", "नी", "सा", "ग", "री", "या", "-", "को", "-", "री", "-"),
-                            en = listOf("PaDha", "PaDha", "Ma", "Ga", "ReGa", "ReGa", "Ni", "Sa", "Ga", "ri", "ya", "-", "Ko", "-", "ri", "-")
-                        )
-                    )
-                )
-            ),
-            lyricsDevanagari = "स्थायी: पनिया भरन कैसे जाऊँ सखी री, लागत डर मोहे।\nअंतरा: चोरी चोरी गगरिया कोरी।",
-            lyricsRoman = "Sthayi: Paniya bharana kaise jau sakhi ri, lagata dara mohe.\nAntara: Chori chori gagariya kori.",
-            playTokens = fallbackPlay
+            laya = "Drut",
+            layaTag = BandishLaya.DRUT,
+            sections = emptyList(),
+            lyricsDevanagari = "स्थायी: पनिया भरन कैसे जाऊँ सखी री, लागत डर मोहे नंद कुँवर की।\nअंतरा: कंकरिया मारे चोरी चोरी, मानत नाहीं गगरिया फोरी, भीग गई चुनरिया सब मोरी।",
+            lyricsRoman = "Sthayi: Paniya bharana kaise jaaun sakhi ri, laagata dara mohe nanda kuwar ki\nAntara: Kaakariya maare chori chori, maanat naahi gagariya phori, bheega gayi chunariya sab mori",
+            playTokens = emptyList()
         )
     )
 }

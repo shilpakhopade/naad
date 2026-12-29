@@ -58,6 +58,7 @@ import com.example.data.local.HomeworkEntity
 import com.example.data.local.RiyaazLogEntity
 import com.example.data.local.RoleDraftEntity
 import com.example.data.local.StudentProfileEntity
+import com.example.model.NaadLanguage
 import com.example.ui.NaadAppState
 import com.example.ui.components.ExpandableSectionCard
 import com.example.ui.components.ManuscriptCard
@@ -76,6 +77,7 @@ fun TeacherStudentsScreen(
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
+    val isMr = state.prefs.language == NaadLanguage.MR
     var searchQuery by remember { mutableStateOf("") }
     var selectedGroup by remember { mutableStateOf("ALL") }
     var selectedStudentId by remember { mutableStateOf(state.students.firstOrNull()?.id) }
@@ -103,7 +105,7 @@ fun TeacherStudentsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(12.dp),
-                    label = { Text("Search assigned students") },
+                    label = { Text(if (isMr) "विद्यार्थी शोधा" else "Search assigned students") },
                     singleLine = true
                 )
             }
@@ -120,7 +122,7 @@ fun TeacherStudentsScreen(
                         onClick = { selectedGroup = grp },
                         colors = naadCanvasFilterChipColors(),
                         border = naadCanvasFilterChipBorder(isSelected),
-                        label = { Text(grp) }
+                        label = { Text(if (grp == "ALL" && isMr) "सर्व" else grp) }
                     )
                 }
             }
@@ -142,10 +144,18 @@ fun TeacherStudentsScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(stu.name, style = MaterialTheme.typography.titleMedium, color = ext.ink)
-                            Text("${stu.groupName} · Level ${stu.approvedLevelOrder}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                            Text(
+                                if (isMr) "${stu.groupName} · स्तर ${stu.approvedLevelOrder}" else "${stu.groupName} · Level ${stu.approvedLevelOrder}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.secondaryInk
+                            )
                         }
                         if (stu.levelRequestStatus == "PENDING") {
-                            StatusBadge("Level ${stu.requestedLevelOrder} Req", ext.saffronContainer, ext.saffronToday)
+                            StatusBadge(
+                                if (isMr) "स्तर ${stu.requestedLevelOrder} विनंती" else "Level ${stu.requestedLevelOrder} Req",
+                                ext.saffronContainer,
+                                ext.saffronToday
+                            )
                         }
                     }
                     if (stu.levelRequestStatus == "PENDING") {
@@ -153,12 +163,12 @@ fun TeacherStudentsScreen(
                             Button(onClick = { onResolveLevelRequest(stu, true) }) {
                                 Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Approve Level ${stu.requestedLevelOrder}")
+                                Text(if (isMr) "स्तर ${stu.requestedLevelOrder} मंजूर करा" else "Approve Level ${stu.requestedLevelOrder}")
                             }
                             OutlinedButton(onClick = { onResolveLevelRequest(stu, false) }, border = BorderStroke(1.dp, ext.hairline)) {
                                 Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Decline")
+                                Text(if (isMr) "नाकारा" else "Decline")
                             }
                         }
                     }
@@ -176,7 +186,12 @@ fun TeacherStudentsScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf("Overview", "Riyaaz", "Homework", "Assessments").forEachIndexed { idx, title ->
+                    val tabTitles = if (isMr) {
+                        listOf("आढावा", "रियाझ", "गृहपाठ", "मूल्यांकन")
+                    } else {
+                        listOf("Overview", "Riyaaz", "Homework", "Assessments")
+                    }
+                    tabTitles.forEachIndexed { idx, title ->
                         val isSelected = drillTab == idx
                         FilterChip(
                             selected = isSelected,
@@ -195,17 +210,25 @@ fun TeacherStudentsScreen(
                         var noteDraft by remember(activeStudent.id) { mutableStateOf(activeStudent.teacherNote) }
                         ManuscriptCard {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text("${activeStudent.name} — Overview", style = MaterialTheme.typography.titleMedium, color = ext.ink)
-                                Text("Parent: ${activeStudent.parentName}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                                Text(
+                                    if (isMr) "${activeStudent.name} — आढावा" else "${activeStudent.name} — Overview",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = ext.ink
+                                )
+                                Text(
+                                    if (isMr) "पालक: ${activeStudent.parentName}" else "Parent: ${activeStudent.parentName}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.secondaryInk
+                                )
                                 OutlinedTextField(
                                     value = noteDraft,
                                     onValueChange = { noteDraft = it },
                                     modifier = Modifier.fillMaxWidth(),
-                                    label = { Text("Private Teacher Guidance Note") },
+                                    label = { Text(if (isMr) "शिक्षकांची खाजगी मार्गदर्शन नोंद" else "Private Teacher Guidance Note") },
                                     minLines = 2
                                 )
                                 Button(onClick = { onUpdateTeacherNote(activeStudent, noteDraft) }) {
-                                    Text("Save Teacher Note")
+                                    Text(if (isMr) "नोंद जतन करा" else "Save Teacher Note")
                                 }
                             }
                         }
@@ -214,9 +237,17 @@ fun TeacherStudentsScreen(
                         val logs = state.riyaazLogs.filter { it.studentId == activeStudent.id }
                         ManuscriptCard {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Logged Practice (${logs.size} sessions)", style = MaterialTheme.typography.titleMedium, color = ext.ink)
+                                Text(
+                                    if (isMr) "नोंदवलेला सराव (${logs.size} सत्रे)" else "Logged Practice (${logs.size} sessions)",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = ext.ink
+                                )
                                 logs.forEach { l ->
-                                    Text("• ${l.dateIso}: ${l.routineTitle} — ${l.loggedSeconds / 60}m logged", style = MaterialTheme.typography.bodySmall, color = ext.ink)
+                                    Text(
+                                        if (isMr) "• ${l.dateIso}: ${l.routineTitle} — ${l.loggedSeconds / 60} मि. सराव" else "• ${l.dateIso}: ${l.routineTitle} — ${l.loggedSeconds / 60}m logged",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ext.ink
+                                    )
                                 }
                             }
                         }
@@ -225,7 +256,11 @@ fun TeacherStudentsScreen(
                         val hws = state.homework.filter { it.studentId == activeStudent.id }
                         ManuscriptCard {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Homework (${hws.size})", style = MaterialTheme.typography.titleMedium, color = ext.ink)
+                                Text(
+                                    if (isMr) "गृहपाठ (${hws.size})" else "Homework (${hws.size})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = ext.ink
+                                )
                                 hws.forEach { h ->
                                     Text("• ${h.title} [${h.status}]", style = MaterialTheme.typography.bodySmall, color = ext.ink)
                                 }
@@ -236,7 +271,11 @@ fun TeacherStudentsScreen(
                         val asmts = state.assessments.filter { it.studentId == activeStudent.id }
                         ManuscriptCard {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("Assessments (${asmts.size})", style = MaterialTheme.typography.titleMedium, color = ext.ink)
+                                Text(
+                                    if (isMr) "मूल्यांकन (${asmts.size})" else "Assessments (${asmts.size})",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = ext.ink
+                                )
                                 asmts.forEach { a ->
                                     Text("• ${a.title}: ${a.score}/${a.maxScore} (${a.origin})", style = MaterialTheme.typography.bodySmall, color = ext.ink)
                                 }
@@ -267,6 +306,7 @@ fun TeacherRiyaazMgmtScreen(
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
+    val isMr = state.prefs.language == NaadLanguage.MR
     var scope by remember { mutableStateOf("STUDENT") }
     var selectedStudent by remember { mutableStateOf(state.students.firstOrNull()?.id ?: "stu_ananya") }
     var dayOfWeek by remember { mutableIntStateOf(5) }
@@ -303,19 +343,34 @@ fun TeacherRiyaazMgmtScreen(
     ) {
         item {
             ExpandableSectionCard(
-                title = "Customize Riyaaz Plan",
-                summary = "Tap to edit Student / Group / Default schedule",
+                title = if (isMr) "रियाझ वेळापत्रक सानुकूलित करा" else "Customize Riyaaz Plan",
+                summary = if (isMr) "विद्यार्थी / गट / मूळ वेळापत्रक संपादित करण्यासाठी टॅप करा" else "Tap to edit Student / Group / Default schedule",
                 expanded = editorExpanded,
                 onToggle = { editorExpanded = !editorExpanded },
                 leadingIcon = Icons.Filled.EditCalendar
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Priority: Student > Group > Default", style = MaterialTheme.typography.titleSmall, color = ext.ink)
-                    Text("Hidden drafts persist only in Teacher workspace until published.", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                    Text(
+                        if (isMr) "प्राधान्यक्रम: विद्यार्थी > गट > मूळ" else "Priority: Student > Group > Default",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ext.ink
+                    )
+                    Text(
+                        if (isMr) "प्रकाशित होईपर्यंत मसुदे फक्त शिक्षक कार्यक्षेत्रात राहतात." else "Hidden drafts persist only in Teacher workspace until published.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.secondaryInk
+                    )
 
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("STUDENT", "GROUP", "DEFAULT").forEach { s ->
-                            FilterChip(selected = scope == s, onClick = { scope = s }, label = { Text(s) })
+                            val scopeLabel = if (isMr) {
+                                when (s) {
+                                    "STUDENT" -> "विद्यार्थी"
+                                    "GROUP" -> "गट"
+                                    else -> "मूळ"
+                                }
+                            } else s
+                            FilterChip(selected = scope == s, onClick = { scope = s }, label = { Text(scopeLabel) })
                         }
                     }
 
@@ -332,40 +387,53 @@ fun TeacherRiyaazMgmtScreen(
                     }
 
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEachIndexed { idx, d ->
+                        val dayLabels = if (isMr) {
+                            listOf("सोम", "मंगळ", "बुध", "गुरु", "शुक्र", "शनि", "रवि")
+                        } else {
+                            listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+                        }
+                        dayLabels.forEachIndexed { idx, d ->
                             FilterChip(selected = dayOfWeek == idx + 1, onClick = { dayOfWeek = idx + 1 }, label = { Text(d) })
                         }
                     }
 
-                    OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Routine Title") })
-                    OutlinedTextField(value = focusSummary, onValueChange = { focusSummary = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Focus Activities") })
+                    OutlinedTextField(value = title, onValueChange = { title = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "सरावाचे शीर्षक" else "Routine Title") })
+                    OutlinedTextField(value = focusSummary, onValueChange = { focusSummary = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "लक्ष्य उपक्रम" else "Focus Activities") })
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = targetMins,
                             onValueChange = { targetMins = it.filter { ch -> ch.isDigit() } },
                             modifier = Modifier.width(120.dp),
-                            label = { Text("Minutes") },
+                            label = { Text(if (isMr) "मिनिटे" else "Minutes") },
                             singleLine = true
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Switch(checked = tempOverride, onCheckedChange = { tempOverride = it })
                             Spacer(Modifier.width(6.dp))
-                            Text(if (tempOverride) "Temp Override" else "Ongoing", style = MaterialTheme.typography.bodySmall, color = ext.ink)
+                            Text(
+                                if (tempOverride) {
+                                    if (isMr) "तात्पुरता बदल" else "Temp Override"
+                                } else {
+                                    if (isMr) "नियमित" else "Ongoing"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.ink
+                            )
                         }
                     }
-                    OutlinedTextField(value = teacherNote, onValueChange = { teacherNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Guidance Note") })
+                    OutlinedTextField(value = teacherNote, onValueChange = { teacherNote = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "मार्गदर्शन नोंद" else "Guidance Note") })
 
                     HorizontalDivider(color = ext.hairline)
 
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Reference Audio (Optional)",
+                            text = if (isMr) "संदर्भ ऑडिओ (ऐच्छिक)" else "Reference Audio (Optional)",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
                             color = ext.ink
                         )
                         Text(
-                            text = "Record a short demo or attach an audio file for the student to follow.",
+                            text = if (isMr) "विद्यार्थ्यासाठी लहान नमुना रेकॉर्ड करा किंवा ऑडिओ फाइल जोडा." else "Record a short demo or attach an audio file for the student to follow.",
                             style = MaterialTheme.typography.bodySmall,
                             color = ext.secondaryInk
                         )
@@ -416,7 +484,11 @@ fun TeacherRiyaazMgmtScreen(
                                     ) {
                                         Icon(
                                             imageVector = if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                                            contentDescription = if (isPlaying) "Stop guide audio" else "Play guide audio",
+                                            contentDescription = if (isPlaying) {
+                                                if (isMr) "मार्गदर्शन ऑडिओ थांबवा" else "Stop guide audio"
+                                            } else {
+                                                if (isMr) "मार्गदर्शन ऑडिओ ऐका" else "Play guide audio"
+                                            },
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
@@ -428,7 +500,7 @@ fun TeacherRiyaazMgmtScreen(
                                     )
                                     Spacer(Modifier.width(6.dp))
                                     Text(
-                                        text = guideAudioTitle ?: "Guide Audio",
+                                        text = guideAudioTitle ?: if (isMr) "मार्गदर्शन ऑडिओ" else "Guide Audio",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = ext.ink,
                                         maxLines = 1,
@@ -445,7 +517,7 @@ fun TeacherRiyaazMgmtScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Filled.Close,
-                                            contentDescription = "Remove guide audio",
+                                            contentDescription = if (isMr) "मार्गदर्शन ऑडिओ काढा" else "Remove guide audio",
                                             tint = ext.secondaryInk
                                         )
                                     }
@@ -464,7 +536,7 @@ fun TeacherRiyaazMgmtScreen(
                                 .testTag("save_teacher_riyaaz_draft"),
                             border = BorderStroke(1.dp, ext.hairline)
                         ) {
-                            Text("Save Hidden Draft")
+                            Text(if (isMr) "मसुदा जतन करा" else "Save Hidden Draft")
                         }
                         Button(
                             onClick = {
@@ -474,7 +546,7 @@ fun TeacherRiyaazMgmtScreen(
                                 .weight(1f)
                                 .testTag("publish_teacher_riyaaz")
                         ) {
-                            Text("Publish")
+                            Text(if (isMr) "प्रकाशित करा" else "Publish")
                         }
                     }
                     if (scope != "DEFAULT") {
@@ -483,7 +555,7 @@ fun TeacherRiyaazMgmtScreen(
                             modifier = Modifier.fillMaxWidth(),
                             border = BorderStroke(1.dp, ext.hairline)
                         ) {
-                            Text("Restore Default Template for Day $dayOfWeek")
+                            Text(if (isMr) "दिवस $dayOfWeek साठी मूळ वेळापत्रक पुनर्संचयित करा" else "Restore Default Template for Day $dayOfWeek")
                         }
                     }
                 }
@@ -491,7 +563,11 @@ fun TeacherRiyaazMgmtScreen(
         }
 
         item {
-            Text("Riyaaz Monitoring (Logged Duration vs. Target)", style = MaterialTheme.typography.titleSmall, color = ext.onCanvas)
+            Text(
+                if (isMr) "रियाझ निरीक्षण (सराव वेळ व लक्ष्य)" else "Riyaaz Monitoring (Logged Duration vs. Target)",
+                style = MaterialTheme.typography.titleSmall,
+                color = ext.onCanvas
+            )
         }
         items(state.riyaazLogs, key = { it.id }) { log ->
             val stuName = state.students.firstOrNull { it.id == log.studentId }?.name ?: log.studentId
@@ -500,21 +576,29 @@ fun TeacherRiyaazMgmtScreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("$stuName · ${log.routineTitle}", style = MaterialTheme.typography.titleSmall, color = ext.ink, modifier = Modifier.weight(1f))
-                        StatusBadge("${log.loggedSeconds / 60}m / ${log.targetMinutes}m", ext.sageContainer, ext.sageLogged)
+                        StatusBadge(
+                            if (isMr) "${log.loggedSeconds / 60} मि. / ${log.targetMinutes} मि." else "${log.loggedSeconds / 60}m / ${log.targetMinutes}m",
+                            ext.sageContainer,
+                            ext.sageLogged
+                        )
                     }
                     if (log.notes.isNotBlank()) {
-                        Text("Student note: ${log.notes}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                        Text(
+                            if (isMr) "विद्यार्थी नोंद: ${log.notes}" else "Student note: ${log.notes}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = fbDraft,
                             onValueChange = { fbDraft = it },
                             modifier = Modifier.weight(1f),
-                            label = { Text("Teacher feedback") },
+                            label = { Text(if (isMr) "शिक्षकांचा अभिप्राय" else "Teacher feedback") },
                             singleLine = true
                         )
                         Button(onClick = { onSaveLogFeedback(log, fbDraft) }) {
-                            Text("Send")
+                            Text(if (isMr) "पाठवा" else "Send")
                         }
                     }
                 }
@@ -535,6 +619,7 @@ fun TeacherHomeworkMgmtScreen(
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
+    val isMr = state.prefs.language == NaadLanguage.MR
     var selectedStudent by remember { mutableStateOf(state.students.firstOrNull()?.id ?: "stu_ananya") }
     var hwTitle by remember { mutableStateOf("") }
     var hwInstructions by remember { mutableStateOf("") }
@@ -558,9 +643,17 @@ fun TeacherHomeworkMgmtScreen(
         item {
             ManuscriptCard(useParchmentTint = true) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Review Queue (${submittedQueue.size} Submitted)", style = MaterialTheme.typography.titleMedium, color = ext.ink)
+                    Text(
+                        if (isMr) "तपासणी रांग (${submittedQueue.size} सादर)" else "Review Queue (${submittedQueue.size} Submitted)",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = ext.ink
+                    )
                     if (submittedQueue.isEmpty()) {
-                        Text("All submitted homework has been reviewed.", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                        Text(
+                            if (isMr) "सर्व सादर गृहपाठ तपासले गेले आहेत." else "All submitted homework has been reviewed.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
+                        )
                     } else {
                         submittedQueue.forEach { hw ->
                             val stuName = state.students.firstOrNull { it.id == hw.studentId }?.name ?: hw.studentId
@@ -569,7 +662,11 @@ fun TeacherHomeworkMgmtScreen(
                                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("$stuName — ${hw.title}", style = MaterialTheme.typography.titleSmall, color = ext.ink)
                                     if (hw.studentNote.isNotBlank()) {
-                                        Text("Student note: ${hw.studentNote}", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                                        Text(
+                                            if (isMr) "विद्यार्थी नोंद: ${hw.studentNote}" else "Student note: ${hw.studentNote}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = ext.secondaryInk
+                                        )
                                     }
                                     hw.submittedRecordingPath?.let { path ->
                                         val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == "t_hw_${hw.id}"
@@ -579,26 +676,34 @@ fun TeacherHomeworkMgmtScreen(
                                         ) {
                                             Icon(if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
                                             Spacer(Modifier.width(6.dp))
-                                            Text(if (isPlaying) "Stop Audio" else "Play ${hw.submittedRecordingTitle ?: "Submission"}")
+                                            Text(
+                                                if (isPlaying) {
+                                                    if (isMr) "ऑडिओ थांबवा" else "Stop Audio"
+                                                } else {
+                                                    if (isMr) "${hw.submittedRecordingTitle ?: "सादरीकरण"} ऐका" else "Play ${hw.submittedRecordingTitle ?: "Submission"}"
+                                                }
+                                            )
                                         }
                                     }
                                     OutlinedTextField(
                                         value = feedbackInput,
                                         onValueChange = { feedbackInput = it },
                                         modifier = Modifier.fillMaxWidth(),
-                                        label = { Text("Teacher review feedback") },
+                                        label = { Text(if (isMr) "शिक्षक तपासणी अभिप्राय" else "Teacher review feedback") },
                                         minLines = 2
                                     )
                                     Button(
                                         onClick = {
                                             onMarkReviewed(
                                                 hw,
-                                                feedbackInput.ifBlank { "Well practiced! Keep refining swara steadiness." }
+                                                feedbackInput.ifBlank {
+                                                    if (isMr) "उत्तम सराव! स्वरांची स्थिरता आणखी वाढवा." else "Well practiced! Keep refining swara steadiness."
+                                                }
                                             )
                                         },
                                         modifier = Modifier.testTag("mark_reviewed_${hw.id}")
                                     ) {
-                                        Text("Mark Reviewed")
+                                        Text(if (isMr) "तपासले म्हणून चिन्हांकित करा" else "Mark Reviewed")
                                     }
                                 }
                             }
@@ -610,8 +715,8 @@ fun TeacherHomeworkMgmtScreen(
 
         item {
             ExpandableSectionCard(
-                title = "Assign New Homework",
-                summary = "Create audio practice assignment for a student",
+                title = if (isMr) "नवीन गृहपाठ नेमा" else "Assign New Homework",
+                summary = if (isMr) "विद्यार्थ्यासाठी ऑडिओ सराव गृहपाठ तयार करा" else "Create audio practice assignment for a student",
                 expanded = assignExpanded,
                 onToggle = { assignExpanded = !assignExpanded },
                 leadingIcon = Icons.Filled.AddCircleOutline
@@ -622,12 +727,12 @@ fun TeacherHomeworkMgmtScreen(
                             FilterChip(selected = selectedStudent == stu.id, onClick = { selectedStudent = stu.id }, label = { Text(stu.name) })
                         }
                     }
-                    OutlinedTextField(value = hwTitle, onValueChange = { hwTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Homework Title") })
-                    OutlinedTextField(value = hwInstructions, onValueChange = { hwInstructions = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Instructions") }, minLines = 2)
+                    OutlinedTextField(value = hwTitle, onValueChange = { hwTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "गृहपाठाचे शीर्षक" else "Homework Title") })
+                    OutlinedTextField(value = hwInstructions, onValueChange = { hwInstructions = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "सूचना" else "Instructions") }, minLines = 2)
                     Button(
                         onClick = {
                             if (hwTitle.isNotBlank()) {
-                                onCreateHomework(selectedStudent, hwTitle, hwInstructions.ifBlank { "Record and submit audio." }, "2026-12-26", "GROUP")
+                                onCreateHomework(selectedStudent, hwTitle, hwInstructions.ifBlank { if (isMr) "रेकॉर्ड करा व ऑडिओ सादर करा." else "Record and submit audio." }, "2026-12-26", "GROUP")
                                 hwTitle = ""
                                 hwInstructions = ""
                                 assignExpanded = false
@@ -635,7 +740,7 @@ fun TeacherHomeworkMgmtScreen(
                         },
                         enabled = hwTitle.isNotBlank()
                     ) {
-                        Text("Publish Homework (Status: Assigned)")
+                        Text(if (isMr) "गृहपाठ प्रकाशित करा (नेमलेला)" else "Publish Homework (Status: Assigned)")
                     }
                 }
             }
@@ -643,26 +748,43 @@ fun TeacherHomeworkMgmtScreen(
 
         item {
             ExpandableSectionCard(
-                title = "Share Supplementary Material",
-                summary = "Private notes, group resources, or Public Library",
+                title = if (isMr) "पूरक साहित्य सामायिक करा" else "Share Supplementary Material",
+                summary = if (isMr) "खाजगी नोंदी, गट संसाधने किंवा सार्वजनिक ग्रंथालय" else "Private notes, group resources, or Public Library",
                 expanded = shareExpanded,
                 onToggle = { shareExpanded = !shareExpanded },
                 leadingIcon = Icons.Filled.LibraryAdd
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Only Tier 3 (Public Naad Library) enters the Curriculum Admin review queue.", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                    Text(
+                        if (isMr) "फक्त टियर ३ (सार्वजनिक नाद ग्रंथालय) अभ्यासक्रम व्यवस्थापकांच्या तपासणीसाठी जाते." else "Only Tier 3 (Public Naad Library) enters the Curriculum Admin review queue.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.secondaryInk
+                    )
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("ONLY_ME" to "Only Me", "GROUP" to "My Students/Groups", "PUBLIC_PENDING" to "Public Naad Library").forEach { (tier, label) ->
+                        val tierOptions = if (isMr) {
+                            listOf("ONLY_ME" to "फक्त मी", "GROUP" to "माझे विद्यार्थी/गट", "PUBLIC_PENDING" to "सार्वजनिक नाद ग्रंथालय")
+                        } else {
+                            listOf("ONLY_ME" to "Only Me", "GROUP" to "My Students/Groups", "PUBLIC_PENDING" to "Public Naad Library")
+                        }
+                        tierOptions.forEach { (tier, label) ->
                             FilterChip(selected = sharingTier == tier, onClick = { sharingTier = tier }, label = { Text(label) })
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("RAAG", "THEORY", "TAALS", "CHARTS").forEach { p ->
-                            FilterChip(selected = matPillar == p, onClick = { matPillar = p }, label = { Text(p) })
+                            val pLabel = if (isMr) {
+                                when (p) {
+                                    "RAAG" -> "राग"
+                                    "THEORY" -> "शास्त्र"
+                                    "TAALS" -> "ताल"
+                                    else -> "तक्ते"
+                                }
+                            } else p
+                            FilterChip(selected = matPillar == p, onClick = { matPillar = p }, label = { Text(pLabel) })
                         }
                     }
-                    OutlinedTextField(value = matTitle, onValueChange = { matTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Material Title") })
-                    OutlinedTextField(value = matBody, onValueChange = { matBody = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Notes / Notation / Explanation") }, minLines = 2)
+                    OutlinedTextField(value = matTitle, onValueChange = { matTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "साहित्याचे शीर्षक" else "Material Title") })
+                    OutlinedTextField(value = matBody, onValueChange = { matBody = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "नोंदी / स्वरलिपी / स्पष्टीकरण" else "Notes / Notation / Explanation") }, minLines = 2)
                     Button(
                         onClick = {
                             if (matTitle.isNotBlank() && matBody.isNotBlank()) {
@@ -674,7 +796,13 @@ fun TeacherHomeworkMgmtScreen(
                         },
                         enabled = matTitle.isNotBlank() && matBody.isNotBlank()
                     ) {
-                        Text(if (sharingTier == "PUBLIC_PENDING") "Submit for Admin Review" else "Save Material")
+                        Text(
+                            if (sharingTier == "PUBLIC_PENDING") {
+                                if (isMr) "तपासणीसाठी पाठवा" else "Submit for Admin Review"
+                            } else {
+                                if (isMr) "साहित्य जतन करा" else "Save Material"
+                            }
+                        )
                     }
                 }
             }

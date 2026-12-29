@@ -22,12 +22,23 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Campaign
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -47,6 +58,7 @@ import com.example.model.NaadLanguage
 import com.example.model.StudyPillar
 import com.example.ui.NaadAppState
 import com.example.ui.components.GuestDisclaimerBanner
+import com.example.ui.components.localizedName
 import com.example.ui.localization.NaadStrings
 import com.example.ui.theme.NaadTheme
 
@@ -60,6 +72,7 @@ private data class DashboardTile(
     val onClick: () -> Unit
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudentDashboardScreen(
     state: NaadAppState,
@@ -70,7 +83,8 @@ fun StudentDashboardScreen(
     onOpenAssessment: () -> Unit,
     modifier: Modifier = Modifier,
     isGuest: Boolean = false,
-    onPromptSignIn: (String?) -> Unit = {}
+    onPromptSignIn: (String?) -> Unit = {},
+    onSelectLevelFilter: (Int?) -> Unit = {}
 ) {
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == NaadLanguage.MR
@@ -78,23 +92,50 @@ fun StudentDashboardScreen(
     val studentId = student?.id ?: "stu_ananya"
     val studentGroup = student?.groupName ?: ""
     val curriculum = if (isGuest) state.guestPreviewCatalog else state.studentApprovedCurriculum
+    val orderedLevels = remember(state.studentActiveLevels) {
+        state.studentActiveLevels.sortedBy { it.levelOrder }
+    }
+    val selectedLevel = state.prefs.selectedLevelFilter
+    var showLevelSheet by remember { mutableStateOf(false) }
+    val filteredCurriculum = remember(curriculum, selectedLevel, isGuest) {
+        if (isGuest || selectedLevel == null) curriculum
+        else curriculum.filter { it.levelOrder <= selectedLevel }
+    }
+    val activeLevelLabel = selectedLevel?.let { lvlOrder ->
+        orderedLevels.firstOrNull { it.levelOrder == lvlOrder }
+            ?.localizedName(state.prefs.language)
+            ?.substringBefore(" (")
+            ?.trim()
+            ?: if (isMr) "स्तर ${toDevanagariDigits(lvlOrder.toString())}" else "Level $lvlOrder"
+    } ?: if (isMr) "सर्व स्तर" else "All Levels"
 
-    val raagCount = curriculum.count { it.pillar == "RAAG" }
+    val raagCount = filteredCurriculum.count { it.pillar == "RAAG" }
     val raagL1Count = curriculum.count { it.pillar == "RAAG" && it.levelOrder <= 1 }
-    val theoryCount = curriculum.count { it.pillar == "THEORY" }
+    val theoryCount = filteredCurriculum.count { it.pillar == "THEORY" }
     val theoryL1Count = curriculum.count { it.pillar == "THEORY" && it.levelOrder <= 1 }
-    val taalCount = curriculum.count { it.pillar == "TAALS" }
+    val taalCount = filteredCurriculum.count { it.pillar == "TAALS" }
     val taalL1Count = curriculum.count { it.pillar == "TAALS" && it.levelOrder <= 1 }
     val pendingHwCount = state.homework.count { it.studentId == studentId && it.status == "ASSIGNED" }
     val effectiveRoutine = resolveEffectiveRoutine(state.routines, studentId, studentGroup, dayOfWeek = 5)
     val riyaazMinutes = effectiveRoutine?.targetMinutes ?: 30
-    val quizTotal = PreloadedQuizzesCatalog.quizzes.size
-    val quizL1Count = PreloadedQuizzesCatalog.quizzes.count { it.isGuestFree }
+    val staticAndRaagQuizzes = remember(isMr) {
+        PrarambhikRaagQuizzes.buildQuizzes(isMr) +
+            PraveshikaPrathamRaagQuizzes.buildQuizzes(isMr) +
+            PraveshikaPoornaQuizzes.buildQuizzes(isMr) +
+            PreloadedQuizzesCatalog.quizzes
+    }
+    val filteredStaticQuizzes = remember(staticAndRaagQuizzes, selectedLevel, isGuest) {
+        if (isGuest || selectedLevel == null) staticAndRaagQuizzes
+        else staticAndRaagQuizzes.filter { it.levelOrder <= selectedLevel }
+    }
+    val quizTotal = filteredStaticQuizzes.size
+    val quizL1Count = staticAndRaagQuizzes.count { it.isGuestFree }
     val quizCompleted = if (isGuest) {
         0
     } else {
+        val visibleIds = filteredStaticQuizzes.map { it.id }.toSet()
         state.quizAttempts
-            .filter { it.studentId == studentId }
+            .filter { it.studentId == studentId && (selectedLevel == null || it.category in visibleIds) }
             .map { it.category }
             .toSet()
             .size
@@ -254,6 +295,63 @@ fun StudentDashboardScreen(
                     }
                 }
             }
+            if (!isGuest && orderedLevels.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (selectedLevel != null) {
+                            if (isMr) "स्तरानुसार अभ्यासक्रम" else "Filtered by level"
+                        } else {
+                            if (isMr) "अभ्यासक्रम स्तर" else "Syllabus level"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = ext.onCanvasMuted
+                    )
+                    Surface(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(50))
+                            .clickable { showLevelSheet = true }
+                            .testTag("home_level_picker_button"),
+                        shape = RoundedCornerShape(50),
+                        color = if (selectedLevel != null) MaterialTheme.colorScheme.primaryContainer else ext.card,
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selectedLevel != null) MaterialTheme.colorScheme.primary else ext.cardBorder
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.FilterList,
+                                contentDescription = null,
+                                tint = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = activeLevelLabel,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                                color = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                imageVector = Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (isMr) "स्तर निवडा" else "Choose level",
+                                tint = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
             rows.forEach { pair ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -262,8 +360,90 @@ fun StudentDashboardScreen(
                     pair.forEach { tile ->
                         StudentDashboardTileCard(
                             tile = tile,
+                            isMr = isMr,
                             modifier = Modifier.weight(1f)
                         )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showLevelSheet) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { showLevelSheet = false },
+            sheetState = sheetState,
+            containerColor = ext.card
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = if (isMr) "अॅपसाठी स्तर निवडा" else "App-Wide Level Filter",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ext.ink
+                )
+                Text(
+                    text = if (isMr) {
+                        "हा स्तर राग, ताल, सिद्धांत, स्मरण कार्डे आणि प्रश्नमंजुषांमध्ये सर्वत्र लागू राहील."
+                    } else {
+                        "Applies across Raags, Taals, Theory, Flashcards, and Quizzes until you change it."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ext.secondaryInk,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                val options = listOf<Int?>(null) + orderedLevels.map { it.levelOrder }
+                options.forEach { lvlOrder ->
+                    val isSelected = selectedLevel == lvlOrder
+                    val optionLabel = if (lvlOrder == null) {
+                        if (isMr) "सर्व स्तर" else "All Levels"
+                    } else {
+                        orderedLevels.firstOrNull { it.levelOrder == lvlOrder }
+                            ?.localizedName(state.prefs.language)
+                            ?: if (isMr) "स्तर $lvlOrder" else "Level $lvlOrder"
+                    }
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                onSelectLevelFilter(lvlOrder)
+                                showLevelSheet = false
+                            }
+                            .testTag(if (lvlOrder == null) "home_level_option_all" else "home_level_option_$lvlOrder"),
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = optionLabel,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else ext.ink,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Filled.Check,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -274,6 +454,7 @@ fun StudentDashboardScreen(
 @Composable
 private fun StudentDashboardTileCard(
     tile: DashboardTile,
+    isMr: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
@@ -303,7 +484,7 @@ private fun StudentDashboardTileCard(
             if (tile.isLocked) {
                 Icon(
                     imageVector = Icons.Filled.Lock,
-                    contentDescription = "${tile.title} locked. Sign up to unlock",
+                    contentDescription = if (isMr) "${tile.title} कुलूपबंद. उघडण्यासाठी साइन अप करा" else "${tile.title} locked. Sign up to unlock",
                     tint = ext.secondaryInk.copy(alpha = 0.85f),
                     modifier = Modifier
                         .align(Alignment.TopEnd)

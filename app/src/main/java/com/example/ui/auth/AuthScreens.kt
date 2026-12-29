@@ -116,7 +116,7 @@ fun AuthLoadingScreen(language: NaadLanguage) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
-                NaadEmblem(size = 88.dp)
+                NaadEmblem(size = 88.dp, isMr = isMr)
                 LearnExperienceImmerseHeadline(language = language)
                 CircularProgressIndicator(
                     color = spinnerColor,
@@ -213,7 +213,7 @@ fun WelcomeAuthScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
-                        NaadEmblem(size = 104.dp)
+                        NaadEmblem(size = 104.dp, isMr = isMr)
                         LearnExperienceImmerseHeadline(language = language)
                     }
 
@@ -415,7 +415,7 @@ fun FirstTimeOnboardingScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        NaadEmblem(size = 44.dp)
+                        NaadEmblem(size = 44.dp, isMr = isMr)
                         Column {
                             Text(
                                 text = if (isMr) "तुमचे स्वागत आहे" else "Set Up Your Account",
@@ -562,7 +562,7 @@ fun FirstTimeOnboardingScreen(
                                     if (selected) {
                                         Icon(
                                             imageVector = Icons.Filled.Check,
-                                            contentDescription = "Selected role",
+                                            contentDescription = if (isMr) "निवडलेली भूमिका" else "Selected role",
                                             tint = MaterialTheme.colorScheme.primary
                                         )
                                     }
@@ -710,7 +710,7 @@ fun AuthErrorScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    NaadEmblem(size = 64.dp)
+                    NaadEmblem(size = 64.dp, isMr = isMr)
                     StatusBadge(
                         label = if (isMr) "कनेक्शन त्रुटी" else "Account Verification Issue",
                         containerColor = MaterialTheme.colorScheme.errorContainer,
@@ -757,7 +757,7 @@ fun AuthErrorScreen(
 }
 
 @Composable
-private fun NaadEmblem(size: androidx.compose.ui.unit.Dp) {
+private fun NaadEmblem(size: androidx.compose.ui.unit.Dp, isMr: Boolean = false) {
     val ext = NaadTheme.colors
     Surface(
         shape = CircleShape,
@@ -768,7 +768,7 @@ private fun NaadEmblem(size: androidx.compose.ui.unit.Dp) {
     ) {
         Image(
             painter = painterResource(id = R.drawable.naad_logo_royal_1797628833443),
-            contentDescription = "Naad Emblem",
+            contentDescription = if (isMr) "नाद चिन्ह" else "Naad Emblem",
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()

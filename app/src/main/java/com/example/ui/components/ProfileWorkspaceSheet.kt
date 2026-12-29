@@ -117,7 +117,7 @@ fun ProfileWorkspaceSheet(
                     }
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Filled.Close, contentDescription = "Close")
+                    Icon(Icons.Filled.Close, contentDescription = if (isMr) "बंद करा" else "Close")
                 }
             }
 

@@ -59,11 +59,13 @@ internal object BhatkhandeCatalogAdvanced {
         cells: List<BhatkhandeCell>,
         lyricsMr: String,
         lyricsEn: String,
-        fallbackPlay: List<SwaraToken>
+        fallbackPlay: List<SwaraToken>,
+        titleMr: String = ""
     ): List<BandishComposition> = listOf(
         BandishComposition(
             id = id,
             title = title,
+            titleMr = titleMr,
             formEn = formEn,
             formMr = formMr,
             taal = "Teental (16 Matras)",
@@ -94,7 +96,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: रसिया हो ना जा, अब घर आओ प्यारे।",
                 "Sthayi: Rasiya ho na jaa, ab ghar aao pyaare.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "रसिया हो ना जा"
             )
             "raag_chhayanat_l5" -> single(
                 "chhayanat_b1", "Jhanan Jhanan Baaje", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -106,7 +109,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: झनन झनन बाजे पायलिया, छायानट सुर मधुर सुहावे।",
                 "Sthayi: Jhanan jhanan baaje paayaliya, Chhayanat sur madhur suhaave.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "झनन झनन बाजे"
             )
             "raag_bibhas_l5" -> single(
                 "bibhas_b1", "Bhor Bhai Jago", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -118,7 +122,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: भोर भई जागो मनवा, विभास राग प्रभात सुहावन।",
                 "Sthayi: Bhor bhai jaago manwa, Bibhas raag prabhat suhaavan.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "भोर भई जागो"
             )
             "raag_ahir_bhairav_l6" -> single(
                 "ahir_bhairav_b1", "Albela Sajan Aayo Re", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -130,7 +135,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: अलबेला सजन आयो री, मोरा मन हरषायो री।",
                 "Sthayi: Albela sajan aayo re, mora man harshaayo re.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "अलबेला सजन आयो री"
             )
             "raag_multani_l6" -> single(
                 "multani_b1", "Gokul Gaon Ka Chhora", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -142,7 +148,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: गोकुल गाँव का छोरा, मोरी गगरिया फोरे।",
                 "Sthayi: Gokul gaon ka chhora, mori gagariya phore.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "गोकुल गाँव का छोरा"
             )
             "raag_miyan_malhar_l6" -> single(
                 "miyan_malhar_b1", "Bijuri Chamake Barse", "Khayal", "ख्याल", BandishLaya.VILAMBIT,
@@ -154,7 +161,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: बिजुरी चमके बरसे मेहरा, मियाँ मल्हार गरजे गगन।",
                 "Sthayi: Bijuri chamake barse mehra, Miyan Malhar garaje gagan.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "बिजुरी चमके बरसे"
             )
             "raag_kamod_l6" -> single(
                 "kamod_b1", "Eri Jaane Na Doongi", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -166,7 +174,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: एरी जाने ना दूँगी, कामोद राग में मन मोहा।",
                 "Sthayi: Eri jaane na doongi, Kamod raag mein man moha.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "एरी जाने ना दूँगी"
             )
             "raag_jaijaiwanti_l6" -> single(
                 "jaijaiwanti_b1", "Man Ki Baat Kaun", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -178,7 +187,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: मन की बात कौन से कहूँ, जयजयवंती सुर प्यारा।",
                 "Sthayi: Man ki baat kaun se kahoon, Jaijaiwanti sur pyaara.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "मन की बात कौन"
             )
             "raag_bhupal_todi_l6" -> single(
                 "bhupal_todi_b1", "Jag Utho Pratham", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -190,7 +200,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: जग उठो प्रथम प्रात, भूपाल तोड़ी मंगल धुन।",
                 "Sthayi: Jag utho pratham praat, Bhupal Todi mangal dhun.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "जग उठो प्रथम"
             )
             "raag_pilu_l6" -> single(
                 "pilu_b1", "Mora Saiyan Bulave", "Thumri Ang", "ठुमरी अंग", BandishLaya.MADHYA,
@@ -202,7 +213,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: मोरा सैयाँ बुलावे आधी रात, पीलू बंसी बजे मधुर।",
                 "Sthayi: Mora saiyaan bulaave aadhi raat, Pilu bansi baje madhur.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "मोरा सैयाँ बुलावे"
             )
             "raag_madhuvanti_l7" -> single(
                 "madhuvanti_b1", "Shyam Shyam Murali", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -214,7 +226,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: श्याम श्याम मुरली बजावे, मधुवंती मन हर लेवे।",
                 "Sthayi: Shyam Shyam murali bajaave, Madhuvanti man har leve.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "श्याम श्याम मुरली"
             )
             "raag_lalit_l7" -> single(
                 "lalit_b1", "Rain Bhayi Ab", "Khayal", "ख्याल", BandishLaya.VILAMBIT,
@@ -226,7 +239,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: रैन भई अब भोर भयो, ललित सुमन खिले उपवन।",
                 "Sthayi: Rain bhayi ab bhor bhayo, Lalit suman khile upvan.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "रैन भई अब"
             )
             "raag_rageshri_l7" -> single(
                 "rageshri_b1", "Man Tarpat Aaj", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -238,7 +252,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: मन तरपत आज पिया दरस बिन, रागेश्री सुर गाए।",
                 "Sthayi: Man tarpat aaj piya daras bin, Rageshri sur gaaye.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "मन तरपत आज"
             )
             "raag_basant_l7" -> single(
                 "basant_b1", "Aayo Re Ritu Basant", "Khayal", "ख्याल", BandishLaya.DRUT,
@@ -250,7 +265,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: आयो री ऋतु बसंत, फूल खिले चहुँ ओर।",
                 "Sthayi: Aayo re ritu Basant, phool khile chahun or.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "आयो री ऋतु बसंत"
             )
             "raag_bahar_l7" -> single(
                 "bahar_b1", "Kaliyan Sang Karat Rang", "Khayal", "ख्याल", BandishLaya.DRUT,
@@ -262,7 +278,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: कलियन संग करत रंगरलियाँ, बहार आई उपवन में।",
                 "Sthayi: Kaliyan sang karat rangraliyaan, Bahar aayi upvan mein.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "कलियन संग करत रंग"
             )
             "raag_sohoni_l7" -> single(
                 "sohoni_b1", "Kaun Mat Jaane Re", "Khayal", "ख्याल", BandishLaya.DRUT,
@@ -274,7 +291,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: कौन मत जाने रे, सोहनी सुर तार मधुर।",
                 "Sthayi: Kaun mat jaane re, Sohoni sur taar madhur.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "कौन मत जाने रे"
             )
             "raag_chandrakauns_l7" -> single(
                 "chandrakauns_b1", "Chandni Raat Suhaani", "Khayal", "ख्याल", BandishLaya.MADHYA,
@@ -286,7 +304,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: चाँदनी रात सुहानी लागे, चंद्रकौंस मन मोहे।",
                 "Sthayi: Chandni raat suhaani laage, Chandrakauns man mohe.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "चाँदनी रात सुहानी"
             )
             "raag_darbari_kanada_l7" -> single(
                 "darbari_b1", "Kin Bairaniyan Kaan", "Khayal", "ख्याल", BandishLaya.VILAMBIT,
@@ -298,7 +317,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: किन बैरनियन कान भरी, दरबारी गंभीर सुहावे।",
                 "Sthayi: Kin bairaniyan kaan bhari, Darbari gambhir suhaave.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "किन बैरनियन कान"
             )
             "raag_marwa_l7" -> single(
                 "marwa_b1", "Guru Bin Gyaan Na", "Khayal", "ख्याल", BandishLaya.VILAMBIT,
@@ -310,7 +330,8 @@ internal object BhatkhandeCatalogAdvanced {
                 ),
                 "स्थायी: गुरु बिन ज्ञान ना पावे, मारवा साँझ सुहावन।",
                 "Sthayi: Guru bin gyaan na paave, Marwa saanjh suhaavan.",
-                fallbackPlay
+                fallbackPlay,
+                titleMr = "गुरु बिन ज्ञान ना"
             )
             else -> emptyList()
         }

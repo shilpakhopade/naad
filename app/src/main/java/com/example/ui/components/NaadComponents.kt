@@ -847,6 +847,7 @@ fun MicRecorderControls(
 ) {
     val context = LocalContext.current
     val ext = NaadTheme.colors
+    val isMr = strings == com.example.ui.localization.stringsFor(NaadLanguage.MR)
     var permissionDeniedNote by remember { mutableStateOf(false) }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
@@ -896,8 +897,9 @@ fun MicRecorderControls(
                         )
                         Spacer(Modifier.width(8.dp))
                         val secs = recordingState.elapsedMs / 1000
+                        val timerText = String.format("%02d:%02d", secs / 60, secs % 60)
                         Text(
-                            text = String.format("Recording %02d:%02d", secs / 60, secs % 60),
+                            text = if (isMr) "रेकॉर्डिंग $timerText" else "Recording $timerText",
                             style = MaterialTheme.typography.labelLarge,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
@@ -984,7 +986,11 @@ fun MicRecorderControls(
         if (permissionDeniedNote) {
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Microphone permission is needed to record your vocal Riyaaz. You can still attach an audio file or grant permission in Settings.",
+                text = if (isMr) {
+                    "तुमचा गायन रियाझ रेकॉर्ड करण्यासाठी मायक्रोफोन परवानगी आवश्यक आहे. तुम्ही अजूनही ऑडिओ फाइल जोडू शकता किंवा सेटिंग्जमध्ये परवानगी देऊ शकता."
+                } else {
+                    "Microphone permission is needed to record your vocal Riyaaz. You can still attach an audio file or grant permission in Settings."
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary
             )

@@ -25,9 +25,9 @@ internal object NaadSyllabusMadhyamaPoornaRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: शंकर प्रभु, मन में उजियारा।\nअंतरा: ग प ध नि, ग रे सा सुर मधुर तुम्हारा।",
             bandishLyricsRoman = "Sthayi: Shankara prabhu, man mein ujiyaara.\nAntara: Ga Pa Dha Ni, Ga Re Sa sur madhur tumhaara.",
-            sharingTier = "TO_BE_VERIFIED",
+            sharingTier = "OFFICIAL",
             contentStatus = "HIDDEN",
-            contentVersion = 1
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_jaijaiwanti_l6",
@@ -52,8 +52,8 @@ internal object NaadSyllabusMadhyamaPoornaRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: मन की बात कौन से कहूँ, जयजयवंती सुर प्यारा।",
             bandishLyricsRoman = "Sthayi: Man ki baat kaun se kahoon, Jaijaiwanti sur pyaara.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 2
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_kamod_l6",
@@ -78,8 +78,8 @@ internal object NaadSyllabusMadhyamaPoornaRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: एरी जाने ना दूँगी, कामोद राग में मन मोहा।",
             bandishLyricsRoman = "Sthayi: Eri jaane na doongi, Kamod raag mein man moha.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 2
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         ),
         CurriculumItemEntity(
             id = "raag_chhayanat_l5",
@@ -104,8 +104,8 @@ internal object NaadSyllabusMadhyamaPoornaRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: झनन झनन बाजे पायलिया, छायानट सुर मधुर सुहावे।",
             bandishLyricsRoman = "Sthayi: Jhanan jhanan baaje paayaliya, Chhayanat sur madhur suhaave.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_gaud_sarang_l5",
@@ -130,9 +130,9 @@ internal object NaadSyllabusMadhyamaPoornaRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: गौड़ सारंग रंग बरसाए, मधुर गान मन भाए।\nअंतरा: ग म प नि, म॑ प ग म, दिन सुखद बन जाए।",
             bandishLyricsRoman = "Sthayi: Gaud Sarang rang barsaaye, madhur gaan man bhaaye.\nAntara: Ga Ma Pa Ni, Ma' Pa Ga Ma, din sukhad ban jaaye.",
-            sharingTier = "TO_BE_VERIFIED",
+            sharingTier = "OFFICIAL",
             contentStatus = "HIDDEN",
-            contentVersion = 1
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_puriya_dhanashree_l6",
@@ -152,8 +152,8 @@ internal object NaadSyllabusMadhyamaPoornaRaags {
             arohTokens = "नि़|N.|-1|420;रे॒|r|1|420;ग|G|4|420;म॑|M'|6|420;प|P|7|420;ध॒|d|8|420;नि|N|11|420;सां|S'|12|650",
             avrohTokens = "सां|S'|12|420;नि|N|11|420;ध॒|d|8|420;प|P|7|420;म॑|M'|6|420;ग|G|4|420;रे॒|r|1|420;सा|S|0|680",
             pakadTokens = "नि़|N.|-1|400;रे॒|r|1|400;ग|G|4|420;म॑|M'|6|420;प|P|7|480;ध॒|d|8|420;प|P|7|440;म॑|M'|6|400;ग|G|4|400;रे॒|r|1|400;सा|S|0|650",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 2
+            sharingTier = "OFFICIAL",
+            contentVersion = 3
         )
     )
 }

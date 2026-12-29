@@ -123,8 +123,91 @@ data class BandishComposition(
     val lyricsDevanagari: String = "",
     val lyricsRoman: String = "",
     val playTokens: List<SwaraToken> = emptyList(),
-    val notationSystem: NotationSystem = NotationSystem.BHATKHANDE
-)
+    val notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
+    val titleMr: String = ""
+) {
+    fun localizedTitle(language: NaadLanguage): String =
+        if (language == NaadLanguage.MR && titleMr.isNotBlank()) titleMr else title
+
+    fun localizedTaal(language: NaadLanguage): String = localizeTaalLabel(taal, language)
+
+    fun localizedLaya(language: NaadLanguage): String = localizeLayaLabel(laya, language)
+}
+
+fun toDevanagariDigits(text: String): String = buildString(text.length) {
+    text.forEach { ch ->
+        append(if (ch in '0'..'9') '०' + (ch - '0') else ch)
+    }
+}
+
+fun localizeTaalLabel(raw: String, language: NaadLanguage): String {
+    if (raw.isBlank() || language == NaadLanguage.EN) return raw
+    val taalNames = listOf(
+        "Teental" to "तीनताल",
+        "Teen Taal" to "तीनताल",
+        "Tritaal" to "त्रिताल",
+        "Ektaal" to "एकताल",
+        "Ektal" to "एकताल",
+        "Jhaptal" to "झपताल",
+        "Jhaptaal" to "झपताल",
+        "Dadra" to "दादरा",
+        "Rupak" to "रूपक",
+        "Roopak" to "रूपक",
+        "Keherwa" to "कहरवा",
+        "Kaharwa" to "कहरवा",
+        "Dhamar" to "धमार",
+        "Dhamaar" to "धमार",
+        "Chautaal" to "चौताल",
+        "Chautal" to "चौताल",
+        "Chartaal" to "चारताल",
+        "Sultaal" to "सुलताल",
+        "Sooltal" to "सूलताल",
+        "Tilwada" to "तिलवाडा",
+        "Jhumra" to "झुमरा",
+        "Ada Chautaal" to "आडा चौताल",
+        "Deepchandi" to "दीपचंदी",
+        "Chanchar" to "चाचर",
+        "Addha" to "अद्धा",
+        "Punjabi" to "पंजाबी",
+        "Tivra" to "तीव्रा",
+        "Matt" to "मत्त",
+        "Matta" to "मत्त"
+    )
+    var localized = raw
+    taalNames.forEach { (en, mr) ->
+        localized = localized.replace(Regex("\\b$en\\b", RegexOption.IGNORE_CASE), mr)
+    }
+    localized = localized
+        .replace(Regex("\\bMatras\\b", RegexOption.IGNORE_CASE), "मात्रा")
+        .replace(Regex("\\bMatra\\b", RegexOption.IGNORE_CASE), "मात्रा")
+        .replace(Regex("\\bBeats\\b", RegexOption.IGNORE_CASE), "मात्रा")
+    return toDevanagariDigits(localized)
+}
+
+fun localizeLayaLabel(raw: String, language: NaadLanguage): String {
+    if (raw.isBlank()) return raw
+    return if (language == NaadLanguage.MR) {
+        when (raw.trim().lowercase()) {
+            "vilambit" -> "विलंबित"
+            "madhya" -> "मध्य"
+            "drut", "dhrut" -> "द्रुत"
+            "madhya-drut", "madhya drut" -> "मध्य-द्रुत"
+            "vilambit-madhya" -> "विलंबित-मध्य"
+            else -> raw
+                .replace("Vilambit", "विलंबित", ignoreCase = true)
+                .replace("Madhya", "मध्य", ignoreCase = true)
+                .replace("Dhrut", "द्रुत", ignoreCase = true)
+                .replace("Drut", "द्रुत", ignoreCase = true)
+        }
+    } else {
+        when (raw.trim()) {
+            "विलंबित" -> "Vilambit"
+            "मध्य" -> "Madhya"
+            "द्रुत" -> "Drut"
+            else -> raw
+        }
+    }
+}
 
 fun inferBandishLaya(layaText: String): BandishLaya {
     val lower = layaText.lowercase()
@@ -488,19 +571,6 @@ private fun cell(
     isMeend = isMeend
 )
 
-private fun toDevanagariDigits(value: String): String =
-    value
-        .replace('0', '०')
-        .replace('1', '१')
-        .replace('2', '२')
-        .replace('3', '३')
-        .replace('4', '४')
-        .replace('5', '५')
-        .replace('6', '६')
-        .replace('7', '७')
-        .replace('8', '८')
-        .replace('9', '९')
-
 private fun toWesternDigits(value: String): String =
     value
         .replace('०', '0')
@@ -575,6 +645,7 @@ object BhatkhandeBandishCatalog {
         BandishComposition(
             id = "yaman_b1",
             title = "Eri Aali Piya Bin",
+            titleMr = "ए री आली पिया बिन",
             formEn = "Chhota Khayal",
             formMr = "छोटा ख्याल",
             taal = "Teental (16 Matras)",
@@ -717,6 +788,7 @@ object BhatkhandeBandishCatalog {
         BandishComposition(
             id = "yaman_b2",
             title = "Yaman Gunijan Gaavat",
+            titleMr = "यमन गुनिजन गावत",
             formEn = "Lakshangeet",
             formMr = "लक्षणगीत",
             taal = "Teental (16 Matras)",
@@ -824,6 +896,20 @@ object BhatkhandeBandishCatalog {
             playTokens = NotationParser.parseSwaraTokens(
                 "नि़|N.|-1|380;रे|R|2|380;ग|G|4|380;म॑|M'|6|380;प|P|7|420;म॑|M'|6|360;ग|G|4|360;रे|R|2|360;सा|S|0|560"
             ).ifEmpty { fallbackPlay }
+        ),
+        BandishComposition(
+            id = "yaman_giridhara_maadhava",
+            title = "Giridhara Maadhava Shyaama Manohara",
+            titleMr = "गिरिधर माधव श्याम मनोहर",
+            formEn = "Bandish",
+            formMr = "बंदिश",
+            taal = "Teental (16 Matras)",
+            laya = "Madhya",
+            layaTag = BandishLaya.MADHYA,
+            sections = emptyList(),
+            lyricsDevanagari = "स्थायी: गिरिधर माधव श्याम मनोहर, प्रकटत गोकुल विमल नंदघर।\nअंतरा: अति आनंद पुलक नर नारी, बाग सराहत हर मद नारी, बसत प्रेम नित विलसत तेहि घर।",
+            lyricsRoman = "Sthayi: Giridhara Maadhava Shyaama Manohara, Prakatata gokula vimala nandaghar\nAntara: Ati aanand pulaka nar naari, baag saraahat hara mada naari, vasata prema nita vilasata tehi ghara",
+            playTokens = emptyList()
         )
     )
 
@@ -831,6 +917,7 @@ object BhatkhandeBandishCatalog {
         BandishComposition(
             id = "bhupali_b1",
             title = "Bhupali Gunijan Gaavat",
+            titleMr = "भूपाली गुनिजन गावत",
             formEn = "Lakshangeet",
             formMr = "लक्षणगीत",
             taal = "Teental (16 Matras)",
@@ -914,6 +1001,7 @@ object BhatkhandeBandishCatalog {
         BandishComposition(
             id = "bhupali_b2",
             title = "Jab Se Tero Naam",
+            titleMr = "जब से तेरो नाम",
             formEn = "Chhota Khayal",
             formMr = "छोटा ख्याल",
             taal = "Teental (16 Matras)",
@@ -966,6 +1054,7 @@ object BhatkhandeBandishCatalog {
         BandishComposition(
             id = "durga_b1",
             title = "Durga Gunijan Gaavat",
+            titleMr = "दुर्गा गुनिजन गावत",
             formEn = "Lakshangeet",
             formMr = "लक्षणगीत",
             taal = "Teental (16 Matras)",
@@ -1049,84 +1138,17 @@ object BhatkhandeBandishCatalog {
     private fun bhimpalasiBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
         BandishComposition(
             id = "bhimpalasi_b1",
-            title = "Ja Ja Re Apne Mandirva",
-            formEn = "Chhota Khayal",
-            formMr = "छोटा ख्याल",
+            title = "Ja Ja Re Apne Mandirava",
+            titleMr = "जा जा रे अपने मंदिरवा",
+            formEn = "Drut Khayal",
+            formMr = "द्रुत ख्याल",
             taal = "Teental (16 Matras)",
-            laya = "Madhya–Drut",
-            sections = listOf(
-                BhatkhandeSection(
-                    labelEn = "Sthayi",
-                    labelMr = "स्थायी",
-                    avartans = listOf(
-                        BhatkhandeAvartan(
-                            listOf(
-                                listOf(
-                                    cell(1, "g", "जा", "Jaa", "×"),
-                                    cell(2, "m", "ऽ", "ऽ"),
-                                    cell(3, "P", "जा", "jaa"),
-                                    cell(4, "m", "रे", "re")
-                                ),
-                                listOf(
-                                    cell(5, "g", "अ", "a", "२"),
-                                    cell(6, "m", "प", "pa"),
-                                    cell(7, "g", "ने", "ne"),
-                                    cell(8, "R", "मं", "man")
-                                ),
-                                listOf(
-                                    cell(9, "S", "दि", "di", "०"),
-                                    cell(10, "n.", "र", "ra"),
-                                    cell(11, "S", "वा", "vaa"),
-                                    cell(12, "-", "ऽ", "ऽ")
-                                ),
-                                listOf(
-                                    cell(13, "n.", "सु", "su", "३"),
-                                    cell(14, "S", "न", "na"),
-                                    cell(15, "g", "पा", "paa"),
-                                    cell(16, "m", "वे", "ve")
-                                )
-                            )
-                        )
-                    )
-                ),
-                BhatkhandeSection(
-                    labelEn = "Antara",
-                    labelMr = "अंतरा",
-                    avartans = listOf(
-                        BhatkhandeAvartan(
-                            listOf(
-                                listOf(
-                                    cell(1, "m", "अ", "A", "×"),
-                                    cell(2, "P", "ब", "ba"),
-                                    cell(3, "n", "के", "ke"),
-                                    cell(4, "S'", "बि", "bi")
-                                ),
-                                listOf(
-                                    cell(5, "S'", "छु", "chhu", "२"),
-                                    cell(6, "n", "रे", "re"),
-                                    cell(7, "D", "ना", "naa"),
-                                    cell(8, "P", "मि", "mi")
-                                ),
-                                listOf(
-                                    cell(9, "m", "लो", "lo", "०"),
-                                    cell(10, "P", "क", "ka"),
-                                    cell(11, "g", "ब", "ba"),
-                                    cell(12, "m", "हूँ", "hun")
-                                ),
-                                listOf(
-                                    cell(13, "g", "बा", "baa", "३"),
-                                    cell(14, "R", "व", "va"),
-                                    cell(15, "S", "रि", "ri"),
-                                    cell(16, "-", "या", "ya")
-                                )
-                            )
-                        )
-                    )
-                )
-            ),
-            lyricsDevanagari = "स्थायी: जा जा रे अपने मंदिरवा, सुन पावेगी मोरी ननदिया।\nअंतरा: अबके बिछुरे ना मिलो कबहूँ, मैं तो भई बावरिया।",
-            lyricsRoman = "Sthayi: Ja ja re apne mandirva, sun paavegi mori nanadiya.\nAntara: Abke bichhure na milo kabahun, main to bhai baavariya.",
-            playTokens = fallbackPlay
+            laya = "Drut",
+            layaTag = BandishLaya.DRUT,
+            sections = emptyList(),
+            lyricsDevanagari = "स्थायी: जा जा रे अपने मंदिरवा, सुन पावे मोरी सास ननदिया।\nअंतरा: सुन हु सदारंग तुमको चाहत है, क्या तुम हमको वचन दिया।",
+            lyricsRoman = "Sthayi: Ja Ja Re apne mandirava, suna paave mori saas nanadiya\nAntara: Suna hu sadaaranga tumako chaahata hai, kya tuma humko vachana diya",
+            playTokens = emptyList()
         )
     ) + BhatkhandeUserCatalog.bhimpalasiCompositions(fallbackPlay)
 
@@ -1134,133 +1156,32 @@ object BhatkhandeBandishCatalog {
         BandishComposition(
             id = "bhairav_b1",
             title = "Jago Mohan Pyare",
+            titleMr = "जागो मोहन प्यारे",
             formEn = "Khayal",
             formMr = "ख्याल",
-            taal = "Ektal (12 Matras)",
+            taal = "Teental (16 Matras)",
             laya = "Madhya",
-            sections = listOf(
-                BhatkhandeSection(
-                    labelEn = "Sthayi",
-                    labelMr = "स्थायी",
-                    avartans = listOf(
-                        BhatkhandeAvartan(
-                            listOf(
-                                listOf(
-                                    cell(1, "G", "जा", "Jaa", "×"),
-                                    cell(2, "m", "गो", "go")
-                                ),
-                                listOf(
-                                    cell(3, "d", "मो", "Mo", "०"),
-                                    cell(4, "P", "ह", "ha")
-                                ),
-                                listOf(
-                                    cell(5, "G", "न", "na", "२"),
-                                    cell(6, "m", "प्या", "pyaa")
-                                ),
-                                listOf(
-                                    cell(7, "r", "रे", "re", "०"),
-                                    cell(8, "S", "ऽ", "ऽ")
-                                ),
-                                listOf(
-                                    cell(9, "S", "भो", "bho", "३"),
-                                    cell(10, "r", "र", "ra")
-                                ),
-                                listOf(
-                                    cell(11, "G", "भ", "bha", "४"),
-                                    cell(12, "m", "ई", "ee")
-                                )
-                            )
-                        )
-                    )
-                ),
-                BhatkhandeSection(
-                    labelEn = "Antara",
-                    labelMr = "अंतरा",
-                    avartans = listOf(
-                        BhatkhandeAvartan(
-                            listOf(
-                                listOf(
-                                    cell(1, "m", "स", "Sa", "×"),
-                                    cell(2, "P", "खा", "khaa")
-                                ),
-                                listOf(
-                                    cell(3, "d", "स", "sa", "०"),
-                                    cell(4, "N", "ब", "ba")
-                                ),
-                                listOf(
-                                    cell(5, "S'", "द्वा", "dwaa", "२"),
-                                    cell(6, "N", "र", "ra")
-                                ),
-                                listOf(
-                                    cell(7, "d", "ख", "kha", "०"),
-                                    cell(8, "P", "ड़े", "de")
-                                ),
-                                listOf(
-                                    cell(9, "G", "नैं", "nain", "३"),
-                                    cell(10, "m", "न", "na")
-                                ),
-                                listOf(
-                                    cell(11, "r", "खो", "kho", "४"),
-                                    cell(12, "S", "लो", "lo")
-                                )
-                            )
-                        )
-                    )
-                )
-            ),
-            lyricsDevanagari = "स्थायी: जागो मोहन प्यारे, भोर भई अब रैण कहाँ।\nअंतरा: सखा सब द्वार खड़े तुम्हरे, नैन खोलो नंदलाल।",
-            lyricsRoman = "Sthayi: Jago Mohan pyare, bhor bhai ab rain kahan.\nAntara: Sakha sab dwaar khade tumhare, nain kholo Nandlal.",
-            playTokens = fallbackPlay
+            sections = emptyList(),
+            lyricsDevanagari = "स्थायी: जागो मोहन प्यारे, साँवरी सूरत तोरी मन ही भाये, सुंदर श्याम हमारे तुम।\nअंतरा: प्रात समय उठ भानुदय भय, ग्वाल बाल सब भूपति आये, तुमरे दरस के काज ठाड़े, उठि उठि नंद किशोर तुम।",
+            lyricsRoman = "Sthayi: Jaago mohana pyaare, Sawari surata tori mana hi bhaaye, sundara shyaam humaare tum.\nAntara: Praata Samaya utha bhaanudaya bhaya, gwaala baala sab bhoopati aaye, tumare darasa ke kaaja thaade, uthi uthi nanda kishorey tum.",
+            playTokens = emptyList()
         )
     )
 
     private fun bageshriBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
         BandishComposition(
-            id = "bageshri_b1",
-            title = "Kaun Gat Bhai Mori",
-            formEn = "Khayal",
-            formMr = "ख्याल",
-            taal = "Ektal (12 Matras)",
-            laya = "Madhya",
-            sections = listOf(
-                BhatkhandeSection(
-                    labelEn = "Sthayi",
-                    labelMr = "स्थायी",
-                    avartans = listOf(
-                        BhatkhandeAvartan(
-                            listOf(
-                                listOf(
-                                    cell(1, "D.", "कौ", "Kau", "×"),
-                                    cell(2, "n.", "न", "na")
-                                ),
-                                listOf(
-                                    cell(3, "S", "ग", "ga", "०"),
-                                    cell(4, "m", "त", "ta")
-                                ),
-                                listOf(
-                                    cell(5, "m", "भ", "bha", "२"),
-                                    cell(6, "g", "ई", "ee")
-                                ),
-                                listOf(
-                                    cell(7, "R", "मो", "mo", "०"),
-                                    cell(8, "S", "री", "ri")
-                                ),
-                                listOf(
-                                    cell(9, "g", "पि", "pi", "३"),
-                                    cell(10, "m", "या", "ya")
-                                ),
-                                listOf(
-                                    cell(11, "D", "बि", "bi", "४"),
-                                    cell(12, "n", "न", "na")
-                                )
-                            )
-                        )
-                    )
-                )
-            ),
-            lyricsDevanagari = "स्थायी: कौन गत भई मोरी, पिया बिन जिया ना माने।",
-            lyricsRoman = "Sthayi: Kaun gat bhai mori, piya bin jiya na maane.",
-            playTokens = fallbackPlay
+            id = "bageshri_payala_baaje_mori",
+            title = "Payala Baaje Mori",
+            titleMr = "पायल बाजे मोरी",
+            formEn = "Drut Khayal",
+            formMr = "द्रुत ख्याल",
+            taal = "Teental (16 Matras)",
+            laya = "Drut",
+            layaTag = BandishLaya.DRUT,
+            sections = emptyList(),
+            lyricsDevanagari = "स्थायी: पायल बाजे मोरी झांजर प्यारे, कैसे आऊँ तोरे मिलनारे।\nअंतरा: जाग रही मोरी सास ननंदरी, जिया डर पावत रैना अंधेरी।",
+            lyricsRoman = "Sthayi: Payal baaje mori jhaanjhar pyaare, kaise aaon tore milanaare.\nAntara: Jaag rahi mori saas nanandri, jiya dar paavat raina andheri.",
+            playTokens = emptyList()
         )
     )
 
@@ -1268,6 +1189,7 @@ object BhatkhandeBandishCatalog {
         BandishComposition(
             id = "malkauns_b1",
             title = "Tadare Dani Dim",
+            titleMr = "तदरे दानि दीम",
             formEn = "Tarana",
             formMr = "तराणा",
             taal = "Teental (16 Matras)",
@@ -1318,6 +1240,7 @@ object BhatkhandeBandishCatalog {
         BandishComposition(
             id = "puriya_b1",
             title = "Payaliya Jhankar Mori",
+            titleMr = "पायलिया झनकार मोरी",
             formEn = "Chhota Khayal",
             formMr = "छोटा ख्याल",
             taal = "Teental (16 Matras)",
@@ -1368,6 +1291,7 @@ object BhatkhandeBandishCatalog {
         BandishComposition(
             id = "todi_b1",
             title = "Garva Main Sanga Laagi",
+            titleMr = "गरवा मैं संग लागी",
             formEn = "Chhota Khayal",
             formMr = "छोटा ख्याल",
             taal = "Teental (16 Matras)",
@@ -1490,11 +1414,13 @@ fun buildBandishesForRaag(
     extraBandishItems.forEach { item ->
         val extraPlay = NotationParser.parseSwaraTokens(item.arohTokens).ifEmpty { fallbackPlay }
         val rawTitle = item.bandishTitle.ifBlank { item.titleEn }
+        val rawTitleMr = item.titleMr.ifBlank { item.bandishTitle }
         val category = inferCompositionCategoryFromText("${item.bandishTitle} ${item.titleEn}", item.bandishTaal)
         result.add(
             BandishComposition(
                 id = item.id,
                 title = rawTitle,
+                titleMr = rawTitleMr,
                 formEn = category.labelEn,
                 formMr = category.labelMr,
                 taal = item.bandishTaal,

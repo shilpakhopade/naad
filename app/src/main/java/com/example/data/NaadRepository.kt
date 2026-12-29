@@ -34,6 +34,7 @@ import com.example.model.QuizDifficulty
 import com.example.model.SaTonic
 import com.example.model.UserRole
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -156,6 +157,7 @@ class NaadRepository(
     suspend fun setNotationSystem(system: NotationSystem) = prefsStore.setNotationSystem(system)
     suspend fun setActiveStudentId(id: String) = prefsStore.setActiveStudentId(id)
     suspend fun setActiveParentChildId(id: String) = prefsStore.setActiveParentChildId(id)
+    suspend fun setSelectedLevelFilter(levelOrder: Int?) = prefsStore.setSelectedLevelFilter(levelOrder)
 
     suspend fun fetchCloudUserProfile(userId: String): Result<UserCloudProfile?> =
         cloudBackupRepo.fetchUserProfile(userId)
@@ -198,6 +200,7 @@ class NaadRepository(
         )
         dao.upsertStudent(updatedStudent)
         prefsStore.setActiveStudentId(studentEntityId)
+        prefsStore.setDisplayName(profile.displayName)
         prefsStore.setRegisteredRole(profile.activeRole)
         prefsStore.setActiveRole(profile.activeRole)
         prefsStore.setThemePalette(profile.theme)
@@ -208,14 +211,20 @@ class NaadRepository(
 
     suspend fun updateLocalDisplayName(displayName: String, userId: String?) {
         val cleanName = displayName.trim().take(80).ifBlank { return }
-        val targetId = if (!userId.isNullOrBlank()) "user_$userId" else null
-        val existing = (targetId?.let { dao.getStudentById(it) })
-            ?: dao.getStudentById("stu_ananya")
-        if (existing != null) {
+        prefsStore.setDisplayName(cleanName)
+        val activeId = prefsStore.preferences.first().activeStudentId
+        val candidateIds = listOfNotNull(
+            activeId.takeIf { it.isNotBlank() },
+            userId?.takeIf { it.isNotBlank() }?.let { "user_$it" },
+            "stu_ananya"
+        ).distinct()
+        val updated = candidateIds.mapNotNull { id -> dao.getStudentById(id) }
+        val initials = computeInitials(cleanName)
+        updated.forEach { existing ->
             dao.upsertStudent(
                 existing.copy(
                     name = cleanName,
-                    avatarInitials = computeInitials(cleanName)
+                    avatarInitials = initials
                 )
             )
         }

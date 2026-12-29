@@ -60,6 +60,7 @@ fun TeacherAssessmentsAndQuizScreen(
 ) {
     val ext = NaadTheme.colors
     val lang = state.prefs.language
+    val isMr = lang == NaadLanguage.MR
     var selectedStudent by remember { mutableStateOf(state.students.firstOrNull()?.id ?: "stu_ananya") }
     var asmtTitle by remember { mutableStateOf("") }
     var scoreStr by remember { mutableStateOf("45") }
@@ -81,8 +82,8 @@ fun TeacherAssessmentsAndQuizScreen(
     ) {
         item {
             ExpandableSectionCard(
-                title = "Record Teacher Assessment",
-                summary = "Log formal marks & teacher remarks for a student",
+                title = if (isMr) "शिक्षक मूल्यांकन नोंदवा" else "Record Teacher Assessment",
+                summary = if (isMr) "विद्यार्थ्याचे गुण व शिक्षकांचा अभिप्राय नोंदवा" else "Log formal marks & teacher remarks for a student",
                 expanded = openSection == 0,
                 onToggle = { openSection = if (openSection == 0) -1 else 0 },
                 leadingIcon = Icons.Filled.Assessment
@@ -93,12 +94,12 @@ fun TeacherAssessmentsAndQuizScreen(
                             FilterChip(selected = selectedStudent == stu.id, onClick = { selectedStudent = stu.id }, label = { Text("${stu.name} (L${stu.approvedLevelOrder})") })
                         }
                     }
-                    OutlinedTextField(value = asmtTitle, onValueChange = { asmtTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Assessment Title") })
+                    OutlinedTextField(value = asmtTitle, onValueChange = { asmtTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "मूल्यांकन शीर्षक" else "Assessment Title") })
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(value = scoreStr, onValueChange = { scoreStr = it.filter { c -> c.isDigit() } }, modifier = Modifier.weight(1f), label = { Text("Score") })
-                        OutlinedTextField(value = maxScoreStr, onValueChange = { maxScoreStr = it.filter { c -> c.isDigit() } }, modifier = Modifier.weight(1f), label = { Text("Max Score") })
+                        OutlinedTextField(value = scoreStr, onValueChange = { scoreStr = it.filter { c -> c.isDigit() } }, modifier = Modifier.weight(1f), label = { Text(if (isMr) "मिळालेले गुण" else "Score") })
+                        OutlinedTextField(value = maxScoreStr, onValueChange = { maxScoreStr = it.filter { c -> c.isDigit() } }, modifier = Modifier.weight(1f), label = { Text(if (isMr) "एकूण गुण" else "Max Score") })
                     }
-                    OutlinedTextField(value = remarks, onValueChange = { remarks = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Assessment Remarks") })
+                    OutlinedTextField(value = remarks, onValueChange = { remarks = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "मूल्यांकन शेरा" else "Assessment Remarks") })
                     Button(
                         onClick = {
                             if (asmtTitle.isNotBlank()) {
@@ -108,7 +109,7 @@ fun TeacherAssessmentsAndQuizScreen(
                                     scoreStr.toIntOrNull() ?: 40,
                                     maxScoreStr.toIntOrNull() ?: 50,
                                     targetLevel,
-                                    remarks.ifBlank { "Recorded by teacher." }
+                                    remarks.ifBlank { if (isMr) "शिक्षकांनी नोंदवलेले." else "Recorded by teacher." }
                                 )
                                 asmtTitle = ""
                                 remarks = ""
@@ -117,7 +118,7 @@ fun TeacherAssessmentsAndQuizScreen(
                         enabled = asmtTitle.isNotBlank(),
                         modifier = Modifier.testTag("record_teacher_assessment_button")
                     ) {
-                        Text("Save Teacher Assessment")
+                        Text(if (isMr) "शिक्षक मूल्यांकन जतन करा" else "Save Teacher Assessment")
                     }
                 }
             }
@@ -125,14 +126,22 @@ fun TeacherAssessmentsAndQuizScreen(
 
         item {
             ExpandableSectionCard(
-                title = "Teacher AI Quiz Generator",
-                summary = "Generate ABGMV source-grounded quizzes & assign",
+                title = if (isMr) "शिक्षक AI प्रश्नमंजुषा निर्माता" else "Teacher AI Quiz Generator",
+                summary = if (isMr) "ABGMV अभ्यासक्रमावर आधारित प्रश्नमंजुषा तयार करा" else "Generate ABGMV source-grounded quizzes & assign",
                 expanded = openSection == 1,
                 onToggle = { openSection = if (openSection == 1) -1 else 1 },
                 leadingIcon = Icons.Filled.Quiz
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Generate ABGMV source-grounded quiz sets, inspect cited source IDs, and approve for student practice.", style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                    Text(
+                        if (isMr) {
+                            "ABGMV अभ्यासक्रमावर आधारित प्रश्नसंच तयार करा, स्रोत तपासा आणि विद्यार्थ्यांना सरावासाठी नेमा."
+                        } else {
+                            "Generate ABGMV source-grounded quiz sets, inspect cited source IDs, and approve for student practice."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.secondaryInk
+                    )
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         QuizCategory.entries.forEach { cat ->
                             FilterChip(selected = quizCategory == cat, onClick = { quizCategory = cat }, label = { Text(cat.localizedName(lang)) })
@@ -140,12 +149,16 @@ fun TeacherAssessmentsAndQuizScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         QuizDifficulty.entries.forEach { diff ->
-                            FilterChip(selected = quizDifficulty == diff, onClick = { quizDifficulty = diff }, label = { Text(if (lang == NaadLanguage.MR) diff.labelMr else diff.labelEn) })
+                            FilterChip(selected = quizDifficulty == diff, onClick = { quizDifficulty = diff }, label = { Text(if (isMr) diff.labelMr else diff.labelEn) })
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(5, 10).forEach { cnt ->
-                            FilterChip(selected = quizCount == cnt, onClick = { quizCount = cnt }, label = { Text("$cnt Questions") })
+                            FilterChip(
+                                selected = quizCount == cnt,
+                                onClick = { quizCount = cnt },
+                                label = { Text(if (isMr) "$cnt प्रश्न" else "$cnt Questions") }
+                            )
                         }
                     }
                     Button(
@@ -153,7 +166,7 @@ fun TeacherAssessmentsAndQuizScreen(
                         enabled = teacherQuizDraftState !is QuizGenState.Loading,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Text("Generate & Preview AI Quiz (Level $targetLevel)")
+                        Text(if (isMr) "AI प्रश्नमंजुषा तयार करा व पहा (स्तर $targetLevel)" else "Generate & Preview AI Quiz (Level $targetLevel)")
                     }
                 }
             }
@@ -170,7 +183,7 @@ fun TeacherAssessmentsAndQuizScreen(
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(10.dp))
-                            Text("Generating teacher preview...", style = MaterialTheme.typography.bodyMedium)
+                            Text(if (isMr) "शिक्षक पूर्वदृश्य तयार होत आहे..." else "Generating teacher preview...", style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                 }
@@ -179,9 +192,13 @@ fun TeacherAssessmentsAndQuizScreen(
                 item {
                     ManuscriptCard {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("Quiz preview error: ${teacherQuizDraftState.message}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                if (isMr) "प्रश्नमंजुषा पूर्वदृश्य त्रुटी: ${teacherQuizDraftState.message}" else "Quiz preview error: ${teacherQuizDraftState.message}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                             OutlinedButton(onClick = { onGenerateTeacherQuiz(quizCategory, quizDifficulty, quizCount, targetLevel) }, border = BorderStroke(1.dp, ext.hairline)) {
-                                Text("Retry")
+                                Text(if (isMr) "पुन्हा प्रयत्न करा" else "Retry")
                             }
                         }
                     }
@@ -191,19 +208,31 @@ fun TeacherAssessmentsAndQuizScreen(
                 item {
                     ManuscriptCard {
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text("Preview (${teacherQuizDraftState.questions.size} Verified Questions)", style = MaterialTheme.typography.titleMedium, color = ext.ink)
+                            Text(
+                                if (isMr) {
+                                    "पूर्वदृश्य (${teacherQuizDraftState.questions.size} प्रमाणित प्रश्न)"
+                                } else {
+                                    "Preview (${teacherQuizDraftState.questions.size} Verified Questions)"
+                                },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = ext.ink
+                            )
                             teacherQuizDraftState.questions.forEachIndexed { idx, q ->
                                 HorizontalDivider(color = ext.hairline)
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text("Q${idx + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                                    Text(if (isMr) "प्र. ${idx + 1}" else "Q${idx + 1}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                     StatusBadge(q.sourceId, ext.tint, ext.ink)
                                 }
                                 Text(
                                     text = q.question,
-                                    style = if (lang == NaadLanguage.MR) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
+                                    style = if (isMr) NaadScriptStyles.devanagariBody else MaterialTheme.typography.bodyLarge,
                                     color = ext.ink
                                 )
-                                Text("Answer: ${q.options.getOrNull(q.correctIndex).orEmpty()}", style = MaterialTheme.typography.bodySmall, color = ext.sageLogged)
+                                Text(
+                                    if (isMr) "उत्तर: ${q.options.getOrNull(q.correctIndex).orEmpty()}" else "Answer: ${q.options.getOrNull(q.correctIndex).orEmpty()}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.sageLogged
+                                )
                             }
                             Button(
                                 onClick = {
@@ -211,7 +240,7 @@ fun TeacherAssessmentsAndQuizScreen(
                                 },
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Text("Approve & Assign to Student")
+                                Text(if (isMr) "मंजूर करा व विद्यार्थ्याला नेमा" else "Approve & Assign to Student")
                             }
                         }
                     }

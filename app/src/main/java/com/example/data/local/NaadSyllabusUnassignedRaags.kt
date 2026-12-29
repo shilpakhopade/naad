@@ -25,8 +25,8 @@ internal object NaadSyllabusUnassignedRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: अलबेला सजन आयो री, मोरा मन हरषायो री।",
             bandishLyricsRoman = "Sthayi: Albela sajan aayo re, mora man harshaayo re.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_bhupal_todi_l6",
@@ -51,8 +51,8 @@ internal object NaadSyllabusUnassignedRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: जग उठो प्रथम प्रात, भूपाल तोड़ी मंगल धुन।",
             bandishLyricsRoman = "Sthayi: Jag utho pratham praat, Bhupal Todi mangal dhun.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_pilu_l6",
@@ -77,8 +77,8 @@ internal object NaadSyllabusUnassignedRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: मोरा सैयाँ बुलावे आधी रात, पीलू बंसी बजे मधुर।",
             bandishLyricsRoman = "Sthayi: Mora saiyaan bulaave aadhi raat, Pilu bansi baje madhur.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_madhuvanti_l7",
@@ -103,8 +103,8 @@ internal object NaadSyllabusUnassignedRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: श्याम श्याम मुरली बजावे, मधुवंती मन हर लेवे।",
             bandishLyricsRoman = "Sthayi: Shyam Shyam murali bajaave, Madhuvanti man har leve.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_rageshri_l7",
@@ -129,8 +129,8 @@ internal object NaadSyllabusUnassignedRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: मन तरपत आज पिया दरस बिन, रागेश्री सुर गाए।",
             bandishLyricsRoman = "Sthayi: Man tarpat aaj piya daras bin, Rageshri sur gaaye.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "raag_chandrakauns_l7",
@@ -155,8 +155,8 @@ internal object NaadSyllabusUnassignedRaags {
             bandishTaal = "Teental (16 Matras)",
             bandishLyricsDevanagari = "स्थायी: चाँदनी रात सुहानी लागे, चंद्रकौंस मन मोहे।",
             bandishLyricsRoman = "Sthayi: Chandni raat suhaani laage, Chandrakauns man mohe.",
-            sharingTier = "TO_BE_VERIFIED",
-            contentVersion = 1
+            sharingTier = "OFFICIAL",
+            contentVersion = 2
         )
     )
 }
