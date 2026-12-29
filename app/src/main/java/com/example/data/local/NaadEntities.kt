@@ -48,7 +48,8 @@ data class CurriculumItemEntity(
     val contentVersion: Int = 1,
     val contentStatus: String = "ACTIVE", // ACTIVE, HIDDEN, DELETED
     val updatedAtMs: Long = 0L,
-    val compositionsJson: String = ""
+    val compositionsJson: String = "",
+    val translationsJson: String = ""
 )
 
 @Entity(tableName = "student_profiles")

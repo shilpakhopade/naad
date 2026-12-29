@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.Keep
 import com.example.R
 import com.example.data.local.CurriculumItemEntity
+import com.example.data.local.CurriculumTranslationsCodec
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.auth
@@ -49,6 +50,7 @@ data class SharedCurriculumDoc(
     val contentVersion: Int = 1,
     val contentStatus: String = "ACTIVE",
     val compositionsJson: String = "",
+    val translationsJson: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )
@@ -126,7 +128,8 @@ class NaadSharedCurriculumRepository(private val db: FirebaseFirestore) {
                         contentVersion = data.contentVersion.coerceAtLeast(1),
                         contentStatus = safeStatus,
                         updatedAtMs = data.updatedAt?.toDate()?.time ?: 0L,
-                        compositionsJson = data.compositionsJson
+                        compositionsJson = data.compositionsJson,
+                        translationsJson = data.translationsJson
                     )
                 }
                 trySend(items)
@@ -161,6 +164,12 @@ class NaadSharedCurriculumRepository(private val db: FirebaseFirestore) {
                 it in setOf("ACTIVE", "HIDDEN", "DELETED")
             } ?: "ACTIVE"
             val safeVersion = item.contentVersion.coerceIn(1, 1_000_000)
+            val translationsJson = item.translationsJson.ifBlank {
+                CurriculumTranslationsCodec.encode(
+                    titleEn, item.titleHi.ifBlank { titleEn }, item.titleMr.ifBlank { titleEn },
+                    bodyEn, item.bodyHi.ifBlank { bodyEn }, item.bodyMr.ifBlank { bodyEn }
+                )
+            }.take(20_000)
 
             val existing = docRef.get().await()
             if (!existing.exists()) {
@@ -192,6 +201,7 @@ class NaadSharedCurriculumRepository(private val db: FirebaseFirestore) {
                     "contentVersion" to safeVersion,
                     "contentStatus" to safeStatus,
                     "compositionsJson" to item.compositionsJson.take(50_000),
+                    "translationsJson" to translationsJson,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 ).filterValues { it != null }
@@ -224,6 +234,7 @@ class NaadSharedCurriculumRepository(private val db: FirebaseFirestore) {
                     "contentVersion" to safeVersion,
                     "contentStatus" to safeStatus,
                     "compositionsJson" to item.compositionsJson.take(50_000),
+                    "translationsJson" to translationsJson,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 docRef.update(updateMap).await()

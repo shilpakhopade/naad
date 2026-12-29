@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RoleDraftEntity::class,
         PublicSubmissionEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class NaadDatabase : RoomDatabase() {
@@ -62,6 +62,12 @@ abstract class NaadDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE curriculum_items ADD COLUMN translationsJson TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): NaadDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -69,7 +75,7 @@ abstract class NaadDatabase : RoomDatabase() {
                     NaadDatabase::class.java,
                     "naad_gurukul.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .build()
                     .also { INSTANCE = it }
             }

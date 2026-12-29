@@ -32,6 +32,7 @@ import com.example.data.local.AbgmvLevelEntity
 import com.example.data.local.CurriculumItemEntity
 import com.example.model.NaadLanguage
 import com.example.ui.components.localizedName
+import com.example.data.local.CurriculumTranslationsCodec
 import com.example.ui.theme.NaadTheme
 
 /**
@@ -259,6 +260,14 @@ internal fun AdminItemEditorDialog(
                                 bodyEn = bodyEn.trim(),
                                 bodyHi = bodyMr.trim().ifBlank { bodyEn.trim() },
                                 bodyMr = bodyMr.trim().ifBlank { bodyEn.trim() },
+                                translationsJson = CurriculumTranslationsCodec.encode(
+                                    titleEn.trim(),
+                                    titleMr.trim().ifBlank { titleEn.trim() },
+                                    titleMr.trim().ifBlank { titleEn.trim() },
+                                    bodyEn.trim(),
+                                    bodyMr.trim().ifBlank { bodyEn.trim() },
+                                    bodyMr.trim().ifBlank { bodyEn.trim() }
+                                ),
                                 taalBolGrid = if (pillar == "TAALS") taalBolGrid.trim() else "",
                                 taalBeatsPerCycle = if (pillar == "TAALS") taalBeats.toIntOrNull()?.coerceIn(0, 64) ?: 0 else 0,
                                 sharingTier = existingItem?.sharingTier ?: "OFFICIAL",

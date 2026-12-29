@@ -85,6 +85,7 @@ import com.example.audio.TaalAccent
 import com.example.audio.TaalMatra
 import com.example.data.local.AbgmvLevelEntity
 import com.example.data.local.CurriculumItemEntity
+import com.example.data.local.CurriculumTranslationsCodec
 import com.example.model.NaadLanguage
 import com.example.model.NotationSystem
 import com.example.model.SaTonic
@@ -1012,12 +1013,26 @@ fun AbgmvLevelEntity.localizedName(language: NaadLanguage): String = when (langu
     NaadLanguage.MR -> nameMr
 }
 
-fun CurriculumItemEntity.localizedTitle(language: NaadLanguage): String = when (language) {
-    NaadLanguage.EN -> titleEn
-    NaadLanguage.MR -> titleMr
+fun CurriculumItemEntity.localizedTitle(language: NaadLanguage): String {
+    val key = when (language) {
+        NaadLanguage.EN -> "en"
+        NaadLanguage.MR -> "mr"
+    }
+    val translated = CurriculumTranslationsCodec.decode(translationsJson)?.title?.get(key)
+    return translated ?: when (language) {
+        NaadLanguage.EN -> titleEn
+        NaadLanguage.MR -> titleMr
+    }
 }
 
-fun CurriculumItemEntity.localizedBody(language: NaadLanguage): String = when (language) {
-    NaadLanguage.EN -> bodyEn
-    NaadLanguage.MR -> bodyMr
+fun CurriculumItemEntity.localizedBody(language: NaadLanguage): String {
+    val key = when (language) {
+        NaadLanguage.EN -> "en"
+        NaadLanguage.MR -> "mr"
+    }
+    val translated = CurriculumTranslationsCodec.decode(translationsJson)?.body?.get(key)
+    return translated ?: when (language) {
+        NaadLanguage.EN -> bodyEn
+        NaadLanguage.MR -> bodyMr
+    }
 }
