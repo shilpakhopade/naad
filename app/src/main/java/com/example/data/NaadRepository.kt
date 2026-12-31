@@ -1,5 +1,7 @@
 package com.example.data
 
+import com.example.auth.SHILPA_EMAIL
+import com.example.auth.isGuruAdminEmail
 import com.example.data.ai.GroundedQuizQuestion
 import com.example.data.ai.NaadQuizAiService
 import com.example.data.local.AbgmvLevelEntity
@@ -70,11 +72,8 @@ class NaadRepository(
             dao.insertCurriculumItems(NaadSeedData.curriculumItems)
             dao.insertStudents(NaadSeedData.students)
             dao.insertRoutines(NaadSeedData.routines)
-            dao.insertRiyaazLogs(NaadSeedData.buildSeedLogs(now))
-            dao.insertHomework(NaadSeedData.buildSeedHomework(now))
-            dao.insertAssessments(NaadSeedData.assessments)
             dao.insertPublicSubmissions(NaadSeedData.buildSeedPublicSubmissions(now))
-            prefsStore.markMigratedAnanyaToVisharadPoorna()
+            prefsStore.markMigratedKhopadeRosterV1()
         } else {
             // 3-layer rule: NEVER overwrite items customized by the server (CLOUD) or local admin (LOCAL_ADMIN).
             // Only insert brand-new bundled items or upgrade untouched SEED rows with a newer bundled version.
@@ -107,20 +106,42 @@ class NaadRepository(
                     "raag_chandrakauns_l7"
                 )
             )
-            if (!prefsStore.hasMigratedAnanyaToVisharadPoorna()) {
-                val ananya = dao.getStudentById("stu_ananya")
-                if (ananya != null) {
-                    dao.upsertStudent(
-                        ananya.copy(
-                            groupName = "Visharad Poorna Batch",
-                            approvedLevelOrder = 7,
-                            requestedLevelOrder = null,
-                            levelRequestStatus = "NONE",
-                            teacherNote = "Preparing Visharad Poorna concert repertoire and full ABGMV syllabus revision."
-                        )
-                    )
+            if (!prefsStore.hasMigratedKhopadeRosterV1()) {
+                dao.deleteStudentsByIds(listOf("stu_ananya", "stu_aarav", "stu_meera"))
+                dao.deleteHomeworkByIds(listOf("hw_1", "hw_2", "hw_3", "hw_4"))
+                dao.deleteRiyaazLogsByIds(listOf("log_1", "log_2", "log_3"))
+                dao.deleteAssessmentsByIds(listOf("asmt_3"))
+                dao.deleteRoutineById("rt_stu_5")
+                dao.deleteRoutineById("rt_grp_2")
+                NaadSeedData.students.forEach { stu ->
+                    if (dao.getStudentById(stu.id) == null) {
+                        dao.upsertStudent(stu)
+                    }
                 }
-                prefsStore.markMigratedAnanyaToVisharadPoorna()
+                val currentPrefs = prefsStore.preferences.first()
+                if (currentPrefs.activeStudentId in setOf("stu_ananya", "stu_aarav", "stu_meera")) {
+                    prefsStore.setActiveStudentId("stu_shilpa")
+                }
+                if (currentPrefs.activeParentChildId in setOf("stu_ananya", "stu_aarav", "stu_meera", "stu_shilpa")) {
+                    prefsStore.setActiveParentChildId("stu_aarna")
+                }
+                prefsStore.markMigratedKhopadeRosterV1()
+            }
+            // Remove legacy dummy public submission records and studio placeholder parent name
+            dao.deletePublicSubmissionsByIds(listOf("pub_1", "pub_2"))
+            val shilpaRow = dao.getStudentById("stu_shilpa")
+            if (shilpaRow != null && shilpaRow.parentName == "Naadaguru Studio") {
+                dao.upsertStudent(shilpaRow.copy(parentName = ""))
+            }
+            val latestPrefs = prefsStore.preferences.first()
+            if (latestPrefs.activeParentChildId == "stu_shilpa") {
+                prefsStore.setActiveParentChildId("stu_aarna")
+            }
+            // Ensure preloaded practice plans exist for all 7 levels without overwriting teacher customizations
+            val existingRoutineIds = dao.observeAllRoutines().first().map { it.id }.toSet()
+            val missingPreloadedRoutines = NaadSeedData.routines.filter { it.id !in existingRoutineIds }
+            if (missingPreloadedRoutines.isNotEmpty()) {
+                dao.insertRoutines(missingPreloadedRoutines)
             }
             // Privacy cleanup: never retain official ABGMV exam records locally
             dao.deleteOfficialAbgmvAssessments()
@@ -177,29 +198,53 @@ class NaadRepository(
 
     suspend fun applyCloudProfileToLocal(
         profile: UserCloudProfile,
-        forceFullAccess: Boolean = false
+        forceFullAccess: Boolean = false,
+        email: String = ""
     ) {
-        val studentEntityId = "user_${profile.userId}"
-        val existing = dao.getStudentById(studentEntityId)
-        val effectiveLevelOrder = profile.approvedLevelOrder.coerceIn(1, 7)
-        val initials = computeInitials(profile.displayName)
-        val updatedStudent = existing?.copy(
-            name = profile.displayName,
-            approvedLevelOrder = effectiveLevelOrder,
-            avatarInitials = initials
-        ) ?: StudentProfileEntity(
-            id = studentEntityId,
-            name = profile.displayName,
-            groupName = batchLabelForLevel(effectiveLevelOrder),
-            approvedLevelOrder = effectiveLevelOrder,
-            requestedLevelOrder = null,
-            levelRequestStatus = "NONE",
-            parentName = "Naad Family Account",
-            avatarInitials = initials,
-            teacherNote = "Registered Naad learner profile."
-        )
-        dao.upsertStudent(updatedStudent)
-        prefsStore.setActiveStudentId(studentEntityId)
+        val normalizedEmail = email.trim().lowercase()
+        val userStudentId = "user_${profile.userId}"
+        if (isGuruAdminEmail(normalizedEmail)) {
+            // Naad Guru holds only TEACHER/ADMIN profiles — never add them as a student row.
+            dao.deleteStudentsByIds(listOf(userStudentId))
+        } else {
+            val emailMatch = normalizedEmail.takeIf { it.isNotBlank() }?.let { dao.getStudentByEmail(it) }
+            val existing = emailMatch ?: dao.getStudentById(userStudentId)
+            val effectiveLevelOrder = if (emailMatch != null) {
+                emailMatch.approvedLevelOrder.coerceIn(1, 7)
+            } else {
+                profile.approvedLevelOrder.coerceIn(1, 7)
+            }
+            val resolvedName = profile.displayName.ifBlank { existing?.name.orEmpty() }
+            val initials = computeInitials(resolvedName)
+            val updatedStudent = existing?.copy(
+                name = resolvedName,
+                approvedLevelOrder = effectiveLevelOrder,
+                avatarInitials = initials,
+                groupName = ""
+            ) ?: StudentProfileEntity(
+                id = userStudentId,
+                name = resolvedName,
+                groupName = "",
+                approvedLevelOrder = effectiveLevelOrder,
+                requestedLevelOrder = null,
+                levelRequestStatus = "NONE",
+                parentName = "",
+                avatarInitials = initials,
+                teacherNote = "Registered Naad learner profile.",
+                email = normalizedEmail
+            )
+            dao.upsertStudent(updatedStudent)
+            if (emailMatch != null && emailMatch.id != userStudentId) {
+                dao.deleteStudentsByIds(listOf(userStudentId))
+            }
+            prefsStore.setActiveStudentId(updatedStudent.id)
+            if (normalizedEmail == SHILPA_EMAIL) {
+                val currentParentChild = prefsStore.preferences.first().activeParentChildId
+                if (currentParentChild !in setOf("stu_aarna", "stu_saanvi")) {
+                    prefsStore.setActiveParentChildId("stu_aarna")
+                }
+            }
+        }
         prefsStore.setDisplayName(profile.displayName)
         prefsStore.setRegisteredRole(profile.activeRole)
         prefsStore.setActiveRole(profile.activeRole)
@@ -209,14 +254,20 @@ class NaadRepository(
         prefsStore.setSaTonic(profile.saTonic)
     }
 
-    suspend fun updateLocalDisplayName(displayName: String, userId: String?) {
+    suspend fun updateLocalDisplayName(
+        displayName: String,
+        userId: String?,
+        email: String = ""
+    ) {
         val cleanName = displayName.trim().take(80).ifBlank { return }
         prefsStore.setDisplayName(cleanName)
+        if (isGuruAdminEmail(email)) return
         val activeId = prefsStore.preferences.first().activeStudentId
+        val emailMatch = email.trim().takeIf { it.isNotBlank() }?.let { dao.getStudentByEmail(it) }
         val candidateIds = listOfNotNull(
+            emailMatch?.id,
             activeId.takeIf { it.isNotBlank() },
-            userId?.takeIf { it.isNotBlank() }?.let { "user_$it" },
-            "stu_ananya"
+            userId?.takeIf { it.isNotBlank() }?.let { "user_$it" }
         ).distinct()
         val updated = candidateIds.mapNotNull { id -> dao.getStudentById(id) }
         val initials = computeInitials(cleanName)
@@ -234,15 +285,69 @@ class NaadRepository(
         val cleanLevel = levelOrder.coerceIn(1, 7)
         val targetId = if (!userId.isNullOrBlank()) "user_$userId" else null
         val existing = (targetId?.let { dao.getStudentById(it) })
-            ?: dao.getStudentById("stu_ananya")
+            ?: dao.getStudentById("stu_shilpa")
         if (existing != null) {
             dao.upsertStudent(
                 existing.copy(
                     approvedLevelOrder = cleanLevel,
-                    groupName = batchLabelForLevel(cleanLevel)
+                    groupName = ""
                 )
             )
         }
+    }
+
+    suspend fun linkStudentToTeacher(
+        studentId: String?,
+        studentName: String,
+        studentEmail: String,
+        teacherEmail: String,
+        teacherName: String,
+        suggestedLevelOrder: Int? = null
+    ): StudentProfileEntity {
+        val cleanTeacherEmail = teacherEmail.trim().lowercase()
+        val cleanTeacherName = teacherName.trim()
+        val cleanStudentEmail = studentEmail.trim()
+        val cleanStudentName = studentName.trim().ifBlank {
+            cleanStudentEmail.substringBefore("@").ifBlank { "Naad Student" }
+        }
+        val existing = studentId?.takeIf { it.isNotBlank() }?.let { dao.getStudentById(it) }
+            ?: cleanStudentEmail.takeIf { it.isNotBlank() }?.let { dao.getStudentByEmail(it) }
+        val resolvedLevel = suggestedLevelOrder?.coerceIn(1, 7)
+            ?: existing?.approvedLevelOrder
+            ?: 1
+        val guruLabel = if (cleanTeacherName.isNotBlank() && !cleanTeacherName.equals(cleanTeacherEmail, ignoreCase = true)) {
+            "$cleanTeacherName ($cleanTeacherEmail)"
+        } else {
+            cleanTeacherEmail
+        }
+        val updated = existing?.copy(
+            name = cleanStudentName.ifBlank { existing.name },
+            email = cleanStudentEmail.ifBlank { existing.email },
+            teacherEmail = cleanTeacherEmail,
+            groupName = "",
+            approvedLevelOrder = resolvedLevel,
+            avatarInitials = computeInitials(cleanStudentName.ifBlank { existing.name }),
+            teacherNote = if (existing.teacherNote.isBlank() || existing.teacherNote.startsWith("Registered") || existing.teacherNote.startsWith("Joined")) {
+                "Joined via QR invite ($guruLabel)."
+            } else {
+                existing.teacherNote
+            }
+        ) ?: StudentProfileEntity(
+            id = studentId?.takeIf { it.isNotBlank() } ?: "stu_${System.currentTimeMillis()}",
+            name = cleanStudentName,
+            groupName = "",
+            approvedLevelOrder = resolvedLevel,
+            requestedLevelOrder = null,
+            levelRequestStatus = "NONE",
+            parentName = "Naad Student",
+            avatarInitials = computeInitials(cleanStudentName),
+            teacherNote = "Joined via QR invite ($guruLabel).",
+            email = cleanStudentEmail,
+            teacherEmail = cleanTeacherEmail
+        )
+        dao.upsertStudent(updated)
+        prefsStore.setActiveStudentId(updated.id)
+        return updated
     }
 
     private fun computeInitials(displayName: String): String =
@@ -252,12 +357,6 @@ class NaadRepository(
             .take(2)
             .joinToString("") { it.first().uppercaseChar().toString() }
             .ifBlank { "NS" }
-
-    private fun batchLabelForLevel(levelOrder: Int): String = when (levelOrder) {
-        1, 2 -> "Prarambhik & Praveshika Batch"
-        3, 4 -> "Madhyama Batch"
-        else -> "Visharad Batch"
-    }
 
     suspend fun updateStudentNote(itemId: String, note: String) {
         dao.updateStudentNote(itemId, note)
@@ -299,8 +398,44 @@ class NaadRepository(
         )
     }
 
+    suspend fun markHomeworkSubmittedExternally(
+        hw: HomeworkEntity,
+        channel: String,
+        note: String
+    ) {
+        if (hw.status == "REVIEWED") return
+        val cleanChannel = channel.trim().ifBlank { "WhatsApp" }
+        val cleanNote = note.trim().ifBlank { "Submitted via $cleanChannel (marked by Guru)" }
+        dao.upsertHomework(
+            hw.copy(
+                status = "SUBMITTED",
+                submittedRecordingTitle = hw.submittedRecordingTitle ?: "Submitted via $cleanChannel",
+                studentNote = cleanNote
+            )
+        )
+    }
+
+    suspend fun attachDriveHomeworkSubmission(
+        hw: HomeworkEntity,
+        localFilePath: String?,
+        fileTitle: String,
+        note: String
+    ) {
+        if (hw.status == "REVIEWED") return
+        val cleanTitle = fileTitle.trim().ifBlank { "Google Drive Submission" }
+        val cleanNote = note.trim().ifBlank { "Synced from Google Drive: $cleanTitle" }
+        dao.upsertHomework(
+            hw.copy(
+                status = "SUBMITTED",
+                submittedRecordingPath = localFilePath?.takeIf { it.isNotBlank() } ?: hw.submittedRecordingPath,
+                submittedRecordingTitle = cleanTitle,
+                studentNote = cleanNote
+            )
+        )
+    }
+
     suspend fun markHomeworkReviewed(hw: HomeworkEntity, feedback: String) {
-        if (hw.status != "SUBMITTED") return
+        if (hw.status != "SUBMITTED" && hw.status != "REVIEWED") return
         dao.upsertHomework(hw.copy(status = "REVIEWED", teacherFeedback = feedback))
     }
 
@@ -339,6 +474,19 @@ class NaadRepository(
 
     suspend fun updateStudentTeacherNote(student: StudentProfileEntity, note: String) {
         dao.upsertStudent(student.copy(teacherNote = note))
+    }
+
+    suspend fun updateStudentDriveFolder(
+        student: StudentProfileEntity,
+        folderId: String,
+        folderName: String
+    ) {
+        dao.upsertStudent(
+            student.copy(
+                driveFolderId = folderId.trim(),
+                driveFolderName = folderName.trim()
+            )
+        )
     }
 
     suspend fun addAssessment(assessment: AssessmentEntity) {

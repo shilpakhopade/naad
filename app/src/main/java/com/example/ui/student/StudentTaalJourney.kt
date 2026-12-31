@@ -174,7 +174,7 @@ fun StudentTaalJourney(
             AbgmvLevelEntity(lvl, "L$lvl", "Level $lvl", "स्तर $lvl", "स्तर $lvl", "", "", "")
         }
     }
-    val selectedLevel = selectedLevelFilter
+    val selectedLevel = if (isGuest) 1 else selectedLevelFilter
     var showLevelSheet by remember { mutableStateOf(false) }
     var expandedTaalIds by remember { mutableStateOf(setOf<String>()) }
 
@@ -229,17 +229,18 @@ fun StudentTaalJourney(
                         )
                     }
 
+                    val isFiltered = !isGuest && selectedLevel != null
                     Surface(
+                        onClick = { showLevelSheet = true },
+                        enabled = !isGuest,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .clickable { showLevelSheet = true }
                             .testTag("taal_level_picker_button"),
                         shape = RoundedCornerShape(50),
-                        color = if (selectedLevel != null) MaterialTheme.colorScheme.primaryContainer else ext.tint,
+                        color = if (isFiltered) MaterialTheme.colorScheme.primaryContainer else ext.tint,
                         border = BorderStroke(
                             width = 1.dp,
-                            color = if (selectedLevel != null) MaterialTheme.colorScheme.primary else ext.hairline
+                            color = if (isFiltered) MaterialTheme.colorScheme.primary else ext.hairline
                         )
                     ) {
                         Row(
@@ -251,15 +252,23 @@ fun StudentTaalJourney(
                                 text = pickerLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Medium,
-                                color = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.ink,
+                                color = when {
+                                    isGuest -> ext.secondaryInk
+                                    isFiltered -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> ext.ink
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Icon(
-                                imageVector = Icons.Filled.KeyboardArrowDown,
-                                contentDescription = if (isMr) "स्तर निवडा" else "Choose level",
-                                tint = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
-                                modifier = Modifier.size(18.dp)
+                                imageVector = if (isGuest) Icons.Filled.Lock else Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (isGuest) {
+                                    if (isMr) "कुलूपबंद" else "Locked"
+                                } else {
+                                    if (isMr) "स्तर निवडा" else "Choose level"
+                                },
+                                tint = if (isFiltered) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
+                                modifier = Modifier.size(if (isGuest) 14.dp else 18.dp)
                             )
                         }
                     }
@@ -366,7 +375,7 @@ fun StudentTaalJourney(
         }
     }
 
-    if (showLevelSheet) {
+    if (showLevelSheet && !isGuest) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showLevelSheet = false },
@@ -381,7 +390,7 @@ fun StudentTaalJourney(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = if (isMr) "स्तर निवडा" else "Filter by Level",
+                    text = if (isMr) "स्तर" else "Level",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = ext.ink,

@@ -33,14 +33,33 @@ class NaadAppStateTest {
         assertEquals(setOf(raag.id, verifiedBandish.id), visibleIds)
     }
 
+    @Test
+    fun teacherLibraryCatalogIncludesAllLevelsWhenActiveStudentIsLevel1() {
+        val l1 = curriculumItem(id = "raag_l1", subType = "RAAG_COMPLETE", sourceId = "L1", sharingTier = "OFFICIAL", levelOrder = 1)
+        val l3 = curriculumItem(id = "raag_l3", subType = "RAAG_COMPLETE", sourceId = "L3", sharingTier = "OFFICIAL", levelOrder = 3)
+        val l7 = curriculumItem(id = "raag_l7", subType = "RAAG_COMPLETE", sourceId = "L7", sharingTier = "PUBLIC_APPROVED", levelOrder = 7)
+        val pending = curriculumItem(id = "raag_pending", subType = "RAAG_COMPLETE", sourceId = "L2", sharingTier = "TO_BE_VERIFIED", levelOrder = 2)
+
+        val state = NaadAppState(
+            allCurriculum = listOf(l1, l3, l7, pending)
+        )
+
+        assertEquals(setOf("raag_l1"), state.studentApprovedCurriculum.map { it.id }.toSet())
+        assertEquals(setOf("raag_l1", "raag_l3", "raag_l7"), state.teacherLibraryCatalog.map { it.id }.toSet())
+        assertEquals(1, state.teacherLibraryCatalog.count { it.levelOrder <= 1 })
+        assertEquals(2, state.teacherLibraryCatalog.count { it.levelOrder <= 3 })
+        assertEquals(3, state.teacherLibraryCatalog.count { it.levelOrder <= 7 })
+    }
+
     private fun curriculumItem(
         id: String,
         subType: String,
         sourceId: String,
-        sharingTier: String
+        sharingTier: String,
+        levelOrder: Int = 1
     ) = CurriculumItemEntity(
         id = id,
-        levelOrder = 1,
+        levelOrder = levelOrder,
         pillar = "RAAG",
         subType = subType,
         raagOrTopic = "Raag Bhimpalasi",

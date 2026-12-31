@@ -49,7 +49,8 @@ data class CurriculumItemEntity(
     val contentStatus: String = "ACTIVE", // ACTIVE, HIDDEN, DELETED
     val updatedAtMs: Long = 0L,
     val compositionsJson: String = "",
-    val translationsJson: String = ""
+    val translationsJson: String = "",
+    val photoUri: String = ""
 )
 
 @Entity(tableName = "student_profiles")
@@ -62,7 +63,11 @@ data class StudentProfileEntity(
     val levelRequestStatus: String, // NONE, PENDING, APPROVED, DECLINED
     val parentName: String,
     val avatarInitials: String,
-    val teacherNote: String
+    val teacherNote: String,
+    val email: String = "",
+    val teacherEmail: String = "naadaguru@gmail.com",
+    val driveFolderId: String = "",
+    val driveFolderName: String = ""
 )
 
 @Entity(tableName = "riyaaz_routines")
@@ -155,7 +160,8 @@ data class AudioRecordingEntity(
     val compositionType: String = "", // Bada Khayal, Chhota Khayal, Tarana, Dhrupad, etc.
     val visibility: String = "PRIVATE", // PUBLIC, RESTRICTED, PRIVATE
     val ownerRole: String = "STUDENT", // TEACHER, STUDENT, PARENT, ADMIN
-    val ownerId: String = ""
+    val ownerId: String = "",
+    val photoUri: String = ""
 )
 
 @Entity(tableName = "role_drafts")

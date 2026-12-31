@@ -5,7 +5,7 @@ package com.example.ui.student
  * Bhupali, Durga, Kafi, Bhimpalasi, Bageshri, Desh, and Khamaj.
  *
  * Every fact aligns directly with NaadSyllabusPrarambhikRaags.kt:
- * - Bhupali: Kalyan | Ga / Dha | Audav–Audav (Ma, Ni omitted) | Evening 1st Prahar | All Shuddha
+ * - Bhupali: Bilawal | Ga / Dha | Audav–Audav (Ma, Ni omitted) | Evening 1st Prahar | All Shuddha
  * - Durga: Bilawal | Ma / Sa | Audav–Audav (Ga, Ni omitted) | Night 2nd Prahar | All Shuddha
  * - Kafi: Kafi | Pa / Sa | Sampoorna–Sampoorna | Night 2nd Prahar | Komal Ga, Komal Ni
  * - Bhimpalasi: Kafi | Ma / Sa | Audav–Sampoorna (Re, Dha omitted in Aroh) | Afternoon 3rd Prahar | Komal Ga, Komal Ni
@@ -59,9 +59,9 @@ object PrarambhikRaagQuizzes {
                 promptMr = "राग भूपाली (भूप) कोणत्या थाटातला आहे?",
                 optionsEn = listOf("Bilawal", "Kalyan", "Khamaj", "Kafi"),
                 optionsMr = listOf("बिलावल", "कल्याण", "खमाज", "काफी"),
-                correctIndex = 1,
-                explanationEn = "Raag Bhupali belongs to Kalyan Thaat, even though Teevra Ma is omitted along with Ni.",
-                explanationMr = "राग भूपाली कल्याण थाटाचा आहे; यात म व नि दोन्ही स्वर वर्ज्य असतात."
+                correctIndex = 0,
+                explanationEn = "Raag Bhupali belongs to Bilawal Thaat and uses only Shuddha swaras (Ma and Ni omitted).",
+                explanationMr = "राग भूपाली बिलावल थाटाचा असून त्यात सर्व शुद्ध स्वर (म व नि वर्ज्य) लागतात."
             ),
             q(
                 id = "pr_th_2",

@@ -21,10 +21,10 @@ internal object NaadSyllabusTheory {
             titleHi = "बिलावल थाट — सभी शुद्ध स्वर",
             titleMr = "बिलावल थाट — सर्व शुद्ध स्वर",
             bodyEn = "Scale: Sa Re Ga Ma Pa Dha Ni Sa'\nSwaras: All 7 Shuddha (Natural) swaras — the baseline scale corresponding to Western Ionian/Major.\nPrahar: Morning (Pratham/Dwitiya Prahar).\nKey Raags: Alhaiyya Bilawal, Bhupali, Durga, Deskar, Hameer (mixed), Pahadi.",
-            bodyHi = "स्वर: सा रे ग म प ध नि सां\nसभी सात शुद्ध स्वर। समय: प्रातः काल।\nप्रमुख राग: अलहैया बिलावल, दुर्गा, देशकार, हमीर (मिश्र)।",
-            bodyMr = "स्वर: सा रे ग म प ध नि सां\nसर्व सात शुद्ध स्वर. समय: सकाळ.\nप्रमुख राग: अलहैया बिलावल, दुर्गा, देशकार, हमीर.",
+            bodyHi = "स्वर: सा रे ग म प ध नि सां\nसभी सात शुद्ध स्वर। समय: प्रातः काल।\nप्रमुख राग: अलहैया बिलावल, भूपाली, दुर्गा, देशकार, हमीर (मिश्र)।",
+            bodyMr = "स्वर: सा रे ग म प ध नि सां\nसर्व सात शुद्ध स्वर. समय: सकाळ.\nप्रमुख राग: अलहैया बिलावल, भूपाली, दुर्गा, देशकार, हमीर.",
             sharingTier = "OFFICIAL",
-            contentVersion = 1
+            contentVersion = 2
         ),
         CurriculumItemEntity(
             id = "thaat_kalyan_l2",

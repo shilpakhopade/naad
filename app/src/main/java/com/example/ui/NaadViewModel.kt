@@ -8,6 +8,11 @@ import com.example.audio.PlaybackState
 import com.example.audio.RecordingState
 import com.example.audio.SwaraToken
 import com.example.audio.TaalMatra
+import com.example.auth.NAAD_GURU_DISPLAY_NAME
+import com.example.auth.NAAD_GURU_EMAIL
+import com.example.auth.allowedRolesForEmail
+import com.example.auth.defaultDisplayNameForEmail
+import com.example.auth.defaultRoleForEmail
 import com.example.auth.isVerifiedNaadAdmin
 import com.example.data.NaadRepository
 import com.example.data.ai.GroundedQuizQuestion
@@ -40,6 +45,15 @@ import com.example.model.QuizCategory
 import com.example.model.QuizDifficulty
 import com.example.model.SaTonic
 import com.example.model.UserRole
+import com.example.ui.components.StudentInviteData
+import com.example.ui.components.parseStudentInvitePayload
+import com.example.ui.student.BandishComposition
+import com.example.ui.student.BandishJsonCodec
+import com.example.ui.student.PreloadedQuizCategory
+import com.example.ui.student.PreloadedQuizDifficulty
+import com.example.ui.student.PreloadedQuizQuestion
+import com.example.ui.student.TeacherQuizJsonCodec
+import com.example.ui.student.TeacherQuizPayload
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
@@ -131,27 +145,34 @@ data class NaadAppState(
     val studentActiveLevels: List<AbgmvLevelEntity>
         get() = levels.filter { it.levelOrder <= STUDENT_MAX_ACTIVE_LEVEL_ORDER }
 
+    private fun isApprovedLibraryItem(item: CurriculumItemEntity): Boolean =
+        item.contentStatus == "ACTIVE" &&
+            if (item.pillar == "RAAG") {
+                item.sharingTier == "OFFICIAL" ||
+                    item.sharingTier == "GROUP" ||
+                    item.sharingTier == "PUBLIC_APPROVED" ||
+                    (item.subType == "RAAG_COMPLETE" && allCurriculum.any { composition ->
+                        composition.subType == "BANDISH" &&
+                            composition.contentStatus == "ACTIVE" &&
+                            (composition.sharingTier == "PUBLIC_APPROVED" || composition.sharingTier == "GROUP") &&
+                            composition.sourceId.startsWith("${item.id}:")
+                    })
+            } else {
+                item.sharingTier == "OFFICIAL" || item.sharingTier == "GROUP" || item.sharingTier == "PUBLIC_APPROVED"
+            }
+
     val studentApprovedCurriculum: List<CurriculumItemEntity>
         get() {
             val studentMaxLvl = currentStudent?.approvedLevelOrder ?: if (isFullAccessAdmin) 7 else 1
             val maxLvl = minOf(studentMaxLvl, STUDENT_MAX_ACTIVE_LEVEL_ORDER)
             return allCurriculum.filter {
-                it.levelOrder <= maxLvl &&
-                    it.contentStatus == "ACTIVE" &&
-                    if (it.pillar == "RAAG") {
-                        it.sharingTier == "OFFICIAL" ||
-                            it.sharingTier == "GROUP" ||
-                            it.sharingTier == "PUBLIC_APPROVED" ||
-                            (it.subType == "RAAG_COMPLETE" && allCurriculum.any { composition ->
-                                composition.subType == "BANDISH" &&
-                                    composition.contentStatus == "ACTIVE" &&
-                                    composition.sharingTier == "PUBLIC_APPROVED" &&
-                                    composition.sourceId.startsWith("${it.id}:")
-                            })
-                    } else {
-                        it.sharingTier == "OFFICIAL" || it.sharingTier == "GROUP" || it.sharingTier == "PUBLIC_APPROVED"
-                    }
+                it.levelOrder <= maxLvl && isApprovedLibraryItem(it)
             }
+        }
+
+    val teacherLibraryCatalog: List<CurriculumItemEntity>
+        get() = allCurriculum.filter {
+            it.levelOrder <= STUDENT_MAX_ACTIVE_LEVEL_ORDER && isApprovedLibraryItem(it)
         }
 
     val guestPreviewCatalog: List<CurriculumItemEntity>
@@ -251,6 +272,9 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
+    private val _pendingInvite = MutableStateFlow<StudentInviteData?>(null)
+    val pendingInvite: StateFlow<StudentInviteData?> = _pendingInvite.asStateFlow()
+
     val appState: StateFlow<NaadAppState> = combine(
         repository.preferences,
         repository.levels,
@@ -322,15 +346,15 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
                 uid = "dev_emulator_test",
                 profile = UserCloudProfile(
                     userId = "dev_emulator_test",
-                    displayName = "Ananya",
-                    activeRole = UserRole.STUDENT,
+                    displayName = NAAD_GURU_DISPLAY_NAME,
+                    activeRole = UserRole.TEACHER,
                     theme = NaadThemePalette.ROYAL_PURPLE_GOLD,
                     language = NaadLanguage.EN,
                     showRoman = false,
                     saTonic = SaTonic.G_SHARP,
                     approvedLevelOrder = 7
                 ),
-                email = "naadaguru@gmail.com",
+                email = NAAD_GURU_EMAIL,
                 isVerifiedAdmin = true
             )
         } else {
@@ -351,24 +375,49 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
             val res = repository.fetchCloudUserProfile(user.uid)
             res.fold(
                 onSuccess = { profile ->
+                    val email = user.email.orEmpty()
+                    val isAdminUser = user.isVerifiedNaadAdmin()
                     if (profile == null) {
                         _authSessionState.value = AuthSessionState.NeedsOnboarding(
                             uid = user.uid,
-                            suggestedName = user.displayName.orEmpty(),
-                            email = user.email.orEmpty(),
-                            isVerifiedAdmin = user.isVerifiedNaadAdmin()
-                        )
-                    } else {
-                        val isAdminUser = user.isVerifiedNaadAdmin()
-                        _isFullAccessAdmin.value = isAdminUser
-                        repository.applyCloudProfileToLocal(profile, forceFullAccess = isAdminUser)
-                        _authSessionState.value = AuthSessionState.Ready(
-                            uid = user.uid,
-                            profile = profile,
-                            email = user.email.orEmpty(),
+                            suggestedName = defaultDisplayNameForEmail(email, user.displayName.orEmpty()),
+                            email = email,
                             isVerifiedAdmin = isAdminUser
                         )
-                        startSharedCurriculumSync(user.email ?: profile.displayName)
+                    } else {
+                        val normalizedName = defaultDisplayNameForEmail(email, profile.displayName)
+                        val normalizedRole = defaultRoleForEmail(email, profile.activeRole, isAdminUser)
+                        val normalizedProfile = profile.copy(
+                            displayName = normalizedName,
+                            activeRole = normalizedRole
+                        )
+                        _isFullAccessAdmin.value = isAdminUser
+                        repository.applyCloudProfileToLocal(
+                            profile = normalizedProfile,
+                            forceFullAccess = isAdminUser,
+                            email = email
+                        )
+                        if (normalizedName != profile.displayName || normalizedRole != profile.activeRole) {
+                            repository.createOrUpdateCloudUserProfile(
+                                displayName = normalizedName,
+                                role = normalizedRole,
+                                approvedLevelOrder = normalizedProfile.approvedLevelOrder,
+                                prefs = appState.value.prefs.copy(
+                                    activeRole = normalizedRole,
+                                    themePalette = normalizedProfile.theme,
+                                    language = normalizedProfile.language,
+                                    showRomanTransliteration = normalizedProfile.showRoman,
+                                    saTonic = normalizedProfile.saTonic
+                                )
+                            )
+                        }
+                        _authSessionState.value = AuthSessionState.Ready(
+                            uid = user.uid,
+                            profile = normalizedProfile,
+                            email = email,
+                            isVerifiedAdmin = isAdminUser
+                        )
+                        startSharedCurriculumSync(email.ifBlank { normalizedProfile.displayName })
                     }
                 },
                 onFailure = { err ->
@@ -394,14 +443,13 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         displayName: String,
         role: UserRole,
         approvedLevelOrder: Int,
-        language: NaadLanguage
+        language: NaadLanguage,
+        invitedTeacherEmail: String? = null,
+        invitedTeacherName: String? = null
     ) {
         val current = _authSessionState.value as? AuthSessionState.NeedsOnboarding ?: return
-        val safeRole = if (role == UserRole.ADMIN && !current.isVerifiedAdmin) {
-            UserRole.STUDENT
-        } else {
-            role
-        }
+        val safeRole = defaultRoleForEmail(current.email, role, current.isVerifiedAdmin)
+        val safeDisplayName = defaultDisplayNameForEmail(current.email, displayName)
         val cleanLevel = if (current.isVerifiedAdmin) 7 else approvedLevelOrder.coerceIn(1, 7)
         _authSessionState.value = current.copy(isSubmitting = true, errorMessage = null)
         viewModelScope.launch {
@@ -409,7 +457,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
             repository.setLanguage(language)
             val basePrefs = appState.value.prefs.copy(language = language, activeRole = safeRole)
             val res = repository.createOrUpdateCloudUserProfile(
-                displayName = displayName,
+                displayName = safeDisplayName,
                 role = safeRole,
                 approvedLevelOrder = cleanLevel,
                 prefs = basePrefs
@@ -417,9 +465,24 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
             res.fold(
                 onSuccess = { profile ->
                     val isAdminUser = Firebase.auth.currentUser.isVerifiedNaadAdmin()
-                    _isFullAccessAdmin.value = isAdminUser
-                    repository.applyCloudProfileToLocal(profile, forceFullAccess = isAdminUser)
                     val email = Firebase.auth.currentUser?.email ?: current.email
+                    _isFullAccessAdmin.value = isAdminUser
+                    repository.applyCloudProfileToLocal(
+                        profile = profile,
+                        forceFullAccess = isAdminUser,
+                        email = email
+                    )
+                    if (safeRole == UserRole.STUDENT && !invitedTeacherEmail.isNullOrBlank()) {
+                        repository.linkStudentToTeacher(
+                            studentId = "user_${profile.userId}",
+                            studentName = profile.displayName,
+                            studentEmail = email,
+                            teacherEmail = invitedTeacherEmail,
+                            teacherName = invitedTeacherName.orEmpty(),
+                            suggestedLevelOrder = cleanLevel
+                        )
+                        _pendingInvite.value = null
+                    }
                     _authSessionState.value = AuthSessionState.Ready(
                         uid = profile.userId,
                         profile = profile,
@@ -435,6 +498,51 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             )
+        }
+    }
+
+    fun consumeIncomingInviteUri(uriString: String?) {
+        val parsed = uriString?.let { parseStudentInvitePayload(it) } ?: return
+        _pendingInvite.value = parsed
+    }
+
+    fun clearPendingInvite() {
+        _pendingInvite.value = null
+    }
+
+    fun joinTeacherFromInvite(invite: StudentInviteData) {
+        viewModelScope.launch {
+            seedJob?.join()
+            val ready = _authSessionState.value as? AuthSessionState.Ready
+            val currentStudent = appState.value.currentStudent
+            val studentId = currentStudent?.id ?: ready?.let { "user_${it.uid}" }
+            val studentName = currentStudent?.name?.ifBlank { null }
+                ?: ready?.profile?.displayName?.ifBlank { null }
+                ?: appState.value.prefs.displayName.ifBlank { "Naad Student" }
+            val studentEmail = ready?.email?.ifBlank { null }
+                ?: currentStudent?.email.orEmpty()
+
+            val linked = repository.linkStudentToTeacher(
+                studentId = studentId,
+                studentName = studentName,
+                studentEmail = studentEmail,
+                teacherEmail = invite.teacherEmail,
+                teacherName = invite.teacherName,
+                suggestedLevelOrder = invite.defaultLevel
+            )
+            if (ready != null) {
+                _authSessionState.value = ready.copy(
+                    profile = ready.profile.copy(approvedLevelOrder = linked.approvedLevelOrder)
+                )
+            }
+            _pendingInvite.value = null
+            val guruDisplay = invite.teacherName.ifBlank { invite.teacherEmail }
+            val isMr = appState.value.prefs.language == NaadLanguage.MR
+            _statusBanner.value = if (isMr) {
+                "$guruDisplay यांच्या वर्गात सामील झालात (स्तर ${linked.approvedLevelOrder})."
+            } else {
+                "Joined $guruDisplay (Level ${linked.approvedLevelOrder})."
+            }
         }
     }
 
@@ -544,11 +652,22 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         _statusBanner.value = null
     }
 
+    fun showStatusBanner(message: String) {
+        _statusBanner.value = message
+    }
+
     // AC-1: Multi-Role Isolation — pause active audio cleanly, preserve drafts per role
     fun switchWorkspace(newRole: UserRole) {
+        val ready = _authSessionState.value as? AuthSessionState.Ready
         val isAdminAllowed = disableAuthForTesting || Firebase.auth.currentUser.isVerifiedNaadAdmin()
-        if (newRole == UserRole.ADMIN && !isAdminAllowed) {
-            _statusBanner.value = "Admin role requires authorized admin access."
+        val email = ready?.email?.ifBlank { null } ?: Firebase.auth.currentUser?.email.orEmpty()
+        val allowedRoles = allowedRolesForEmail(email, isAdminAllowed)
+        if (newRole !in allowedRoles) {
+            _statusBanner.value = if (newRole == UserRole.ADMIN) {
+                "Admin role requires authorized admin access."
+            } else {
+                "This account does not have the ${newRole.name.lowercase().replaceFirstChar { it.uppercase() }} role."
+            }
             return
         }
         audioEngine.stopAll()
@@ -575,11 +694,12 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun updateDisplayName(newDisplayName: String) {
-        val cleanName = newDisplayName.trim().take(80)
-        if (cleanName.isBlank()) return
         val ready = _authSessionState.value as? AuthSessionState.Ready ?: return
+        val email = ready.email.ifBlank { Firebase.auth.currentUser?.email.orEmpty() }
+        val cleanName = defaultDisplayNameForEmail(email, newDisplayName.trim().take(80))
+        if (cleanName.isBlank()) return
         viewModelScope.launch {
-            repository.updateLocalDisplayName(cleanName, ready.uid)
+            repository.updateLocalDisplayName(cleanName, ready.uid, email)
             val level = appState.value.currentStudent?.approvedLevelOrder ?: ready.profile.approvedLevelOrder
             if (Firebase.auth.currentUser != null) {
                 val res = repository.createOrUpdateCloudUserProfile(
@@ -682,6 +802,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setSelectedLevelFilter(levelOrder: Int?) {
+        if (_isGuestSession.value) return
         viewModelScope.launch { repository.setSelectedLevelFilter(levelOrder) }
     }
 
@@ -725,11 +846,22 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         audioEngine.startRecording()
     }
 
-    fun stopAndSaveMicRecording(title: String, category: String, raagTag: String, onSaved: (AudioRecordingEntity) -> Unit = {}) {
+    fun stopAndSaveMicRecording(
+        title: String,
+        category: String,
+        raagTag: String,
+        compositionType: String = "",
+        visibility: String = "PRIVATE",
+        photoUri: String = "",
+        onSaved: (AudioRecordingEntity) -> Unit = {}
+    ) {
         val result = audioEngine.stopRecording()
         if (result != null) {
             val (path, durationMs) = result
-            val studentId = appState.value.currentStudent?.id ?: "stu_ananya"
+            val state = appState.value
+            val role = state.prefs.activeRole
+            val uid = (_authSessionState.value as? AuthSessionState.Ready)?.uid.orEmpty()
+            val studentId = state.currentStudent?.id ?: "stu_shilpa"
             val rec = AudioRecordingEntity(
                 id = "rec_${System.currentTimeMillis()}",
                 studentId = studentId,
@@ -738,7 +870,12 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
                 raagTag = raagTag,
                 filePath = path,
                 durationMs = durationMs,
-                createdAtMs = System.currentTimeMillis()
+                createdAtMs = System.currentTimeMillis(),
+                compositionType = compositionType.trim(),
+                visibility = visibility,
+                ownerRole = role.name,
+                ownerId = uid.ifBlank { studentId },
+                photoUri = photoUri.trim()
             )
             viewModelScope.launch {
                 repository.saveRecording(rec)
@@ -750,7 +887,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveImportedAudioRecord(title: String, category: String, raagTag: String, uriString: String, onSaved: (AudioRecordingEntity) -> Unit = {}) {
         val state = appState.value
-        val studentId = state.currentStudent?.id ?: "stu_ananya"
+        val studentId = state.currentStudent?.id ?: "stu_shilpa"
         val rec = AudioRecordingEntity(
             id = "rec_${System.currentTimeMillis()}",
             studentId = studentId,
@@ -776,6 +913,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         compositionType: String,
         visibility: String,
         uriString: String,
+        photoUri: String = "",
         onSaved: (AudioRecordingEntity) -> Unit = {}
     ) {
         val state = appState.value
@@ -788,7 +926,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         }
         val rec = AudioRecordingEntity(
             id = "rec_lib_${System.currentTimeMillis()}",
-            studentId = state.currentStudent?.id ?: "stu_ananya",
+            studentId = state.currentStudent?.id ?: "stu_shilpa",
             title = title.trim().ifBlank { "Uploaded Audio" },
             category = "COMPOSITION",
             raagTag = raagTag.trim(),
@@ -798,7 +936,8 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
             compositionType = compositionType.trim(),
             visibility = safeVisibility,
             ownerRole = role.name,
-            ownerId = ownerKey
+            ownerId = ownerKey,
+            photoUri = photoUri.trim()
         )
         viewModelScope.launch {
             repository.saveRecording(rec)
@@ -865,7 +1004,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         pauseRiyaazTimer()
         val seconds = _riyaazTimer.value.elapsedSeconds.coerceAtLeast(60)
-        val studentId = appState.value.currentStudent?.id ?: "stu_ananya"
+        val studentId = appState.value.currentStudent?.id ?: "stu_shilpa"
         val log = RiyaazLogEntity(
             id = "log_${System.currentTimeMillis()}",
             studentId = studentId,
@@ -945,7 +1084,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         selectedIndices: Map<Int, Int>
     ) {
         val score = questions.indices.count { idx -> selectedIndices[idx] == questions[idx].correctIndex }
-        val studentId = appState.value.currentStudent?.id ?: "stu_ananya"
+        val studentId = appState.value.currentStudent?.id ?: "stu_shilpa"
         viewModelScope.launch {
             repository.saveQuizAttempt(
                 studentId = studentId,
@@ -979,7 +1118,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         questionCount: Int,
         answersJson: String = ""
     ) {
-        val studentId = appState.value.currentStudent?.id ?: "stu_ananya"
+        val studentId = appState.value.currentStudent?.id ?: "stu_shilpa"
         viewModelScope.launch {
             repository.savePreloadedQuizAttempt(
                 studentId = studentId,
@@ -1004,6 +1143,18 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.updateStudentTeacherNote(student, note)
             _statusBanner.value = "Student note updated."
+        }
+    }
+
+    fun updateStudentDriveFolder(student: StudentProfileEntity, folderId: String, folderName: String) {
+        viewModelScope.launch {
+            repository.updateStudentDriveFolder(student, folderId, folderName)
+            val isMr = appState.value.prefs.language == NaadLanguage.MR
+            _statusBanner.value = if (folderId.isBlank()) {
+                if (isMr) "${student.name} साठी Drive फोल्डर काढला." else "Drive folder removed for ${student.name}."
+            } else {
+                if (isMr) "${student.name} साठी Drive फोल्डर जतन केला." else "Drive folder saved for ${student.name}."
+            }
         }
     }
 
@@ -1088,6 +1239,35 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             repository.createHomework(hw)
             _statusBanner.value = "Homework assigned."
+        }
+    }
+
+    fun markHomeworkSubmittedByTeacher(hw: HomeworkEntity, channel: String, note: String) {
+        viewModelScope.launch {
+            repository.markHomeworkSubmittedExternally(hw, channel, note)
+            val isMr = appState.value.prefs.language == NaadLanguage.MR
+            _statusBanner.value = if (isMr) {
+                "गृहपाठ '$channel' द्वारे सादर म्हणून नोंदवला."
+            } else {
+                "Homework marked Submitted ($channel)."
+            }
+        }
+    }
+
+    fun attachDriveHomeworkSubmission(
+        hw: HomeworkEntity,
+        localFilePath: String?,
+        fileTitle: String,
+        note: String
+    ) {
+        viewModelScope.launch {
+            repository.attachDriveHomeworkSubmission(hw, localFilePath, fileTitle, note)
+            val isMr = appState.value.prefs.language == NaadLanguage.MR
+            _statusBanner.value = if (isMr) {
+                "'$fileTitle' गृहपाठाशी जोडले आणि सादर म्हणून नोंदवले."
+            } else {
+                "Attached '$fileTitle' from Drive and marked Submitted."
+            }
         }
     }
 
@@ -1212,6 +1392,247 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun saveTeacherRaagCompositions(
+        raag: CurriculumItemEntity,
+        compositions: List<BandishComposition>,
+        sharingTier: String = "GROUP"
+    ) {
+        viewModelScope.launch {
+            val nowMs = System.currentTimeMillis()
+            val encodedComps = BandishJsonCodec.encode(compositions)
+            val updated = raag.copy(
+                compositionsJson = encodedComps,
+                contentVersion = raag.contentVersion + 1,
+                updatedAtMs = nowMs
+            )
+            repository.upsertCurriculumItem(updated)
+            if (sharingTier == "PUBLIC_PENDING") {
+                val authorName = (_authSessionState.value as? AuthSessionState.Ready)
+                    ?.profile?.displayName?.ifBlank { null }
+                    ?: appState.value.prefs.displayName.ifBlank { null }
+                    ?: "Naad Teacher"
+                repository.submitToPublicReview(
+                    PublicSubmissionEntity(
+                        id = "pub_raag_${nowMs}",
+                        teacherName = authorName,
+                        title = "${raag.raagOrTopic} — Compositions & Notations (${compositions.size})",
+                        pillar = "RAAG",
+                        levelOrder = raag.levelOrder,
+                        contentSummary = compositions.joinToString("\n") { "${it.formEn}: ${it.title} (${it.taal})" },
+                        sourceCitation = "${raag.id}:TEACHER-UPDATE",
+                        status = "PENDING",
+                        reviewerNote = "",
+                        createdAtMs = nowMs
+                    )
+                )
+            }
+            val isMr = appState.value.prefs.language == NaadLanguage.MR
+            _statusBanner.value = if (isMr) {
+                "${raag.raagOrTopic} साठी स्वरलिपी व रचना जतन केल्या."
+            } else {
+                "Saved notations & compositions for ${raag.raagOrTopic}."
+            }
+        }
+    }
+
+    fun saveTeacherNotationComposition(
+        targetRaag: CurriculumItemEntity?,
+        composition: BandishComposition,
+        existingRaagCompositions: List<BandishComposition>,
+        levelOrder: Int,
+        sharingTier: String,
+        photoUri: String = ""
+    ) {
+        viewModelScope.launch {
+            val nowMs = System.currentTimeMillis()
+            val safeLevel = targetRaag?.levelOrder ?: levelOrder.coerceIn(1, 7)
+            val raagName = targetRaag?.raagOrTopic?.ifBlank { targetRaag.titleEn }
+                ?: if (appState.value.prefs.language == NaadLanguage.MR) "स्वतंत्र रचना" else "Custom Composition"
+            val encodedSingle = BandishJsonCodec.encode(listOf(composition))
+            val itemId = "tcomp_$nowMs"
+            val linkedSourceId = if (targetRaag != null) "${targetRaag.id}:teacher_$nowMs" else "TEACHER-$nowMs"
+
+            // Always persist a structured BANDISH item so Teacher and Students see it cleanly
+            val savedTier = if (sharingTier == "PUBLIC_PENDING") "GROUP" else sharingTier
+            repository.upsertCurriculumItem(
+                CurriculumItemEntity(
+                    id = itemId,
+                    levelOrder = safeLevel,
+                    pillar = "RAAG",
+                    subType = "BANDISH",
+                    raagOrTopic = raagName,
+                    thaatOrGroup = targetRaag?.thaatOrGroup ?: composition.formEn,
+                    sourceId = linkedSourceId,
+                    sourceCitation = "Teacher Composition · ${composition.formEn}",
+                    titleEn = composition.title,
+                    titleHi = composition.titleMr.ifBlank { composition.title },
+                    titleMr = composition.titleMr.ifBlank { composition.title },
+                    bodyEn = "${composition.formEn} · ${composition.taal} · ${composition.laya}",
+                    bodyHi = "${composition.formMr.ifBlank { composition.formEn }} · ${composition.taal}",
+                    bodyMr = "${composition.formMr.ifBlank { composition.formEn }} · ${composition.taal}",
+                    bandishTitle = "${composition.formEn}: ${composition.title}",
+                    bandishTaal = composition.taal,
+                    bandishLyricsDevanagari = composition.lyricsDevanagari,
+                    bandishLyricsRoman = composition.lyricsRoman,
+                    sharingTier = savedTier,
+                    createdByRole = "TEACHER",
+                    contentSource = "LOCAL_TEACHER",
+                    contentVersion = 1,
+                    contentStatus = "ACTIVE",
+                    updatedAtMs = nowMs,
+                    compositionsJson = encodedSingle,
+                    photoUri = photoUri.trim()
+                )
+            )
+
+            if (sharingTier == "PUBLIC_PENDING") {
+                val authorName = (_authSessionState.value as? AuthSessionState.Ready)
+                    ?.profile?.displayName?.ifBlank { null }
+                    ?: appState.value.prefs.displayName.ifBlank { null }
+                    ?: "Naad Teacher"
+                repository.submitToPublicReview(
+                    PublicSubmissionEntity(
+                        id = "pub_comp_$nowMs",
+                        teacherName = authorName,
+                        title = "${composition.title} ($raagName)",
+                        pillar = "RAAG",
+                        levelOrder = safeLevel,
+                        contentSummary = "${composition.formEn} in ${composition.taal} (${composition.laya})\n${composition.lyricsRoman}\n${composition.lyricsDevanagari}".trim(),
+                        sourceCitation = linkedSourceId,
+                        status = "PENDING",
+                        reviewerNote = "",
+                        createdAtMs = nowMs
+                    )
+                )
+            }
+
+            // If targeting an existing Raag for Group/Students, also keep Raag's compositionsJson consistent if previously customized
+            if (targetRaag != null && targetRaag.compositionsJson.isNotBlank() && sharingTier != "ONLY_ME") {
+                val updatedList = existingRaagCompositions + composition
+                repository.upsertCurriculumItem(
+                    targetRaag.copy(
+                        compositionsJson = BandishJsonCodec.encode(updatedList),
+                        contentVersion = targetRaag.contentVersion + 1,
+                        updatedAtMs = nowMs
+                    )
+                )
+            }
+
+            val isMr = appState.value.prefs.language == NaadLanguage.MR
+            _statusBanner.value = when (sharingTier) {
+                "PUBLIC_PENDING" -> if (isMr) "रचना जतन केली व सार्वजनिक ग्रंथालयासाठी पाठवली." else "Composition saved & submitted for Public Library review."
+                "ONLY_ME" -> if (isMr) "रचना खाजगीरीत्या जतन केली." else "Composition saved privately (Only Me)."
+                else -> if (isMr) "रचना विद्यार्थ्यांसाठी प्रकाशित केली." else "Composition published for your students."
+            }
+        }
+    }
+
+    fun updateTeacherNotationItem(
+        item: CurriculumItemEntity,
+        composition: BandishComposition,
+        sharingTier: String
+    ) {
+        viewModelScope.launch {
+            val nowMs = System.currentTimeMillis()
+            val savedTier = if (sharingTier == "PUBLIC_PENDING") "GROUP" else sharingTier
+            val updated = item.copy(
+                titleEn = composition.title,
+                titleHi = composition.titleMr.ifBlank { composition.title },
+                titleMr = composition.titleMr.ifBlank { composition.title },
+                bodyEn = "${composition.formEn} · ${composition.taal} · ${composition.laya}",
+                bodyHi = "${composition.formMr.ifBlank { composition.formEn }} · ${composition.taal}",
+                bodyMr = "${composition.formMr.ifBlank { composition.formEn }} · ${composition.taal}",
+                bandishTitle = "${composition.formEn}: ${composition.title}",
+                bandishTaal = composition.taal,
+                bandishLyricsDevanagari = composition.lyricsDevanagari,
+                bandishLyricsRoman = composition.lyricsRoman,
+                sharingTier = savedTier,
+                contentVersion = item.contentVersion + 1,
+                updatedAtMs = nowMs,
+                compositionsJson = BandishJsonCodec.encode(listOf(composition)),
+                photoUri = composition.photoUri.trim()
+            )
+            repository.upsertCurriculumItem(updated)
+            val isMr = appState.value.prefs.language == NaadLanguage.MR
+            _statusBanner.value = if (isMr) "रचना अद्ययावत केली." else "Composition updated."
+        }
+    }
+
+    fun saveTeacherQuiz(
+        existingId: String?,
+        title: String,
+        category: PreloadedQuizCategory,
+        levelOrder: Int,
+        isPublic: Boolean,
+        questions: List<PreloadedQuizQuestion>
+    ) {
+        val cleanTitle = title.trim().ifBlank { return }
+        if (questions.isEmpty()) return
+        viewModelScope.launch {
+            val nowMs = System.currentTimeMillis()
+            val safeLevel = levelOrder.coerceIn(1, 7)
+            val difficulty = when {
+                safeLevel <= 2 -> PreloadedQuizDifficulty.FOUNDATION
+                safeLevel <= 4 -> PreloadedQuizDifficulty.INTERMEDIATE
+                else -> PreloadedQuizDifficulty.EXAM_READINESS
+            }
+            val encoded = TeacherQuizJsonCodec.encode(
+                TeacherQuizPayload(
+                    category = category,
+                    difficulty = difficulty,
+                    questions = questions
+                )
+            )
+            val existing = existingId?.let { id -> appState.value.allCurriculum.firstOrNull { it.id == id } }
+            val tier = if (isPublic) "PUBLIC_APPROVED" else "GROUP"
+            val item = CurriculumItemEntity(
+                id = existing?.id ?: "tquiz_$nowMs",
+                levelOrder = safeLevel,
+                pillar = "QUIZZES",
+                subType = "TEACHER_QUIZ",
+                raagOrTopic = category.id,
+                thaatOrGroup = if (isPublic) "Public" else "Restricted",
+                sourceId = existing?.sourceId ?: "TEACHER-QUIZ-$nowMs",
+                sourceCitation = "Guru Quiz",
+                titleEn = cleanTitle,
+                titleHi = cleanTitle,
+                titleMr = cleanTitle,
+                bodyEn = "${questions.size} Qs · ${category.labelEn}",
+                bodyHi = "${questions.size} Qs · ${category.labelEn}",
+                bodyMr = "${questions.size} प्रश्न · ${category.labelMr}",
+                sharingTier = tier,
+                createdByRole = "TEACHER",
+                contentSource = "LOCAL_TEACHER",
+                contentVersion = (existing?.contentVersion ?: 0) + 1,
+                contentStatus = "ACTIVE",
+                updatedAtMs = nowMs,
+                compositionsJson = encoded
+            )
+            repository.upsertCurriculumItem(item)
+            val isMr = appState.value.prefs.language == NaadLanguage.MR
+            _statusBanner.value = when {
+                isPublic && isMr -> "सार्वजनिक प्रश्नमंजुषा जतन केली."
+                isPublic -> "Saved public quiz."
+                isMr -> "विद्यार्थ्यांसाठी प्रश्नमंजुषा जतन केली."
+                else -> "Saved restricted quiz."
+            }
+        }
+    }
+
+    fun deleteTeacherQuiz(item: CurriculumItemEntity) {
+        viewModelScope.launch {
+            repository.upsertCurriculumItem(
+                item.copy(
+                    contentStatus = "DELETED",
+                    contentVersion = item.contentVersion + 1,
+                    updatedAtMs = System.currentTimeMillis()
+                )
+            )
+            val isMr = appState.value.prefs.language == NaadLanguage.MR
+            _statusBanner.value = if (isMr) "प्रश्नमंजुषा काढली." else "Quiz removed."
+        }
+    }
+
     // Curriculum Admin Actions
     fun saveAdminCurriculumItem(item: CurriculumItemEntity) {
         viewModelScope.launch {
@@ -1322,7 +1743,7 @@ class NaadViewModel(application: Application) : AndroidViewModel(application) {
     fun backUpToCloud() {
         if (_authSessionState.value is AuthSessionState.Guest || Firebase.auth.currentUser == null) return
         val s = appState.value
-        val studentId = s.currentStudent?.id ?: "stu_ananya"
+        val studentId = s.currentStudent?.id ?: "stu_shilpa"
         viewModelScope.launch {
             _cloudSyncState.value = CloudSyncState.Working
             val res = repository.backupToCloud(

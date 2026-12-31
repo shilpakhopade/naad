@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Translate
@@ -91,6 +92,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.audio.PlaybackState
+import com.example.auth.allowedRolesForEmail
 import com.example.auth.signOutGoogle
 import com.example.data.local.AbgmvLevelEntity
 import com.example.data.local.AudioRecordingEntity
@@ -1098,6 +1100,7 @@ fun NaadProfileScreen(
     onBackUpNow: () -> Unit,
     onRestoreNow: () -> Unit,
     onBeforeSignOut: suspend () -> Unit,
+    onJoinTeacherInvite: (StudentInviteData) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
@@ -1120,15 +1123,14 @@ fun NaadProfileScreen(
         onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
-    val availableRoles = remember(authSession.isVerifiedAdmin) {
-        if (authSession.isVerifiedAdmin) {
-            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT, UserRole.ADMIN)
-        } else {
-            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT)
-        }
+    val accountEmail = authSession.email.ifBlank { firebaseUser?.email.orEmpty() }
+    val availableRoles = remember(accountEmail, authSession.isVerifiedAdmin) {
+        allowedRolesForEmail(accountEmail, authSession.isVerifiedAdmin)
     }
+    val canSwitchRoles = availableRoles.size > 1
     var roleDropdownExpanded by remember { mutableStateOf(false) }
     var levelDropdownExpanded by remember { mutableStateOf(false) }
+    var showJoinGuruQrDialog by remember { mutableStateOf(false) }
     val levelList = remember(levels) { levels.ifEmpty { NaadSeedData.levels } }
     val selectedLevelOrder = student?.approvedLevelOrder ?: authSession.profile.approvedLevelOrder
     val activeLevel = remember(levelList, selectedLevelOrder) {
@@ -1253,7 +1255,7 @@ fun NaadProfileScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    // Role Dropdown (Admin excluded; only one admin account exists)
+                    // Role Dropdown (scoped to the roles assigned to this account)
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
@@ -1275,7 +1277,7 @@ fun NaadProfileScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .clickable { roleDropdownExpanded = true }
+                                    .clickable(enabled = canSwitchRoles) { roleDropdownExpanded = true }
                                     .testTag("profile_role_dropdown"),
                                 shape = RoundedCornerShape(12.dp),
                                 color = ext.tint,
@@ -1295,11 +1297,13 @@ fun NaadProfileScreen(
                                         fontWeight = FontWeight.Medium,
                                         color = ext.ink
                                     )
-                                    Icon(
-                                        imageVector = Icons.Filled.ArrowDropDown,
-                                        contentDescription = if (isMr) "भूमिका निवडा" else "Select Role",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
+                                    if (canSwitchRoles) {
+                                        Icon(
+                                            imageVector = Icons.Filled.ArrowDropDown,
+                                            contentDescription = if (isMr) "भूमिका निवडा" else "Select Role",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
                                 }
                             }
                             DropdownMenu(
@@ -1451,6 +1455,51 @@ fun NaadProfileScreen(
             }
         }
 
+        if (prefs.activeRole == UserRole.STUDENT) {
+            item {
+                ManuscriptCard {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = if (isMr) "माझे गुरु" else "My Guru",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ext.ink
+                                )
+                                Text(
+                                    text = student?.teacherEmail?.ifBlank { null }
+                                        ?: if (isMr) "अजून जोडलेले नाही" else "Not linked yet",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.secondaryInk,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = { showJoinGuruQrDialog = true },
+                                border = BorderStroke(1.dp, ext.hairline),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("profile_join_guru_qr_btn")
+                            ) {
+                                Icon(Icons.Filled.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (isMr) "QR ने जोडा" else "Join via QR")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         // 4. Google Cloud Backup & Sign Out
         item {
             ManuscriptCard {
@@ -1546,6 +1595,14 @@ fun NaadProfileScreen(
         }
 
         item { Spacer(Modifier.height(12.dp)) }
+    }
+
+    if (showJoinGuruQrDialog) {
+        JoinTeacherQrDialog(
+            isMr = isMr,
+            onDismiss = { showJoinGuruQrDialog = false },
+            onJoinInvite = { invite -> onJoinTeacherInvite(invite) }
+        )
     }
 }
 

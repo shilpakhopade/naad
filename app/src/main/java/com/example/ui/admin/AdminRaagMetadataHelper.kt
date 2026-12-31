@@ -136,6 +136,8 @@ internal object AdminRaagOptions {
         "Dhrupad" to "ध्रुपद",
         "Dhamar" to "धमार",
         "Tarana" to "तराणा",
+        "Alaap" to "आलाप",
+        "Taan" to "तान",
         "Hori / Khayal" to "होरी / ख्याल"
     )
 
@@ -342,7 +344,7 @@ internal fun buildRaagBodyMr(
     }.joinToString(" | ")
 }
 
-internal fun createBlankAvartan(taalLabel: String, startMatra: Int = 1): BhatkhandeAvartan {
+fun createBlankAvartan(taalLabel: String, startMatra: Int = 1): BhatkhandeAvartan {
     val vibhagSize = when {
         taalLabel.contains("12") -> 3
         taalLabel.contains("10") -> 5
@@ -378,7 +380,7 @@ internal fun createBlankAvartan(taalLabel: String, startMatra: Int = 1): Bhatkha
     return BhatkhandeAvartan(cells.chunked(vibhagSize))
 }
 
-internal fun createBlankComposition(
+fun createBlankComposition(
     raagId: String,
     index: Int,
     category: CompositionCategory = CompositionCategory.DHRUT_KHYAL
@@ -391,19 +393,19 @@ internal fun createBlankComposition(
         CompositionCategory.DHRUPAD -> Quad("Dhrupad", "ध्रुपद", "Vilambit", BandishLaya.VILAMBIT)
         CompositionCategory.DHAMAR -> Quad("Dhamar", "धमार", "Madhya", BandishLaya.MADHYA)
         CompositionCategory.TARANA -> Quad("Tarana", "तराणा", "Drut", BandishLaya.DRUT)
+        CompositionCategory.ALAAP -> Quad("Alaap", "आलाप", "Vilambit", BandishLaya.VILAMBIT)
+        CompositionCategory.TAAN -> Quad("Taan", "तान", "Drut", BandishLaya.DRUT)
     }
-    return BandishComposition(
-        id = "${raagId}_adm_${System.currentTimeMillis()}_$index",
-        title = "New ${category.labelEn} $index",
-        titleMr = "नवीन ${category.labelMr} $index",
-        formEn = formEn,
-        formMr = formMr,
-        taal = "Teental (16 Matras)",
-        laya = laya,
-        layaTag = layaTag,
-        startNoteEn = "Starts on Sam (×)",
-        startNoteMr = "सम (×) पासून सुरुवात",
-        sections = listOf(
+    val defaultSections = if (category == CompositionCategory.ALAAP || category == CompositionCategory.TAAN) {
+        listOf(
+            BhatkhandeSection(
+                labelEn = category.labelEn,
+                labelMr = category.labelMr,
+                avartans = listOf(createBlankAvartan("Teental (16 Matras)", startMatra = 1))
+            )
+        )
+    } else {
+        listOf(
             BhatkhandeSection(
                 labelEn = "Sthayi",
                 labelMr = "स्थायी",
@@ -415,6 +417,19 @@ internal fun createBlankComposition(
                 avartans = listOf(createBlankAvartan("Teental (16 Matras)", startMatra = 1))
             )
         )
+    }
+    return BandishComposition(
+        id = "${raagId}_adm_${System.currentTimeMillis()}_$index",
+        title = "New ${category.labelEn} $index",
+        titleMr = "नवीन ${category.labelMr} $index",
+        formEn = formEn,
+        formMr = formMr,
+        taal = "Teental (16 Matras)",
+        laya = laya,
+        layaTag = layaTag,
+        startNoteEn = if (category == CompositionCategory.ALAAP || category == CompositionCategory.TAAN) "" else "Starts on Sam (×)",
+        startNoteMr = if (category == CompositionCategory.ALAAP || category == CompositionCategory.TAAN) "" else "सम (×) पासून सुरुवात",
+        sections = defaultSections
     )
 }
 

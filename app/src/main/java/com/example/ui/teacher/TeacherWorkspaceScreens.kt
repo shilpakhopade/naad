@@ -1,16 +1,18 @@
 package com.example.ui.teacher
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -18,16 +20,23 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddCircleOutline
+import androidx.compose.material.icons.filled.AddTask
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.EditCalendar
+import androidx.compose.material.icons.filled.FolderShared
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.LibraryAdd
+import androidx.compose.material.icons.filled.LibraryMusic
+import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -61,223 +70,209 @@ import com.example.data.local.StudentProfileEntity
 import com.example.model.NaadLanguage
 import com.example.ui.NaadAppState
 import com.example.ui.components.ExpandableSectionCard
+import com.example.ui.components.InviteStudentQrDialog
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.MicRecorderControls
 import com.example.ui.components.StatusBadge
-import com.example.ui.components.naadCanvasFilterChipBorder
-import com.example.ui.components.naadCanvasFilterChipColors
 import com.example.ui.localization.NaadStrings
 import com.example.ui.theme.NaadTheme
 
 @Composable
 fun TeacherStudentsScreen(
     state: NaadAppState,
+    teacherEmail: String = "naadaguru@gmail.com",
+    teacherName: String = "Naad Guru",
     onResolveLevelRequest: (StudentProfileEntity, Boolean) -> Unit,
-    onUpdateTeacherNote: (StudentProfileEntity, String) -> Unit,
+    onSaveStudentDriveFolder: (StudentProfileEntity, String, String) -> Unit = { _, _, _ -> },
+    onShowBanner: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == NaadLanguage.MR
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedGroup by remember { mutableStateOf("ALL") }
-    var selectedStudentId by remember { mutableStateOf(state.students.firstOrNull()?.id) }
-    var drillTab by remember { mutableIntStateOf(0) }
-
-    val groups = listOf("ALL") + state.students.map { it.groupName }.distinct()
-    val filtered = state.students.filter {
-        (selectedGroup == "ALL" || it.groupName == selectedGroup) &&
-            (searchQuery.isBlank() || it.name.contains(searchQuery, ignoreCase = true))
-    }
-    val activeStudent = state.students.firstOrNull { it.id == selectedStudentId } ?: filtered.firstOrNull()
+    var showInviteQrDialog by remember { mutableStateOf(false) }
+    var editingDriveStudent by remember { mutableStateOf<StudentProfileEntity?>(null) }
 
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .widthIn(max = 900.dp),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            ManuscriptCard {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    label = { Text(if (isMr) "विद्यार्थी शोधा" else "Search assigned students") },
-                    singleLine = true
-                )
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                groups.forEach { grp ->
-                    val isSelected = selectedGroup == grp
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedGroup = grp },
-                        colors = naadCanvasFilterChipColors(),
-                        border = naadCanvasFilterChipBorder(isSelected),
-                        label = { Text(if (grp == "ALL" && isMr) "सर्व" else grp) }
-                    )
-                }
-            }
-        }
-        items(filtered, key = { it.id }) { stu ->
-            val selected = stu.id == activeStudent?.id
-            ManuscriptCard(useParchmentTint = selected) {
+            ManuscriptCard(useParchmentTint = true) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { selectedStudentId = stu.id }
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(stu.name, style = MaterialTheme.typography.titleMedium, color = ext.ink)
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                if (isMr) "${stu.groupName} · स्तर ${stu.approvedLevelOrder}" else "${stu.groupName} · Level ${stu.approvedLevelOrder}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.secondaryInk
-                            )
-                        }
-                        if (stu.levelRequestStatus == "PENDING") {
-                            StatusBadge(
-                                if (isMr) "स्तर ${stu.requestedLevelOrder} विनंती" else "Level ${stu.requestedLevelOrder} Req",
-                                ext.saffronContainer,
-                                ext.saffronToday
+                                text = if (isMr) "माझे विद्यार्थी (${state.students.size})" else "My Students (${state.students.size})",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = ext.ink
                             )
                         }
                     }
-                    if (stu.levelRequestStatus == "PENDING") {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { onResolveLevelRequest(stu, true) }) {
-                                Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (isMr) "स्तर ${stu.requestedLevelOrder} मंजूर करा" else "Approve Level ${stu.requestedLevelOrder}")
-                            }
-                            OutlinedButton(onClick = { onResolveLevelRequest(stu, false) }, border = BorderStroke(1.dp, ext.hairline)) {
-                                Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text(if (isMr) "नाकारा" else "Decline")
-                            }
-                        }
+
+                    Button(
+                        onClick = { showInviteQrDialog = true },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .testTag("students_invite_qr_btn")
+                    ) {
+                        Icon(Icons.Filled.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (isMr) "विद्यार्थ्याला QR कोड पाठवा" else "Send Invite QR Code")
                     }
                 }
             }
         }
 
-        if (activeStudent != null) {
+        if (state.students.isEmpty()) {
             item {
-                HorizontalDivider(color = ext.topBarDivider)
-                Spacer(Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val tabTitles = if (isMr) {
-                        listOf("आढावा", "रियाझ", "गृहपाठ", "मूल्यांकन")
-                    } else {
-                        listOf("Overview", "Riyaaz", "Homework", "Assessments")
-                    }
-                    tabTitles.forEachIndexed { idx, title ->
-                        val isSelected = drillTab == idx
-                        FilterChip(
-                            selected = isSelected,
-                            onClick = { drillTab = idx },
-                            colors = naadCanvasFilterChipColors(),
-                            border = naadCanvasFilterChipBorder(isSelected),
-                            label = { Text(title, maxLines = 1) }
+                ManuscriptCard {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.People,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Text(
+                            text = if (isMr) "अजून विद्यार्थी नाहीत" else "No students yet",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = ext.ink
+                        )
+                        Text(
+                            text = if (isMr) {
+                                "विद्यार्थी जोडण्यासाठी वरील QR कोड पाठवा."
+                            } else {
+                                "Tap 'Send Invite QR Code' above to invite your students."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ext.secondaryInk
                         )
                     }
                 }
             }
-
-            item {
-                when (drillTab) {
-                    0 -> {
-                        var noteDraft by remember(activeStudent.id) { mutableStateOf(activeStudent.teacherNote) }
-                        ManuscriptCard {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Text(
-                                    if (isMr) "${activeStudent.name} — आढावा" else "${activeStudent.name} — Overview",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = ext.ink
-                                )
-                                Text(
-                                    if (isMr) "पालक: ${activeStudent.parentName}" else "Parent: ${activeStudent.parentName}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = ext.secondaryInk
-                                )
-                                OutlinedTextField(
-                                    value = noteDraft,
-                                    onValueChange = { noteDraft = it },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    label = { Text(if (isMr) "शिक्षकांची खाजगी मार्गदर्शन नोंद" else "Private Teacher Guidance Note") },
-                                    minLines = 2
-                                )
-                                Button(onClick = { onUpdateTeacherNote(activeStudent, noteDraft) }) {
-                                    Text(if (isMr) "नोंद जतन करा" else "Save Teacher Note")
-                                }
-                            }
-                        }
-                    }
-                    1 -> {
-                        val logs = state.riyaazLogs.filter { it.studentId == activeStudent.id }
-                        ManuscriptCard {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    if (isMr) "नोंदवलेला सराव (${logs.size} सत्रे)" else "Logged Practice (${logs.size} sessions)",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = ext.ink
-                                )
-                                logs.forEach { l ->
+        } else {
+            items(state.students, key = { it.id }) { stu ->
+                ManuscriptCard(
+                    modifier = Modifier.testTag("teacher_student_card_${stu.id}")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                modifier = Modifier.size(44.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        if (isMr) "• ${l.dateIso}: ${l.routineTitle} — ${l.loggedSeconds / 60} मि. सराव" else "• ${l.dateIso}: ${l.routineTitle} — ${l.loggedSeconds / 60}m logged",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = ext.ink
+                                        text = stu.avatarInitials.ifBlank { stu.name.take(2).uppercase() },
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 }
                             }
-                        }
-                    }
-                    2 -> {
-                        val hws = state.homework.filter { it.studentId == activeStudent.id }
-                        ManuscriptCard {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
-                                    if (isMr) "गृहपाठ (${hws.size})" else "Homework (${hws.size})",
+                                    text = stu.name,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = ext.ink
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ext.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                hws.forEach { h ->
-                                    Text("• ${h.title} [${h.status}]", style = MaterialTheme.typography.bodySmall, color = ext.ink)
+                                if (stu.email.isNotBlank()) {
+                                    Text(
+                                        text = stu.email,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = ext.secondaryInk,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
-                        }
-                    }
-                    else -> {
-                        val asmts = state.assessments.filter { it.studentId == activeStudent.id }
-                        ManuscriptCard {
-                            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    if (isMr) "मूल्यांकन (${asmts.size})" else "Assessments (${asmts.size})",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = ext.ink
+                            val hasDrive = stu.driveFolderId.isNotBlank()
+                            IconButton(
+                                onClick = { editingDriveStudent = stu },
+                                modifier = Modifier.testTag("student_drive_folder_btn_${stu.id}")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.FolderShared,
+                                    contentDescription = if (hasDrive) {
+                                        if (isMr) "Google Drive फोल्डर बदला" else "Edit Google Drive folder"
+                                    } else {
+                                        if (isMr) "Google Drive फोल्डर जोडा" else "Link Google Drive folder"
+                                    },
+                                    tint = if (hasDrive) MaterialTheme.colorScheme.primary else ext.secondaryInk,
+                                    modifier = Modifier.size(20.dp)
                                 )
-                                asmts.forEach { a ->
-                                    Text("• ${a.title}: ${a.score}/${a.maxScore} (${a.origin})", style = MaterialTheme.typography.bodySmall, color = ext.ink)
+                            }
+                            StatusBadge(
+                                label = if (isMr) "स्तर ${stu.approvedLevelOrder}" else "Level ${stu.approvedLevelOrder}",
+                                containerColor = ext.sageContainer,
+                                contentColor = ext.sageLogged
+                            )
+                        }
+
+                        if (stu.levelRequestStatus == "PENDING") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                StatusBadge(
+                                    label = if (isMr) "स्तर ${stu.requestedLevelOrder} विनंती" else "Level ${stu.requestedLevelOrder} Req",
+                                    containerColor = ext.saffronContainer,
+                                    contentColor = ext.saffronToday
+                                )
+                                Spacer(Modifier.weight(1f))
+                                OutlinedButton(
+                                    onClick = { onResolveLevelRequest(stu, false) },
+                                    border = BorderStroke(1.dp, ext.hairline),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Filled.Close, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (isMr) "नाकारा" else "Decline")
+                                }
+                                Button(
+                                    onClick = { onResolveLevelRequest(stu, true) },
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text(if (isMr) "मंजूर" else "Approve")
                                 }
                             }
                         }
@@ -285,6 +280,29 @@ fun TeacherStudentsScreen(
                 }
             }
         }
+    }
+
+    if (showInviteQrDialog) {
+        InviteStudentQrDialog(
+            teacherEmail = teacherEmail,
+            teacherName = teacherName,
+            isMr = isMr,
+            onDismiss = { showInviteQrDialog = false },
+            onSharedResult = onShowBanner
+        )
+    }
+
+    editingDriveStudent?.let { stu ->
+        StudentDriveFolderDialog(
+            student = stu,
+            teacherEmail = teacherEmail,
+            isMr = isMr,
+            onDismiss = { editingDriveStudent = null },
+            onSave = { folderId, folderName ->
+                onSaveStudentDriveFolder(stu, folderId, folderName)
+                editingDriveStudent = null
+            }
+        )
     }
 }
 
@@ -295,6 +313,7 @@ fun TeacherRiyaazMgmtScreen(
     teacherDrafts: List<RoleDraftEntity>,
     recordingState: RecordingState,
     playbackState: PlaybackState,
+    initialEditorExpanded: Boolean = false,
     onStartMic: () -> Unit,
     onStopMicAndSave: (String, String, String, (AudioRecordingEntity) -> Unit) -> Unit,
     onAttachAudioUri: (String, String, String, String, (AudioRecordingEntity) -> Unit) -> Unit,
@@ -303,28 +322,49 @@ fun TeacherRiyaazMgmtScreen(
     onSavePlan: (String, String, Int, String, String, Int, Boolean, Boolean, String, String?, String?) -> Unit,
     onRestoreDefault: (String, String, Int) -> Unit,
     onSaveLogFeedback: (RiyaazLogEntity, String) -> Unit,
+    onShowBanner: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == NaadLanguage.MR
-    var scope by remember { mutableStateOf("STUDENT") }
-    var selectedStudent by remember { mutableStateOf(state.students.firstOrNull()?.id ?: "stu_ananya") }
-    var dayOfWeek by remember { mutableIntStateOf(5) }
-    val latestDraft = teacherDrafts.firstOrNull()
-    var title by remember(latestDraft?.roleKey) { mutableStateOf(latestDraft?.draftTitle ?: "Bhairav Komal Swara Focus") }
-    var focusSummary by remember(latestDraft?.roleKey) { mutableStateOf(latestDraft?.draftBody ?: "15m Re/Dha Andolan, 15m Ektal Bandish") }
-    var targetMins by remember { mutableStateOf("30") }
-    var tempOverride by remember { mutableStateOf(true) }
-    var teacherNote by remember { mutableStateOf("Keep breath unhurried.") }
+    var scope by remember { mutableStateOf("LEVEL") }
+    var selectedLevel by remember { mutableIntStateOf(1) }
+    var selectedStudent by remember { mutableStateOf(state.students.firstOrNull()?.id ?: "stu_shilpa") }
+    var dayOfWeek by remember { mutableIntStateOf(1) }
 
     val targetId = when (scope) {
+        "LEVEL" -> "level_$selectedLevel"
         "STUDENT" -> selectedStudent
-        "GROUP" -> state.students.firstOrNull { it.id == selectedStudent }?.groupName ?: "Praveshika Evening Batch"
         else -> "default"
     }
     val existingRoutine = state.routines.firstOrNull {
         it.scope == scope && it.targetId == targetId && it.dayOfWeek == dayOfWeek
     }
+    val latestDraft = teacherDrafts.firstOrNull()
+    var title by remember(scope, targetId, dayOfWeek, existingRoutine?.id, latestDraft?.roleKey) {
+        mutableStateOf(
+            existingRoutine?.title
+                ?: latestDraft?.draftTitle
+                ?: "L$selectedLevel · Daily Swara & Bandish Riyaaz"
+        )
+    }
+    var focusSummary by remember(scope, targetId, dayOfWeek, existingRoutine?.id, latestDraft?.roleKey) {
+        mutableStateOf(
+            existingRoutine?.focusSummary
+                ?: latestDraft?.draftBody
+                ?: "15m Kharaj/Alankar, 15m Raag Bandish"
+        )
+    }
+    var targetMins by remember(scope, targetId, dayOfWeek, existingRoutine?.id) {
+        mutableStateOf((existingRoutine?.targetMinutes ?: 30).toString())
+    }
+    var tempOverride by remember(scope, targetId, dayOfWeek, existingRoutine?.id) {
+        mutableStateOf(existingRoutine?.isTemporaryOverride ?: (scope == "STUDENT"))
+    }
+    var teacherNote by remember(scope, targetId, dayOfWeek, existingRoutine?.id) {
+        mutableStateOf(existingRoutine?.teacherNote ?: "Keep breath steady and aligned to Tanpura.")
+    }
+
     var guideAudioPath by remember(scope, targetId, dayOfWeek, existingRoutine?.guideAudioPath) {
         mutableStateOf(existingRoutine?.guideAudioPath)
     }
@@ -332,7 +372,19 @@ fun TeacherRiyaazMgmtScreen(
         mutableStateOf(existingRoutine?.guideAudioTitle)
     }
 
-    var editorExpanded by remember { mutableStateOf(false) }
+    var editorExpanded by remember(initialEditorExpanded) { mutableStateOf(initialEditorExpanded) }
+    var sharePlanTitle by remember { mutableStateOf<String?>(null) }
+    var sharePlanSubtitle by remember { mutableStateOf("") }
+    var sharePlanMediaPath by remember { mutableStateOf<String?>(null) }
+    var sharePlanMediaMime by remember { mutableStateOf("audio/*") }
+    var sharePlanMediaLabel by remember { mutableStateOf("") }
+    var sharePlanMessageBuilder by remember { mutableStateOf<((String?) -> String)?>(null) }
+
+    val weeklyPreview = remember(state.routines, scope, targetId) {
+        (1..7).map { day ->
+            day to state.routines.firstOrNull { it.scope == scope && it.targetId == targetId && it.dayOfWeek == day }
+        }
+    }
 
     LazyColumn(
         modifier = modifier
@@ -342,49 +394,104 @@ fun TeacherRiyaazMgmtScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
+            ManuscriptCard(useParchmentTint = true) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (isMr) "सराव योजना" else "Practice Plans",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = ext.ink
+                    )
+                    Text(
+                        text = if (isMr) {
+                            "सर्व ७ स्तरांसाठी योजना तयार आहेत."
+                        } else {
+                            "Weekly Riyaaz plans for Levels 1–7 and students."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ext.secondaryInk
+                    )
+
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        listOf("LEVEL", "STUDENT", "DEFAULT").forEach { s ->
+                            val scopeLabel = if (isMr) {
+                                when (s) {
+                                    "LEVEL" -> "स्तर १–७"
+                                    "STUDENT" -> "विद्यार्थी"
+                                    else -> "मूळ"
+                                }
+                            } else {
+                                when (s) {
+                                    "LEVEL" -> "Levels 1–7"
+                                    "STUDENT" -> "Student"
+                                    else -> "Default"
+                                }
+                            }
+                            FilterChip(
+                                selected = scope == s,
+                                onClick = { scope = s },
+                                label = { Text(scopeLabel) },
+                                modifier = Modifier.testTag("riyaaz_scope_${s.lowercase()}")
+                            )
+                        }
+                    }
+
+                    when (scope) {
+                        "LEVEL" -> {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                (1..7).forEach { lvl ->
+                                    FilterChip(
+                                        selected = selectedLevel == lvl,
+                                        onClick = { selectedLevel = lvl },
+                                        label = { Text(if (isMr) "स्तर $lvl" else "Level $lvl") },
+                                        modifier = Modifier.testTag("riyaaz_pick_level_$lvl")
+                                    )
+                                }
+                            }
+                        }
+                        "STUDENT" -> {
+                            Row(
+                                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                state.students.forEach { stu ->
+                                    FilterChip(
+                                        selected = selectedStudent == stu.id,
+                                        onClick = { selectedStudent = stu.id },
+                                        label = { Text(stu.name) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
             ExpandableSectionCard(
-                title = if (isMr) "रियाझ वेळापत्रक सानुकूलित करा" else "Customize Riyaaz Plan",
-                summary = if (isMr) "विद्यार्थी / गट / मूळ वेळापत्रक संपादित करण्यासाठी टॅप करा" else "Tap to edit Student / Group / Default schedule",
+                title = if (isMr) "सराव योजना संपादित / तयार करा" else "Create / Edit Practice Plan",
+                summary = if (isMr) {
+                    "निवडलेल्या पातळी किंवा विद्यार्थ्यासाठी दिवसनिहाय रियाझ संपादित करा"
+                } else {
+                    "Tap to customize day $dayOfWeek ($scope)"
+                },
                 expanded = editorExpanded,
                 onToggle = { editorExpanded = !editorExpanded },
                 leadingIcon = Icons.Filled.EditCalendar
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        if (isMr) "प्राधान्यक्रम: विद्यार्थी > गट > मूळ" else "Priority: Student > Group > Default",
+                        if (isMr) "प्राधान्यक्रम: विद्यार्थी > स्तर > मूळ" else "Priority: Student > Level > Default",
                         style = MaterialTheme.typography.titleSmall,
                         color = ext.ink
                     )
-                    Text(
-                        if (isMr) "प्रकाशित होईपर्यंत मसुदे फक्त शिक्षक कार्यक्षेत्रात राहतात." else "Hidden drafts persist only in Teacher workspace until published.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryInk
-                    )
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("STUDENT", "GROUP", "DEFAULT").forEach { s ->
-                            val scopeLabel = if (isMr) {
-                                when (s) {
-                                    "STUDENT" -> "विद्यार्थी"
-                                    "GROUP" -> "गट"
-                                    else -> "मूळ"
-                                }
-                            } else s
-                            FilterChip(selected = scope == s, onClick = { scope = s }, label = { Text(scopeLabel) })
-                        }
-                    }
-
-                    if (scope != "DEFAULT") {
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            state.students.forEach { stu ->
-                                FilterChip(
-                                    selected = selectedStudent == stu.id,
-                                    onClick = { selectedStudent = stu.id },
-                                    label = { Text(if (scope == "STUDENT") stu.name else stu.groupName) }
-                                )
-                            }
-                        }
-                    }
 
                     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         val dayLabels = if (isMr) {
@@ -431,11 +538,6 @@ fun TeacherRiyaazMgmtScreen(
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
                             color = ext.ink
-                        )
-                        Text(
-                            text = if (isMr) "विद्यार्थ्यासाठी लहान नमुना रेकॉर्ड करा किंवा ऑडिओ फाइल जोडा." else "Record a short demo or attach an audio file for the student to follow.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryInk
                         )
                         MicRecorderControls(
                             recordingState = recordingState,
@@ -562,6 +664,120 @@ fun TeacherRiyaazMgmtScreen(
             }
         }
 
+        // Preloaded 7-Day Schedule Browser for selected Scope / Level
+        item {
+            val scopeDisplayLabel = when (scope) {
+                "LEVEL" -> if (isMr) "स्तर $selectedLevel" else "Level $selectedLevel"
+                "STUDENT" -> state.students.firstOrNull { it.id == selectedStudent }?.name ?: (if (isMr) "विद्यार्थी" else "Student")
+                else -> if (isMr) "मूळ योजना" else "Default Plan"
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (scope == "LEVEL") {
+                        if (isMr) "स्तर $selectedLevel साप्ताहिक वेळापत्रक (सोम–रवि)" else "Level $selectedLevel Weekly Plan (Mon–Sun)"
+                    } else {
+                        if (isMr) "साप्ताहिक वेळापत्रक ($scopeDisplayLabel)" else "Weekly Schedule ($scopeDisplayLabel)"
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ext.onCanvas,
+                    modifier = Modifier.weight(1f)
+                )
+                WhatsAppShareIconButton(
+                    contentDescription = if (isMr) "संपूर्ण योजना WhatsApp वर पाठवा" else "Share weekly plan on WhatsApp",
+                    onClick = {
+                        sharePlanTitle = if (isMr) "$scopeDisplayLabel साप्ताहिक योजना" else "$scopeDisplayLabel Weekly Plan"
+                        sharePlanSubtitle = if (isMr) "सोम–रवि सराव" else "Mon–Sun Practice"
+                        sharePlanMediaPath = null
+                        sharePlanMediaMime = "text/plain"
+                        sharePlanMediaLabel = ""
+                        sharePlanMessageBuilder = { studentName ->
+                            buildWhatsAppWeeklyPlanMessage(
+                                scopeLabel = scopeDisplayLabel,
+                                weeklyPlan = weeklyPreview,
+                                studentName = studentName,
+                                isMr = isMr
+                            )
+                        }
+                    },
+                    modifier = Modifier.testTag("riyaaz_share_weekly_whatsapp_btn")
+                )
+            }
+        }
+        items(weeklyPreview, key = { "wk_${scope}_${targetId}_${it.first}" }) { (dayNum, routine) ->
+            val dayName = if (isMr) {
+                listOf("सोमवार", "मंगळवार", "बुधवार", "गुरुवार", "शुक्रवार", "शनिवार", "रविवार")[dayNum - 1]
+            } else {
+                listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")[dayNum - 1]
+            }
+            val scopeDisplayLabel = when (scope) {
+                "LEVEL" -> if (isMr) "स्तर $selectedLevel" else "Level $selectedLevel"
+                "STUDENT" -> state.students.firstOrNull { it.id == selectedStudent }?.name ?: (if (isMr) "विद्यार्थी" else "Student")
+                else -> if (isMr) "मूळ योजना" else "Default Plan"
+            }
+            ManuscriptCard {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            dayOfWeek = dayNum
+                            editorExpanded = true
+                        }
+                        .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            text = if (routine != null) "$dayName · ${routine.title}" else "$dayName · " + (if (isMr) "मूळ वेळापत्रक लागू" else "Inherits default plan"),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ext.ink
+                        )
+                        if (routine != null) {
+                            Text(
+                                text = routine.focusSummary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.secondaryInk,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    StatusBadge(
+                        label = "${routine?.targetMinutes ?: 30}m",
+                        containerColor = if (routine != null) ext.sageContainer else ext.tint,
+                        contentColor = if (routine != null) ext.sageLogged else ext.secondaryInk
+                    )
+                    if (routine != null) {
+                        WhatsAppShareIconButton(
+                            contentDescription = if (isMr) "WhatsApp वर पाठवा" else "Share on WhatsApp",
+                            onClick = {
+                                val audioPath = routine.guideAudioPath?.takeIf { it.isNotBlank() }
+                                sharePlanTitle = routine.title
+                                sharePlanSubtitle = "$scopeDisplayLabel · $dayName"
+                                sharePlanMediaPath = audioPath
+                                sharePlanMediaMime = audioPath?.let { inferShareMimeType(it, "audio/*") } ?: "text/plain"
+                                sharePlanMediaLabel = if (isMr) "मार्गदर्शन ऑडिओ जोडा" else "Attach Guide Audio"
+                                sharePlanMessageBuilder = { studentName ->
+                                    buildWhatsAppPracticePlanMessage(
+                                        scopeLabel = scopeDisplayLabel,
+                                        dayName = dayName,
+                                        routine = routine,
+                                        studentName = studentName,
+                                        isMr = isMr
+                                    )
+                                }
+                            },
+                            modifier = Modifier.testTag("riyaaz_share_day_${dayNum}_whatsapp_btn")
+                        )
+                    }
+                }
+            }
+        }
+
         item {
             Text(
                 if (isMr) "रियाझ निरीक्षण (सराव वेळ व लक्ष्य)" else "Riyaaz Monitoring (Logged Duration vs. Target)",
@@ -605,33 +821,60 @@ fun TeacherRiyaazMgmtScreen(
             }
         }
     }
+
+    val activeShareTitle = sharePlanTitle
+    val activeShareBuilder = sharePlanMessageBuilder
+    if (activeShareTitle != null && activeShareBuilder != null) {
+        WhatsAppContentShareDialog(
+            contentTitle = activeShareTitle,
+            subtitle = sharePlanSubtitle,
+            students = state.students,
+            mediaPath = sharePlanMediaPath,
+            mediaMimeType = sharePlanMediaMime,
+            mediaLabel = sharePlanMediaLabel,
+            isMr = isMr,
+            buildInitialMessage = activeShareBuilder,
+            onDismiss = {
+                sharePlanTitle = null
+                sharePlanMessageBuilder = null
+            },
+            onSharedResult = onShowBanner
+        )
+    }
 }
 
 @Composable
 fun TeacherHomeworkMgmtScreen(
     state: NaadAppState,
     playbackState: PlaybackState,
+    teacherEmail: String = "naadaguru@gmail.com",
     onCreateHomework: (String, String, String, String, String) -> Unit,
+    onMarkSubmittedExternally: (HomeworkEntity, String, String) -> Unit = { _, _, _ -> },
+    onAttachDriveSubmission: (HomeworkEntity, String?, String, String) -> Unit = { _, _, _, _ -> },
+    onSaveStudentDriveFolder: (StudentProfileEntity, String, String) -> Unit = { _, _, _ -> },
     onMarkReviewed: (HomeworkEntity, String) -> Unit,
-    onPublishMaterial: (String, String, Int, String, String, String) -> Unit,
+    onPublishMaterial: (String, String, Int, String, String, String) -> Unit = { _, _, _, _, _, _ -> },
     onPlayAudio: (String, String) -> Unit,
     onStopAudio: () -> Unit,
+    onOpenContentStudio: (ContentStudioMode) -> Unit = {},
+    onShowBanner: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == NaadLanguage.MR
-    var selectedStudent by remember { mutableStateOf(state.students.firstOrNull()?.id ?: "stu_ananya") }
-    var hwTitle by remember { mutableStateOf("") }
-    var hwInstructions by remember { mutableStateOf("") }
-    var sharingTier by remember { mutableStateOf("GROUP") }
-    var matTitle by remember { mutableStateOf("") }
-    var matBody by remember { mutableStateOf("") }
-    var matPillar by remember { mutableStateOf("THEORY") }
+    var showAssignDialog by remember { mutableStateOf(false) }
+    var showDriveSyncDialog by remember { mutableStateOf(false) }
+    var driveSyncStudentId by remember { mutableStateOf<String?>(null) }
+    var reviewingHomework by remember { mutableStateOf<HomeworkEntity?>(null) }
+    var sharingHomework by remember { mutableStateOf<HomeworkEntity?>(null) }
+    var markingSubmittedHomework by remember { mutableStateOf<HomeworkEntity?>(null) }
 
-    var assignExpanded by remember { mutableStateOf(false) }
-    var shareExpanded by remember { mutableStateOf(false) }
-
-    val submittedQueue = state.homework.filter { it.status == "SUBMITTED" }
+    val availableRaags = remember(state.allCurriculum) {
+        state.allCurriculum.filter { it.pillar == "RAAG" && it.subType == "RAAG_COMPLETE" && it.contentStatus == "ACTIVE" }
+    }
+    val submittedQueue = remember(state.homework) { state.homework.filter { it.status == "SUBMITTED" } }
+    val pendingList = remember(state.homework) { state.homework.filter { it.status == "ASSIGNED" } }
+    val reviewedList = remember(state.homework) { state.homework.filter { it.status == "REVIEWED" } }
 
     LazyColumn(
         modifier = modifier
@@ -640,72 +883,175 @@ fun TeacherHomeworkMgmtScreen(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Header & Quick Create Bar
         item {
             ManuscriptCard(useParchmentTint = true) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = if (isMr) "गृहपाठ केंद्र" else "Homework Center",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = ext.ink
+                            )
+                            Text(
+                                text = if (isMr) {
+                                    "${submittedQueue.size} सादर · ${pendingList.size} प्रलंबित · ${reviewedList.size} तपासलेले"
+                                } else {
+                                    "${submittedQueue.size} to review · ${pendingList.size} pending · ${reviewedList.size} reviewed"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.secondaryInk
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = { showAssignDialog = true },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("hw_center_assign_btn")
+                        ) {
+                            Icon(Icons.Filled.AddTask, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (isMr) "गृहपाठ द्या" else "Assign Homework")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                driveSyncStudentId = null
+                                showDriveSyncDialog = true
+                            },
+                            border = BorderStroke(1.dp, ext.hairline),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("hw_center_drive_sync_btn")
+                        ) {
+                            Icon(Icons.Filled.CloudSync, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(if (isMr) "Drive सिंक" else "Sync Drive")
+                        }
+                    }
+                }
+            }
+        }
+
+        // Review Queue (Submitted)
+        item {
+            Text(
+                text = if (isMr) "तपासणी रांग (${submittedQueue.size})" else "Review Queue (${submittedQueue.size})",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = ext.onCanvas
+            )
+        }
+        if (submittedQueue.isEmpty()) {
+            item {
+                ManuscriptCard {
                     Text(
-                        if (isMr) "तपासणी रांग (${submittedQueue.size} सादर)" else "Review Queue (${submittedQueue.size} Submitted)",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = ext.ink
+                        text = if (isMr) "सर्व सादर गृहपाठ तपासले गेले आहेत." else "All submitted homework has been reviewed.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = ext.secondaryInk,
+                        modifier = Modifier.padding(16.dp)
                     )
-                    if (submittedQueue.isEmpty()) {
-                        Text(
-                            if (isMr) "सर्व सादर गृहपाठ तपासले गेले आहेत." else "All submitted homework has been reviewed.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ext.secondaryInk
-                        )
-                    } else {
-                        submittedQueue.forEach { hw ->
-                            val stuName = state.students.firstOrNull { it.id == hw.studentId }?.name ?: hw.studentId
-                            var feedbackInput by remember(hw.id) { mutableStateOf("") }
-                            ManuscriptCard {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("$stuName — ${hw.title}", style = MaterialTheme.typography.titleSmall, color = ext.ink)
-                                    if (hw.studentNote.isNotBlank()) {
-                                        Text(
-                                            if (isMr) "विद्यार्थी नोंद: ${hw.studentNote}" else "Student note: ${hw.studentNote}",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = ext.secondaryInk
-                                        )
+                }
+            }
+        } else {
+            items(submittedQueue, key = { "sub_${it.id}" }) { hw ->
+                val stuName = state.students.firstOrNull { it.id == hw.studentId }?.name ?: hw.studentId
+                var feedbackInput by remember(hw.id) { mutableStateOf("") }
+                ManuscriptCard {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("$stuName — ${hw.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ext.ink)
+                                Text(
+                                    if (isMr) "अंतिम दिनांक: ${hw.dueDateIso}" else "Due ${hw.dueDateIso}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.secondaryInk
+                                )
+                            }
+                            StatusBadge(
+                                label = if (isMr) "सादर" else "Submitted",
+                                containerColor = ext.slateContainer,
+                                contentColor = ext.slateInfo
+                            )
+                        }
+                        if (hw.studentNote.isNotBlank()) {
+                            Text(
+                                if (isMr) "विद्यार्थी नोंद: ${hw.studentNote}" else "Student note: ${hw.studentNote}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.secondaryInk
+                            )
+                        }
+                        hw.submittedRecordingPath?.let { path ->
+                            val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == "t_hw_${hw.id}"
+                            OutlinedButton(
+                                onClick = { if (isPlaying) onStopAudio() else onPlayAudio("t_hw_${hw.id}", path) },
+                                border = BorderStroke(1.dp, ext.hairline),
+                                modifier = Modifier.heightIn(min = 48.dp)
+                            ) {
+                                Icon(if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    if (isPlaying) {
+                                        if (isMr) "ऑडिओ थांबवा" else "Stop Audio"
+                                    } else {
+                                        if (isMr) "${hw.submittedRecordingTitle ?: "सादरीकरण"} ऐका" else "Play ${hw.submittedRecordingTitle ?: "Submission"}"
                                     }
-                                    hw.submittedRecordingPath?.let { path ->
-                                        val isPlaying = playbackState.isPlaying && playbackState.activeStreamId == "t_hw_${hw.id}"
-                                        OutlinedButton(
-                                            onClick = { if (isPlaying) onStopAudio() else onPlayAudio("t_hw_${hw.id}", path) },
-                                            border = BorderStroke(1.dp, ext.hairline)
-                                        ) {
-                                            Icon(if (isPlaying) Icons.Filled.Stop else Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(
-                                                if (isPlaying) {
-                                                    if (isMr) "ऑडिओ थांबवा" else "Stop Audio"
-                                                } else {
-                                                    if (isMr) "${hw.submittedRecordingTitle ?: "सादरीकरण"} ऐका" else "Play ${hw.submittedRecordingTitle ?: "Submission"}"
-                                                }
-                                            )
+                                )
+                            }
+                        }
+                        OutlinedTextField(
+                            value = feedbackInput,
+                            onValueChange = { feedbackInput = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text(if (isMr) "शिक्षक तपासणी अभिप्राय" else "Teacher review feedback") },
+                            minLines = 2
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)
+                        ) {
+                            OutlinedButton(
+                                onClick = { sharingHomework = hw },
+                                border = BorderStroke(1.dp, ext.hairline),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("hw_mgmt_whatsapp_${hw.id}")
+                            ) {
+                                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("WhatsApp")
+                            }
+                            Button(
+                                onClick = {
+                                    onMarkReviewed(
+                                        hw,
+                                        feedbackInput.ifBlank {
+                                            if (isMr) "उत्तम सराव! स्वरांची स्थिरता आणखी वाढवा." else "Well practiced! Keep refining swara steadiness."
                                         }
-                                    }
-                                    OutlinedTextField(
-                                        value = feedbackInput,
-                                        onValueChange = { feedbackInput = it },
-                                        modifier = Modifier.fillMaxWidth(),
-                                        label = { Text(if (isMr) "शिक्षक तपासणी अभिप्राय" else "Teacher review feedback") },
-                                        minLines = 2
                                     )
-                                    Button(
-                                        onClick = {
-                                            onMarkReviewed(
-                                                hw,
-                                                feedbackInput.ifBlank {
-                                                    if (isMr) "उत्तम सराव! स्वरांची स्थिरता आणखी वाढवा." else "Well practiced! Keep refining swara steadiness."
-                                                }
-                                            )
-                                        },
-                                        modifier = Modifier.testTag("mark_reviewed_${hw.id}")
-                                    ) {
-                                        Text(if (isMr) "तपासले म्हणून चिन्हांकित करा" else "Mark Reviewed")
-                                    }
-                                }
+                                },
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("mark_reviewed_${hw.id}")
+                            ) {
+                                Text(if (isMr) "तपासले म्हणून चिन्हांकित करा" else "Mark Reviewed")
                             }
                         }
                     }
@@ -713,99 +1059,207 @@ fun TeacherHomeworkMgmtScreen(
             }
         }
 
-        item {
-            ExpandableSectionCard(
-                title = if (isMr) "नवीन गृहपाठ नेमा" else "Assign New Homework",
-                summary = if (isMr) "विद्यार्थ्यासाठी ऑडिओ सराव गृहपाठ तयार करा" else "Create audio practice assignment for a student",
-                expanded = assignExpanded,
-                onToggle = { assignExpanded = !assignExpanded },
-                leadingIcon = Icons.Filled.AddCircleOutline
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        state.students.forEach { stu ->
-                            FilterChip(selected = selectedStudent == stu.id, onClick = { selectedStudent = stu.id }, label = { Text(stu.name) })
-                        }
-                    }
-                    OutlinedTextField(value = hwTitle, onValueChange = { hwTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "गृहपाठाचे शीर्षक" else "Homework Title") })
-                    OutlinedTextField(value = hwInstructions, onValueChange = { hwInstructions = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "सूचना" else "Instructions") }, minLines = 2)
-                    Button(
-                        onClick = {
-                            if (hwTitle.isNotBlank()) {
-                                onCreateHomework(selectedStudent, hwTitle, hwInstructions.ifBlank { if (isMr) "रेकॉर्ड करा व ऑडिओ सादर करा." else "Record and submit audio." }, "2026-12-26", "GROUP")
-                                hwTitle = ""
-                                hwInstructions = ""
-                                assignExpanded = false
-                            }
-                        },
-                        enabled = hwTitle.isNotBlank()
-                    ) {
-                        Text(if (isMr) "गृहपाठ प्रकाशित करा (नेमलेला)" else "Publish Homework (Status: Assigned)")
-                    }
-                }
+        // Assigned & Reviewed Homework with WhatsApp Share
+        if (pendingList.isNotEmpty() || reviewedList.isNotEmpty()) {
+            item {
+                Text(
+                    text = if (isMr) "नेमलेला व तपासलेला गृहपाठ" else "Assigned & Reviewed Homework",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ext.onCanvas
+                )
             }
-        }
-
-        item {
-            ExpandableSectionCard(
-                title = if (isMr) "पूरक साहित्य सामायिक करा" else "Share Supplementary Material",
-                summary = if (isMr) "खाजगी नोंदी, गट संसाधने किंवा सार्वजनिक ग्रंथालय" else "Private notes, group resources, or Public Library",
-                expanded = shareExpanded,
-                onToggle = { shareExpanded = !shareExpanded },
-                leadingIcon = Icons.Filled.LibraryAdd
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        if (isMr) "फक्त टियर ३ (सार्वजनिक नाद ग्रंथालय) अभ्यासक्रम व्यवस्थापकांच्या तपासणीसाठी जाते." else "Only Tier 3 (Public Naad Library) enters the Curriculum Admin review queue.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ext.secondaryInk
-                    )
-                    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val tierOptions = if (isMr) {
-                            listOf("ONLY_ME" to "फक्त मी", "GROUP" to "माझे विद्यार्थी/गट", "PUBLIC_PENDING" to "सार्वजनिक नाद ग्रंथालय")
-                        } else {
-                            listOf("ONLY_ME" to "Only Me", "GROUP" to "My Students/Groups", "PUBLIC_PENDING" to "Public Naad Library")
-                        }
-                        tierOptions.forEach { (tier, label) ->
-                            FilterChip(selected = sharingTier == tier, onClick = { sharingTier = tier }, label = { Text(label) })
-                        }
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("RAAG", "THEORY", "TAALS", "CHARTS").forEach { p ->
-                            val pLabel = if (isMr) {
-                                when (p) {
-                                    "RAAG" -> "राग"
-                                    "THEORY" -> "शास्त्र"
-                                    "TAALS" -> "ताल"
-                                    else -> "तक्ते"
-                                }
-                            } else p
-                            FilterChip(selected = matPillar == p, onClick = { matPillar = p }, label = { Text(pLabel) })
-                        }
-                    }
-                    OutlinedTextField(value = matTitle, onValueChange = { matTitle = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "साहित्याचे शीर्षक" else "Material Title") })
-                    OutlinedTextField(value = matBody, onValueChange = { matBody = it }, modifier = Modifier.fillMaxWidth(), label = { Text(if (isMr) "नोंदी / स्वरलिपी / स्पष्टीकरण" else "Notes / Notation / Explanation") }, minLines = 2)
-                    Button(
-                        onClick = {
-                            if (matTitle.isNotBlank() && matBody.isNotBlank()) {
-                                onPublishMaterial(matTitle, matPillar, 3, matBody, sharingTier, "ABGMV-L3-R01")
-                                matTitle = ""
-                                matBody = ""
-                                shareExpanded = false
+            items(pendingList + reviewedList, key = { "all_${it.id}" }) { hw ->
+                val stuName = state.students.firstOrNull { it.id == hw.studentId }?.name ?: hw.studentId
+                val isReviewed = hw.status == "REVIEWED"
+                ManuscriptCard {
+                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("$stuName — ${hw.title}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = ext.ink)
+                                Text(
+                                    if (isMr) "अंतिम दिनांक: ${hw.dueDateIso}" else "Due ${hw.dueDateIso}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = ext.secondaryInk
+                                )
                             }
-                        },
-                        enabled = matTitle.isNotBlank() && matBody.isNotBlank()
-                    ) {
-                        Text(
-                            if (sharingTier == "PUBLIC_PENDING") {
-                                if (isMr) "तपासणीसाठी पाठवा" else "Submit for Admin Review"
+                            StatusBadge(
+                                label = if (isReviewed) (if (isMr) "तपासलेले" else "Reviewed") else (if (isMr) "प्रलंबित" else "Pending"),
+                                containerColor = if (isReviewed) ext.sageContainer else ext.saffronContainer,
+                                contentColor = if (isReviewed) ext.sageLogged else ext.saffronToday
+                            )
+                        }
+                        if (hw.instructions.isNotBlank()) {
+                            Text(hw.instructions, style = MaterialTheme.typography.bodySmall, color = ext.secondaryInk)
+                        }
+                        if (hw.teacherFeedback.isNotBlank()) {
+                            Text(
+                                if (isMr) "अभिप्राय: ${hw.teacherFeedback}" else "Feedback: ${hw.teacherFeedback}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ext.sageLogged
+                            )
+                        }
+                        val stuProfile = state.students.firstOrNull { it.id == hw.studentId }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (!isReviewed && stuProfile != null && stuProfile.driveFolderId.isNotBlank()) {
+                                IconButton(
+                                    onClick = {
+                                        driveSyncStudentId = stuProfile.id
+                                        showDriveSyncDialog = true
+                                    },
+                                    modifier = Modifier.testTag("hw_mgmt_drive_sync_${hw.id}")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.CloudSync,
+                                        contentDescription = if (isMr) "Drive मधून तपासा" else "Sync from Drive",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = { sharingHomework = hw },
+                                border = BorderStroke(1.dp, ext.hairline),
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .testTag("hw_mgmt_whatsapp_${hw.id}")
+                            ) {
+                                Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("WhatsApp")
+                            }
+                            if (!isReviewed) {
+                                Button(
+                                    onClick = { markingSubmittedHomework = hw },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("hw_mgmt_mark_submitted_${hw.id}")
+                                ) {
+                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (isMr) "सादर नोंदवा" else "Mark Submitted")
+                                }
                             } else {
-                                if (isMr) "साहित्य जतन करा" else "Save Material"
+                                OutlinedButton(
+                                    onClick = { reviewingHomework = hw },
+                                    border = BorderStroke(1.dp, ext.hairline),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                ) {
+                                    Icon(Icons.Filled.RateReview, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(6.dp))
+                                    Text(if (isMr) "अभिप्राय बदला" else "Edit Review")
+                                }
                             }
-                        )
+                        }
                     }
                 }
             }
         }
+    }
+
+    if (showAssignDialog) {
+        AssignHomeworkDialog(
+            students = state.students,
+            availableRaags = availableRaags,
+            isMr = isMr,
+            onDismiss = { showAssignDialog = false },
+            onAssign = { targetIds, title, instructions, dueDate ->
+                targetIds.forEach { stuId ->
+                    onCreateHomework(stuId, title, instructions, dueDate, "GROUP")
+                }
+                showAssignDialog = false
+            },
+            onAssignAndShareWhatsApp = { stuId, title, instructions, dueDate ->
+                onCreateHomework(stuId, title, instructions, dueDate, "GROUP")
+                showAssignDialog = false
+                sharingHomework = HomeworkEntity(
+                    id = "hw_share_${System.currentTimeMillis()}",
+                    studentId = stuId,
+                    title = title,
+                    instructions = instructions,
+                    dueDateIso = dueDate,
+                    status = "ASSIGNED",
+                    draftRecordingPath = null,
+                    draftRecordingTitle = null,
+                    submittedRecordingPath = null,
+                    submittedRecordingTitle = null,
+                    studentNote = "",
+                    teacherFeedback = "",
+                    sharingTier = "GROUP",
+                    createdAtMs = System.currentTimeMillis()
+                )
+            }
+        )
+    }
+
+    reviewingHomework?.let { hw ->
+        val studentName = state.students.firstOrNull { it.id == hw.studentId }?.name ?: hw.studentId
+        HomeworkReviewDialog(
+            homework = hw,
+            studentName = studentName,
+            isMr = isMr,
+            playbackState = playbackState,
+            onPlayAudio = onPlayAudio,
+            onStopAudio = onStopAudio,
+            onDismiss = { reviewingHomework = null },
+            onSubmitReview = { fb ->
+                onMarkReviewed(hw, fb)
+                reviewingHomework = null
+            }
+        )
+    }
+
+    sharingHomework?.let { hw ->
+        val student = state.students.firstOrNull { it.id == hw.studentId }
+        WhatsAppHomeworkShareDialog(
+            homework = hw,
+            student = student,
+            availableRaags = availableRaags,
+            isMr = isMr,
+            onDismiss = { sharingHomework = null },
+            onSharedResult = onShowBanner
+        )
+    }
+
+    markingSubmittedHomework?.let { hw ->
+        val studentName = state.students.firstOrNull { it.id == hw.studentId }?.name ?: hw.studentId
+        MarkSubmittedExternalDialog(
+            homework = hw,
+            studentName = studentName,
+            isMr = isMr,
+            onDismiss = { markingSubmittedHomework = null },
+            onConfirm = { channel, note ->
+                onMarkSubmittedExternally(hw, channel, note)
+                markingSubmittedHomework = null
+            }
+        )
+    }
+
+    if (showDriveSyncDialog) {
+        TeacherDriveSyncDialog(
+            students = state.students,
+            homework = state.homework,
+            playbackState = playbackState,
+            teacherEmail = teacherEmail,
+            isMr = isMr,
+            initialFilterStudentId = driveSyncStudentId,
+            onPlayAudio = onPlayAudio,
+            onStopAudio = onStopAudio,
+            onSaveStudentFolder = onSaveStudentDriveFolder,
+            onAttachDriveSubmission = { hw, path, title, note ->
+                onAttachDriveSubmission(hw, path, title, note)
+                showDriveSyncDialog = false
+            },
+            onShowBanner = onShowBanner,
+            onDismiss = { showDriveSyncDialog = false }
+        )
     }
 }

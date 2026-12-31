@@ -83,18 +83,27 @@ fun StudentQuizzesScreen(
     modifier: Modifier = Modifier,
     isGuest: Boolean = false,
     onPromptSignIn: (String?) -> Unit = {},
-    onSelectLevelFilter: (Int?) -> Unit = {}
+    onSelectLevelFilter: (Int?) -> Unit = {},
+    useFullCatalog: Boolean = false
 ) {
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == NaadLanguage.MR
-    val studentId = state.currentStudent?.id ?: "stu_ananya"
+    val studentId = state.currentStudent?.id ?: "stu_shilpa"
     val orderedLevels = remember(state.levels) {
         state.levels.sortedBy { it.levelOrder }
     }
-    val taalItems = remember(state.studentApprovedCurriculum) {
-        state.studentApprovedCurriculum.filter { it.pillar == "TAALS" }
+    val sourceCurriculum = when {
+        isGuest -> state.guestPreviewCatalog
+        useFullCatalog -> state.teacherLibraryCatalog
+        else -> state.studentApprovedCurriculum
     }
-    val allQuizzes = remember(taalItems, orderedLevels, isMr, isGuest) {
+    val taalItems = remember(sourceCurriculum) {
+        sourceCurriculum.filter { it.pillar == "TAALS" }
+    }
+    val teacherQuizItems = remember(sourceCurriculum) {
+        sourceCurriculum.mapNotNull { it.toPreloadedQuiz() }
+    }
+    val allQuizzes = remember(taalItems, orderedLevels, teacherQuizItems, isMr, isGuest) {
         val taalQuizzes = TaalQuizGenerator.buildQuizzes(
             taals = taalItems,
             levels = orderedLevels,
@@ -104,7 +113,7 @@ fun StudentQuizzesScreen(
             PrarambhikRaagQuizzes.buildQuizzes(isMr = isMr) +
                 PraveshikaPrathamRaagQuizzes.buildQuizzes(isMr = isMr) +
                 PraveshikaPoornaQuizzes.buildQuizzes(isMr = isMr)
-        val combined = taalQuizzes + raagInfoQuizzes + PreloadedQuizzesCatalog.quizzes
+        val combined = teacherQuizItems + taalQuizzes + raagInfoQuizzes + PreloadedQuizzesCatalog.quizzes
         if (isGuest) {
             combined.sortedByDescending { it.isGuestFree }
         } else {
@@ -112,7 +121,7 @@ fun StudentQuizzesScreen(
         }
     }
 
-    val selectedLevel = state.prefs.selectedLevelFilter
+    val selectedLevel = if (isGuest) 1 else state.prefs.selectedLevelFilter
     var showLevelSheet by remember { mutableStateOf(false) }
     val expandedTopics = remember { mutableStateMapOf<PreloadedQuizCategory, Boolean>() }
 
@@ -664,17 +673,18 @@ fun StudentQuizzesScreen(
                     )
                 }
 
+                val isFiltered = !isGuest && selectedLevel != null
                 Surface(
+                    onClick = { showLevelSheet = true },
+                    enabled = !isGuest,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(50))
-                        .clickable { showLevelSheet = true }
                         .testTag("quiz_level_picker_button"),
                     shape = RoundedCornerShape(50),
-                    color = if (selectedLevel != null) MaterialTheme.colorScheme.primaryContainer else ext.card,
+                    color = if (isFiltered) MaterialTheme.colorScheme.primaryContainer else ext.card,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = if (selectedLevel != null) MaterialTheme.colorScheme.primary else ext.cardBorder
+                        color = if (isFiltered) MaterialTheme.colorScheme.primary else ext.cardBorder
                     )
                 ) {
                     Row(
@@ -686,15 +696,23 @@ fun StudentQuizzesScreen(
                             text = levelPickerLabel,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
-                            color = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.ink,
+                            color = when {
+                                isGuest -> ext.secondaryInk
+                                isFiltered -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> ext.ink
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Icon(
-                            imageVector = Icons.Filled.KeyboardArrowDown,
-                            contentDescription = if (isMr) "स्तर निवडा" else "Choose level",
-                            tint = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
-                            modifier = Modifier.size(18.dp)
+                            imageVector = if (isGuest) Icons.Filled.Lock else Icons.Filled.KeyboardArrowDown,
+                            contentDescription = if (isGuest) {
+                                if (isMr) "कुलूपबंद" else "Locked"
+                            } else {
+                                if (isMr) "स्तर निवडा" else "Choose level"
+                            },
+                            tint = if (isFiltered) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
+                            modifier = Modifier.size(if (isGuest) 14.dp else 18.dp)
                         )
                     }
                 }
@@ -818,7 +836,7 @@ fun StudentQuizzesScreen(
         }
     }
 
-    if (showLevelSheet) {
+    if (showLevelSheet && !isGuest) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showLevelSheet = false },
@@ -833,7 +851,7 @@ fun StudentQuizzesScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = if (isMr) "स्तर निवडा" else "Filter by Level",
+                    text = if (isMr) "स्तर" else "Level",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = ext.ink,

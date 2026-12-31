@@ -61,7 +61,7 @@ fun TeacherAssessmentsAndQuizScreen(
     val ext = NaadTheme.colors
     val lang = state.prefs.language
     val isMr = lang == NaadLanguage.MR
-    var selectedStudent by remember { mutableStateOf(state.students.firstOrNull()?.id ?: "stu_ananya") }
+    var selectedStudent by remember { mutableStateOf(state.students.firstOrNull()?.id ?: "stu_shilpa") }
     var asmtTitle by remember { mutableStateOf("") }
     var scoreStr by remember { mutableStateOf("45") }
     var maxScoreStr by remember { mutableStateOf("50") }

@@ -117,7 +117,7 @@ fun StudentRiyaazScreen(
     val lang = state.prefs.language
     val isMr = lang == com.example.model.NaadLanguage.MR
     val student = if (isGuest) null else state.currentStudent
-    val studentId = student?.id ?: "stu_ananya"
+    val studentId = student?.id ?: "stu_shilpa"
     val studentGroup = student?.groupName ?: ""
     val todayDay = 5 // Friday
     var selectedDay by remember { mutableIntStateOf(todayDay) }
@@ -137,16 +137,16 @@ fun StudentRiyaazScreen(
 
     val studentLogs = if (isGuest) emptyList() else state.riyaazLogs.filter { it.studentId == studentId }
     val activeRoutine = if (isGuest) {
-        resolveEffectiveRoutine(state.routines, "", "", selectedDay)
+        resolveEffectiveRoutine(state.routines, "", "", selectedDay, levelOrder = 1)
     } else {
-        resolveEffectiveRoutine(state.routines, studentId, studentGroup, selectedDay)
+        resolveEffectiveRoutine(state.routines, studentId, studentGroup, selectedDay, levelOrder = student?.approvedLevelOrder ?: 1)
     }
     var expandedLogIds by remember { mutableStateOf(setOf<String>()) }
 
     val planScopeLabel = when {
         isGuest -> if (isMr) "लॉक · पूर्वदृश्य" else "Locked Preview"
         activeRoutine?.scope == "STUDENT" -> if (isMr) "वैयक्तिक योजना" else "Personal plan"
-        activeRoutine?.scope == "GROUP" -> if (isMr) "गट योजना" else "Group plan"
+        activeRoutine?.scope == "LEVEL" -> if (isMr) "स्तर योजना" else "Level plan"
         else -> if (isMr) "नियमित योजना" else "Default plan"
     }
     val mins = timerState.elapsedSeconds / 60
@@ -756,7 +756,7 @@ fun StudentHomeworkScreen(
     val ext = NaadTheme.colors
     val lang = state.prefs.language
     val isMr = lang == com.example.model.NaadLanguage.MR
-    val studentId = state.currentStudent?.id ?: "stu_ananya"
+    val studentId = state.currentStudent?.id ?: "stu_shilpa"
     val allHw = remember(state.homework, studentId, isGuest) {
         if (isGuest) emptyList()
         else state.homework
@@ -1254,7 +1254,7 @@ fun StudentProgressScreen(
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == com.example.model.NaadLanguage.MR
     val student = state.currentStudent
-    val studentId = student?.id ?: "stu_ananya"
+    val studentId = student?.id ?: "stu_shilpa"
     val rawLevelOrder = if (state.isFullAccessAdmin) 7 else (student?.approvedLevelOrder ?: 3)
     val targetLevelOrder = minOf(rawLevelOrder, com.example.ui.STUDENT_MAX_ACTIVE_LEVEL_ORDER)
     val approvedLevel = state.studentActiveLevels.firstOrNull { it.levelOrder == targetLevelOrder }

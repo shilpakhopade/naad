@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.SupervisorAccount
@@ -72,7 +73,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import com.example.R
+import com.example.auth.allowedRolesForEmail
 import com.example.auth.attemptAutoSignIn
+import com.example.auth.defaultDisplayNameForEmail
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOutGoogle
 import com.example.data.local.AbgmvLevelEntity
@@ -80,9 +83,11 @@ import com.example.data.local.NaadSeedData
 import com.example.model.NaadLanguage
 import com.example.model.UserRole
 import com.example.ui.AuthSessionState
+import com.example.ui.components.JoinTeacherQrDialog
 import com.example.ui.components.LanguagePillToggle
 import com.example.ui.components.ManuscriptCard
 import com.example.ui.components.StatusBadge
+import com.example.ui.components.StudentInviteData
 import com.example.ui.components.localizedName
 import com.example.ui.components.naadCanvasFilterChipBorder
 import com.example.ui.components.naadCanvasFilterChipColors
@@ -362,7 +367,16 @@ fun FirstTimeOnboardingScreen(
     state: AuthSessionState.NeedsOnboarding,
     levels: List<AbgmvLevelEntity>,
     initialLanguage: NaadLanguage,
-    onCompleteSignUp: (displayName: String, role: UserRole, approvedLevelOrder: Int, language: NaadLanguage) -> Unit,
+    pendingInvite: StudentInviteData? = null,
+    onConsumePendingInvite: () -> Unit = {},
+    onCompleteSignUp: (
+        displayName: String,
+        role: UserRole,
+        approvedLevelOrder: Int,
+        language: NaadLanguage,
+        invitedTeacherEmail: String?,
+        invitedTeacherName: String?
+    ) -> Unit,
     onBeforeSignOut: suspend () -> Unit
 ) {
     val ext = NaadTheme.colors
@@ -373,17 +387,28 @@ fun FirstTimeOnboardingScreen(
     var language by remember(state.uid) { mutableStateOf(initialLanguage) }
     val isMr = language == NaadLanguage.MR
 
-    var displayName by remember(state.uid) {
-        mutableStateOf(state.suggestedName.ifBlank { "" })
+    val availableRoles = remember(state.email, state.isVerifiedAdmin) {
+        allowedRolesForEmail(state.email, state.isVerifiedAdmin)
     }
-    var selectedRole by remember(state.uid) { mutableStateOf(UserRole.STUDENT) }
-    var selectedLevelOrder by remember(state.uid) { mutableIntStateOf(1) }
 
-    val availableRoles = remember(state.isVerifiedAdmin) {
-        if (state.isVerifiedAdmin) {
-            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT, UserRole.ADMIN)
-        } else {
-            listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT)
+    var displayName by remember(state.uid) {
+        mutableStateOf(defaultDisplayNameForEmail(state.email, state.suggestedName))
+    }
+    var selectedRole by remember(state.uid) {
+        mutableStateOf(availableRoles.first())
+    }
+    var selectedLevelOrder by remember(state.uid) { mutableIntStateOf(1) }
+    var invitedTeacher by remember(state.uid) { mutableStateOf<StudentInviteData?>(null) }
+    var showJoinQrDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(pendingInvite) {
+        if (pendingInvite != null) {
+            invitedTeacher = pendingInvite
+            if (UserRole.STUDENT in availableRoles) {
+                selectedRole = UserRole.STUDENT
+            }
+            selectedLevelOrder = pendingInvite.defaultLevel.coerceIn(1, 7)
+            onConsumePendingInvite()
         }
     }
 
@@ -469,7 +494,7 @@ fun FirstTimeOnboardingScreen(
                                 Text(if (isMr) "पूर्ण नाव *" else "Your Name *")
                             },
                             placeholder = {
-                                Text(if (isMr) "उदा. अनन्या शर्मा" else "e.g. Ananya Sharma")
+                                Text(if (isMr) "उदा. सान्वी खोपडे" else "e.g. Saanvi Khopade")
                             },
                             singleLine = true,
                             enabled = !state.isSubmitting,
@@ -583,15 +608,6 @@ fun FirstTimeOnboardingScreen(
                                 style = MaterialTheme.typography.titleSmall,
                                 color = ext.ink
                             )
-                            Text(
-                                text = if (isMr) {
-                                    "तुम्ही निवडलेल्या स्तरापर्यंतचे राग, ताल आणि शास्त्र धडे लगेच खुले होतील."
-                                } else {
-                                    "Raags, Taals, and Theory up to your selected level will be unlocked immediately."
-                                },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ext.secondaryInk
-                            )
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -612,6 +628,40 @@ fun FirstTimeOnboardingScreen(
                                         modifier = Modifier
                                             .heightIn(min = 48.dp)
                                             .testTag("onboarding_level_${lvl.levelOrder}")
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val linked = invitedTeacher
+                                if (linked != null) {
+                                    StatusBadge(
+                                        label = linked.teacherName.ifBlank { linked.teacherEmail },
+                                        containerColor = ext.sageContainer,
+                                        contentColor = ext.sageLogged
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                }
+                                OutlinedButton(
+                                    onClick = { showJoinQrDialog = true },
+                                    border = BorderStroke(1.dp, ext.hairline),
+                                    modifier = Modifier
+                                        .then(if (linked == null) Modifier.fillMaxWidth() else Modifier)
+                                        .heightIn(min = 48.dp)
+                                        .testTag("onboarding_join_qr_btn")
+                                ) {
+                                    Icon(Icons.Filled.QrCode2, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        if (linked != null) {
+                                            if (isMr) "बदला" else "Change"
+                                        } else {
+                                            if (isMr) "गुरु QR ने सामील व्हा" else "Join Guru via QR"
+                                        }
                                     )
                                 }
                             }
@@ -646,7 +696,9 @@ fun FirstTimeOnboardingScreen(
                             displayName.trim(),
                             selectedRole,
                             effectiveLevel,
-                            language
+                            language,
+                            invitedTeacher?.teacherEmail,
+                            invitedTeacher?.teacherName
                         )
                     },
                     enabled = canSubmit,
@@ -676,6 +728,17 @@ fun FirstTimeOnboardingScreen(
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
+
+    if (showJoinQrDialog) {
+        JoinTeacherQrDialog(
+            isMr = isMr,
+            onDismiss = { showJoinQrDialog = false },
+            onJoinInvite = { invite ->
+                invitedTeacher = invite
+                selectedLevelOrder = invite.defaultLevel.coerceIn(1, 7)
+            }
+        )
     }
 }
 
@@ -785,8 +848,8 @@ private fun roleIcon(role: UserRole): ImageVector = when (role) {
 }
 
 private fun roleDescription(role: UserRole, isMr: Boolean): String = when (role) {
-    UserRole.STUDENT -> if (isMr) "राग, ताल, रियाझ, गृहपाठ आणि प्रश्नमंजुषा" else "Raags, Taals, daily Riyaaz, homework & quizzes"
-    UserRole.TEACHER -> if (isMr) "विद्यार्थी, रियाझ वेळापत्रक आणि गृहपाठ तपासणी" else "Manage students, Riyaaz plans, homework & assessments"
+    UserRole.STUDENT -> if (isMr) "राग, ताल, रियाझ, गृहपाठ आणि प्रश्नमंजुषा" else "Raags, Taals, Riyaaz, homework & quizzes"
+    UserRole.TEACHER -> if (isMr) "विद्यार्थी, सराव योजना, गृहपाठ व साहित्य" else "Students, practice plans, homework & content"
     UserRole.PARENT -> if (isMr) "विद्यार्थ्यांच्या प्रगतीचे वाचन व सराव" else "Read-only progress tracking & practice quizzes"
     UserRole.ADMIN -> if (isMr) "७ स्तर अभ्यासक्रम ग्रंथालय आणि सर्व्हर व्यवस्था" else "Manage 7 ABGMV levels & shared curriculum"
 }

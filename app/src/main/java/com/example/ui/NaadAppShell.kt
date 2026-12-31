@@ -20,12 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Assessment
-import androidx.compose.material.icons.filled.Assignment
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.Person
@@ -66,6 +62,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.auth.NAAD_GURU_DISPLAY_NAME
+import com.example.auth.NAAD_GURU_EMAIL
+import com.example.auth.defaultDisplayNameForEmail
 import com.example.model.NaadLanguage
 import com.example.model.StudyPillar
 import com.example.model.UserRole
@@ -85,7 +84,8 @@ import com.example.ui.student.StudentHomeworkScreen
 import com.example.ui.student.StudentQuizzesScreen
 import com.example.ui.student.StudentRiyaazScreen
 import com.example.ui.student.StudentStudyHubScreen
-import com.example.ui.teacher.TeacherAssessmentsAndQuizScreen
+import com.example.ui.teacher.ContentStudioMode
+import com.example.ui.teacher.TeacherContentStudioScreen
 import com.example.ui.teacher.TeacherDashboardScreen
 import com.example.ui.teacher.TeacherHomeworkMgmtScreen
 import com.example.ui.teacher.TeacherRiyaazMgmtScreen
@@ -112,11 +112,12 @@ private enum class UtilityTab {
 
 private enum class TeacherTab {
     DASHBOARD,
+    LIBRARY,
+    QUIZZES,
+    CONTENT,
     STUDENTS,
     RIYAAZ,
     HOMEWORK,
-    ASSESSMENTS,
-    RECORDINGS,
     SETTINGS,
     PROFILE
 }
@@ -138,12 +139,12 @@ fun NaadAppShell(
     val playbackState by viewModel.playbackState.collectAsStateWithLifecycle()
     val recordingState by viewModel.recordingState.collectAsStateWithLifecycle()
     val quizGenState by viewModel.quizGenState.collectAsStateWithLifecycle()
-    val teacherQuizDraftState by viewModel.teacherQuizDraftState.collectAsStateWithLifecycle()
     val cloudSyncState by viewModel.cloudSyncState.collectAsStateWithLifecycle()
     val sharedCloudStatus by viewModel.sharedCloudStatus.collectAsStateWithLifecycle()
     val riyaazTimer by viewModel.riyaazTimer.collectAsStateWithLifecycle()
     val teacherDrafts by viewModel.teacherDrafts.collectAsStateWithLifecycle()
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val pendingInvite by viewModel.pendingInvite.collectAsStateWithLifecycle()
 
     val ext = NaadTheme.colors
     val prefs = appState.prefs
@@ -151,10 +152,17 @@ fun NaadAppShell(
     val effectiveRole = if (isGuest) UserRole.STUDENT else prefs.activeRole
     val strings = remember(prefs.language) { stringsFor(prefs.language) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val currentTeacherEmail = (authSession as? AuthSessionState.Ready)?.email?.ifBlank { null }
+        ?: NAAD_GURU_EMAIL
+    val rawTeacherName = (authSession as? AuthSessionState.Ready)?.profile?.displayName?.ifBlank { null }
+        ?: prefs.displayName.ifBlank { NAAD_GURU_DISPLAY_NAME }
+    val currentTeacherName = defaultDisplayNameForEmail(currentTeacherEmail, rawTeacherName)
 
     var activeStudentTab by rememberSaveable { mutableStateOf(StudentTab.HOME) }
     var activeUtilityTab by rememberSaveable { mutableStateOf(UtilityTab.HOME) }
     var activeTeacherTab by rememberSaveable { mutableStateOf(TeacherTab.DASHBOARD) }
+    var teacherContentStudioMode by rememberSaveable { mutableStateOf(ContentStudioMode.RECORDING) }
+    var teacherRiyaazOpenEditor by remember { mutableStateOf(false) }
     var selectedPillar by rememberSaveable { mutableStateOf(StudyPillar.RAAG) }
     var studyHubShowingGrid by rememberSaveable { mutableStateOf(true) }
     var selectedRaagItemId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,6 +173,13 @@ fun NaadAppShell(
     val promptGuestSignIn: (String?) -> Unit = { featureTitle ->
         guestLockFeatureTitle = featureTitle
         showGuestSignInDialog = true
+    }
+
+    LaunchedEffect(pendingInvite, authSession) {
+        val invite = pendingInvite
+        if (invite != null && authSession is AuthSessionState.Ready) {
+            viewModel.joinTeacherFromInvite(invite)
+        }
     }
 
     LaunchedEffect(statusBanner) {
@@ -210,7 +225,7 @@ fun NaadAppShell(
     val teacherDestinations = remember(strings) {
         listOf(
             NavDestination(TeacherTab.DASHBOARD, strings.navHome, Icons.Filled.Home, "nav_teacher_home"),
-            NavDestination(TeacherTab.RECORDINGS, strings.navRecordings, Icons.Filled.LibraryMusic, "nav_teacher_recordings"),
+            NavDestination(TeacherTab.CONTENT, strings.navMyContent, Icons.Filled.LibraryMusic, "nav_teacher_content"),
             NavDestination(TeacherTab.SETTINGS, strings.navSettings, Icons.Filled.Settings, "nav_teacher_settings"),
             NavDestination(TeacherTab.PROFILE, strings.navProfile, Icons.Filled.Person, "nav_teacher_profile")
         )
@@ -226,11 +241,42 @@ fun NaadAppShell(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             topBar = {
                 Column {
+                    val showTeacherSubBack = effectiveRole == UserRole.TEACHER &&
+                        activeTeacherTab !in setOf(
+                            TeacherTab.DASHBOARD,
+                            TeacherTab.CONTENT,
+                            TeacherTab.SETTINGS,
+                            TeacherTab.PROFILE
+                        )
                     TopAppBar(
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = ext.topBarContainer,
                             titleContentColor = ext.topBarContent
                         ),
+                        navigationIcon = {
+                            if (showTeacherSubBack) {
+                                IconButton(
+                                    onClick = {
+                                        viewModel.stopAudio()
+                                        if (activeTeacherTab == TeacherTab.LIBRARY &&
+                                            selectedPillar == StudyPillar.RAAG &&
+                                            selectedRaagItemId != null
+                                        ) {
+                                            selectedRaagItemId = null
+                                        } else {
+                                            activeTeacherTab = TeacherTab.DASHBOARD
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("teacher_top_back_btn")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = if (prefs.language == NaadLanguage.MR) "मागे" else "Back to studio",
+                                        tint = ext.topBarContent
+                                    )
+                                }
+                            }
+                        },
                         title = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -403,12 +449,19 @@ fun NaadAppShell(
                                 UserRole.TEACHER -> {
                                     teacherDestinations.forEach { dest ->
                                         val isHomeSelected = dest.tab == TeacherTab.DASHBOARD &&
-                                            activeTeacherTab != TeacherTab.RECORDINGS &&
-                                            activeTeacherTab != TeacherTab.SETTINGS &&
-                                            activeTeacherTab != TeacherTab.PROFILE
+                                            activeTeacherTab !in setOf(
+                                                TeacherTab.CONTENT,
+                                                TeacherTab.SETTINGS,
+                                                TeacherTab.PROFILE
+                                            )
                                         NavigationBarItem(
                                             selected = isHomeSelected || activeTeacherTab == dest.tab,
-                                            onClick = { activeTeacherTab = dest.tab },
+                                            onClick = {
+                                                if (dest.tab == TeacherTab.DASHBOARD) {
+                                                    viewModel.stopAudio()
+                                                }
+                                                activeTeacherTab = dest.tab
+                                            },
                                             icon = { Icon(dest.icon, contentDescription = dest.label) },
                                             label = { Text(dest.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                             colors = navItemColors,
@@ -496,12 +549,19 @@ fun NaadAppShell(
                             UserRole.TEACHER -> {
                                 teacherDestinations.forEach { dest ->
                                     val isHomeSelected = dest.tab == TeacherTab.DASHBOARD &&
-                                        activeTeacherTab != TeacherTab.RECORDINGS &&
-                                        activeTeacherTab != TeacherTab.SETTINGS &&
-                                        activeTeacherTab != TeacherTab.PROFILE
+                                        activeTeacherTab !in setOf(
+                                            TeacherTab.CONTENT,
+                                            TeacherTab.SETTINGS,
+                                            TeacherTab.PROFILE
+                                        )
                                     NavigationRailItem(
                                         selected = isHomeSelected || activeTeacherTab == dest.tab,
-                                        onClick = { activeTeacherTab = dest.tab },
+                                        onClick = {
+                                            if (dest.tab == TeacherTab.DASHBOARD) {
+                                                viewModel.stopAudio()
+                                            }
+                                            activeTeacherTab = dest.tab
+                                        },
                                         icon = { Icon(dest.icon, contentDescription = dest.label) },
                                         label = { Text(dest.label, maxLines = 1) },
                                         colors = railItemColors,
@@ -580,7 +640,9 @@ fun NaadAppShell(
                                         onOpenAssessment = { activeStudentTab = StudentTab.PROGRESS },
                                         isGuest = isGuest,
                                         onPromptSignIn = promptGuestSignIn,
-                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) }
+                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) },
+                                        useFullCatalog = !isGuest &&
+                                            prefs.registeredRole in setOf(UserRole.TEACHER, UserRole.ADMIN)
                                     )
                                 }
                                 StudentTab.STUDY -> {
@@ -630,7 +692,9 @@ fun NaadAppShell(
                                         showNotation = !isGuest &&
                                             prefs.registeredRole in setOf(UserRole.TEACHER, UserRole.ADMIN),
                                         onPromptSignIn = promptGuestSignIn,
-                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) }
+                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) },
+                                        useFullCatalog = !isGuest &&
+                                            prefs.registeredRole in setOf(UserRole.TEACHER, UserRole.ADMIN)
                                     )
                                 }
                                 StudentTab.RIYAAZ -> {
@@ -649,7 +713,12 @@ fun NaadAppShell(
                                         },
                                         onStartMic = { viewModel.startMicRecording() },
                                         onStopMicAndSave = { title, cat, raag, onSaved ->
-                                            viewModel.stopAndSaveMicRecording(title, cat, raag, onSaved)
+                                            viewModel.stopAndSaveMicRecording(
+                                                title = title,
+                                                category = cat,
+                                                raagTag = raag,
+                                                onSaved = onSaved
+                                            )
                                         },
                                         onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
                                         onStopAudio = { viewModel.stopAudio() },
@@ -707,7 +776,9 @@ fun NaadAppShell(
                                         },
                                         isGuest = isGuest,
                                         onPromptSignIn = promptGuestSignIn,
-                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) }
+                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) },
+                                        useFullCatalog = !isGuest &&
+                                            prefs.registeredRole in setOf(UserRole.TEACHER, UserRole.ADMIN)
                                     )
                                 }
                                 StudentTab.RECORDINGS -> {
@@ -746,7 +817,8 @@ fun NaadAppShell(
                                             onSelectRole = { role -> viewModel.switchWorkspace(role) },
                                             onBackUpNow = { viewModel.backUpToCloud() },
                                             onRestoreNow = { viewModel.restoreFromCloud() },
-                                            onBeforeSignOut = { viewModel.prepareForSignOut() }
+                                            onBeforeSignOut = { viewModel.prepareForSignOut() },
+                                            onJoinTeacherInvite = { invite -> viewModel.joinTeacherFromInvite(invite) }
                                         )
                                     }
                                 }
@@ -755,35 +827,182 @@ fun NaadAppShell(
 
                         UserRole.TEACHER -> {
                             BackHandler(enabled = activeTeacherTab != TeacherTab.DASHBOARD) {
-                                activeTeacherTab = TeacherTab.DASHBOARD
+                                if (activeTeacherTab == TeacherTab.LIBRARY &&
+                                    selectedPillar == StudyPillar.RAAG &&
+                                    selectedRaagItemId != null
+                                ) {
+                                    viewModel.stopAudio()
+                                    selectedRaagItemId = null
+                                } else {
+                                    viewModel.stopAudio()
+                                    activeTeacherTab = TeacherTab.DASHBOARD
+                                }
                             }
                             when (activeTeacherTab) {
                                 TeacherTab.DASHBOARD -> {
                                     TeacherDashboardScreen(
                                         state = appState,
                                         strings = strings,
+                                        teacherEmail = currentTeacherEmail,
+                                        teacherName = currentTeacherName,
                                         onOpenHomeworkReview = { activeTeacherTab = TeacherTab.HOMEWORK },
                                         onOpenStudents = { activeTeacherTab = TeacherTab.STUDENTS },
-                                        onOpenRiyaazMgmt = { activeTeacherTab = TeacherTab.RIYAAZ },
-                                        onOpenAssessments = { activeTeacherTab = TeacherTab.ASSESSMENTS },
-                                        playbackState = playbackState,
-                                        onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
-                                        onStopAudio = { viewModel.stopAudio() },
-                                        onMarkReviewed = { hw, fb -> viewModel.markHomeworkReviewed(hw, fb) },
+                                        onOpenRiyaazMgmt = { openEditor ->
+                                            teacherRiyaazOpenEditor = openEditor
+                                            activeTeacherTab = TeacherTab.RIYAAZ
+                                        },
                                         onCreateHomework = { stuId, title, instr, due, tier ->
                                             viewModel.createTeacherHomework(stuId, title, instr, due, tier)
-                                        }
+                                        },
+                                        onOpenPillar = { pillar ->
+                                            selectedPillar = pillar
+                                            selectedRaagItemId = null
+                                            studyHubShowingGrid = false
+                                            activeTeacherTab = TeacherTab.LIBRARY
+                                        },
+                                        onOpenQuizzes = {
+                                            activeTeacherTab = TeacherTab.QUIZZES
+                                        },
+                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) },
+                                        onShowBanner = { msg -> viewModel.showStatusBanner(msg) }
+                                    )
+                                }
+                                TeacherTab.LIBRARY -> {
+                                    StudentStudyHubScreen(
+                                        state = appState,
+                                        strings = strings,
+                                        selectedPillar = selectedPillar,
+                                        showingTopicGrid = false,
+                                        selectedRaagItemId = selectedRaagItemId,
+                                        playbackState = playbackState,
+                                        quizGenState = quizGenState,
+                                        onSelectPillar = {
+                                            selectedPillar = it
+                                            selectedRaagItemId = null
+                                            studyHubShowingGrid = false
+                                        },
+                                        onBackToTopicGrid = {
+                                            viewModel.stopAudio()
+                                            activeTeacherTab = TeacherTab.DASHBOARD
+                                        },
+                                        onBackToHome = {
+                                            viewModel.stopAudio()
+                                            activeTeacherTab = TeacherTab.DASHBOARD
+                                        },
+                                        onSelectRaagItem = { selectedRaagItemId = it },
+                                        onPlaySwaraTokens = { streamId, tokens, isPiano ->
+                                            viewModel.playSwaraSequence(streamId, tokens, isPiano)
+                                        },
+                                        onPlaySingleSwara = { token, streamId ->
+                                            viewModel.playSingleSwara(token, streamId)
+                                        },
+                                        onPlayTaalGrid = { streamId, matras, tempoMs ->
+                                            viewModel.playTaalGrid(streamId, matras, tempoMs)
+                                        },
+                                        onPlaySingleBol = { accent, streamId ->
+                                            viewModel.playSingleBol(accent, streamId)
+                                        },
+                                        onToggleTanpura = { viewModel.toggleTanpura() },
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        onSelectTonic = { viewModel.setSaTonic(it) },
+                                        onSaveNote = { itemId, note -> viewModel.saveStudentNote(itemId, note) },
+                                        onGenerateQuiz = { cat, diff, cnt -> viewModel.generateStudentQuiz(cat, diff, cnt) },
+                                        onSubmitQuiz = { _, _, _, _ -> },
+                                        onResetQuiz = { viewModel.resetStudentQuiz() },
+                                        onSelectNotation = { viewModel.setNotationSystem(it) },
+                                        isGuest = false,
+                                        showNotation = true,
+                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) },
+                                        useFullCatalog = true
+                                    )
+                                }
+                                TeacherTab.QUIZZES -> {
+                                    StudentQuizzesScreen(
+                                        state = appState,
+                                        onQuizCompleted = { _, _, _ -> },
+                                        isGuest = false,
+                                        onSelectLevelFilter = { viewModel.setSelectedLevelFilter(it) },
+                                        useFullCatalog = true
+                                    )
+                                }
+                                TeacherTab.CONTENT -> {
+                                    TeacherContentStudioScreen(
+                                        state = appState,
+                                        strings = strings,
+                                        recordingState = recordingState,
+                                        playbackState = playbackState,
+                                        initialMode = teacherContentStudioMode,
+                                        onStartMic = { viewModel.startMicRecording() },
+                                        onStopMicAndSaveComposition = { title, raag, compType, visibility, photoUri ->
+                                            viewModel.stopAndSaveMicRecording(
+                                                title = title,
+                                                category = "COMPOSITION",
+                                                raagTag = raag,
+                                                compositionType = compType,
+                                                visibility = visibility,
+                                                photoUri = photoUri
+                                            )
+                                        },
+                                        onUploadAudio = { title, raag, compType, visibility, uri, photoUri ->
+                                            viewModel.saveUploadedLibraryAudio(
+                                                title = title,
+                                                raagTag = raag,
+                                                compositionType = compType,
+                                                visibility = visibility,
+                                                uriString = uri,
+                                                photoUri = photoUri
+                                            )
+                                        },
+                                        onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
+                                        onStopAudio = { viewModel.stopAudio() },
+                                        onPlaySwaraTokens = { streamId, tokens, loopOrCue ->
+                                            viewModel.playSwaraSequence(streamId, tokens, loopOrCue)
+                                        },
+                                        onDeleteRecording = { viewModel.deleteRecording(it) },
+                                        onSaveRaagCompositions = { raag, comps, tier ->
+                                            viewModel.saveTeacherRaagCompositions(raag, comps, tier)
+                                        },
+                                        onSaveNewNotationComposition = { targetRaag, comp, existing, lvl, tier, photoUri ->
+                                            viewModel.saveTeacherNotationComposition(
+                                                targetRaag = targetRaag,
+                                                composition = comp,
+                                                existingRaagCompositions = existing,
+                                                levelOrder = lvl,
+                                                sharingTier = tier,
+                                                photoUri = photoUri
+                                            )
+                                        },
+                                        onUpdateNotationItem = { item, comp, tier ->
+                                            viewModel.updateTeacherNotationItem(item, comp, tier)
+                                        },
+                                        onSaveQuiz = { existingId, title, category, levelOrder, isPublic, questions ->
+                                            viewModel.saveTeacherQuiz(
+                                                existingId = existingId,
+                                                title = title,
+                                                category = category,
+                                                levelOrder = levelOrder,
+                                                isPublic = isPublic,
+                                                questions = questions
+                                            )
+                                        },
+                                        onDeleteQuiz = { item ->
+                                            viewModel.deleteTeacherQuiz(item)
+                                        },
+                                        onShowBanner = { msg -> viewModel.showStatusBanner(msg) }
                                     )
                                 }
                                 TeacherTab.STUDENTS -> {
                                     TeacherStudentsScreen(
                                         state = appState,
+                                        teacherEmail = currentTeacherEmail,
+                                        teacherName = currentTeacherName,
                                         onResolveLevelRequest = { stu, approve ->
                                             viewModel.resolveLevelRequest(stu, approve)
                                         },
-                                        onUpdateTeacherNote = { stu, note ->
-                                            viewModel.updateStudentTeacherNote(stu, note)
-                                        }
+                                        onSaveStudentDriveFolder = { stu, folderId, folderName ->
+                                            viewModel.updateStudentDriveFolder(stu, folderId, folderName)
+                                        },
+                                        onShowBanner = { msg -> viewModel.showStatusBanner(msg) }
                                     )
                                 }
                                 TeacherTab.RIYAAZ -> {
@@ -793,9 +1012,15 @@ fun NaadAppShell(
                                         teacherDrafts = teacherDrafts,
                                         recordingState = recordingState,
                                         playbackState = playbackState,
+                                        initialEditorExpanded = teacherRiyaazOpenEditor,
                                         onStartMic = { viewModel.startMicRecording() },
                                         onStopMicAndSave = { title, cat, raag, onSaved ->
-                                            viewModel.stopAndSaveMicRecording(title, cat, raag, onSaved)
+                                            viewModel.stopAndSaveMicRecording(
+                                                title = title,
+                                                category = cat,
+                                                raagTag = raag,
+                                                onSaved = onSaved
+                                            )
                                         },
                                         onAttachAudioUri = { title, cat, raag, uri, onSaved ->
                                             viewModel.saveImportedAudioRecord(title, cat, raag, uri, onSaved)
@@ -822,15 +1047,26 @@ fun NaadAppShell(
                                         },
                                         onSaveLogFeedback = { log, fb ->
                                             viewModel.saveRiyaazFeedback(log, fb)
-                                        }
+                                        },
+                                        onShowBanner = { msg -> viewModel.showStatusBanner(msg) }
                                     )
                                 }
                                 TeacherTab.HOMEWORK -> {
                                     TeacherHomeworkMgmtScreen(
                                         state = appState,
                                         playbackState = playbackState,
+                                        teacherEmail = currentTeacherEmail,
                                         onCreateHomework = { stuId, title, instr, due, tier ->
                                             viewModel.createTeacherHomework(stuId, title, instr, due, tier)
+                                        },
+                                        onMarkSubmittedExternally = { hw, channel, note ->
+                                            viewModel.markHomeworkSubmittedByTeacher(hw, channel, note)
+                                        },
+                                        onAttachDriveSubmission = { hw, path, title, note ->
+                                            viewModel.attachDriveHomeworkSubmission(hw, path, title, note)
+                                        },
+                                        onSaveStudentDriveFolder = { stu, folderId, folderName ->
+                                            viewModel.updateStudentDriveFolder(stu, folderId, folderName)
                                         },
                                         onMarkReviewed = { hw, fb ->
                                             viewModel.markHomeworkReviewed(hw, fb)
@@ -839,46 +1075,12 @@ fun NaadAppShell(
                                             viewModel.publishTeacherSupplementaryMaterial(title, pillar, lvl, body, tier, citation)
                                         },
                                         onPlayAudio = { streamId, path -> viewModel.playAudioFile(streamId, path) },
-                                        onStopAudio = { viewModel.stopAudio() }
-                                    )
-                                }
-                                TeacherTab.ASSESSMENTS -> {
-                                    TeacherAssessmentsAndQuizScreen(
-                                        state = appState,
-                                        teacherQuizDraftState = teacherQuizDraftState,
-                                        onRecordAssessment = { stuId, title, score, maxScore, lvl, remarks ->
-                                            viewModel.recordTeacherAssessment(stuId, title, score, maxScore, lvl, remarks)
-                                        },
-                                        onGenerateTeacherQuiz = { cat, diff, cnt, lvl ->
-                                            viewModel.generateTeacherQuiz(cat, diff, cnt, lvl)
-                                        },
-                                        onApproveAndAssignQuiz = { stuId, cat, diff, qs ->
-                                            viewModel.approveAndAssignTeacherQuiz(stuId, cat, diff, qs)
-                                        }
-                                    )
-                                }
-                                TeacherTab.RECORDINGS -> {
-                                    val raagOptions = remember(appState.allCurriculum) {
-                                        appState.allCurriculum
-                                            .filter { it.pillar == "RAAG" }
-                                            .map { it.raagOrTopic }
-                                            .distinct()
-                                            .sorted()
-                                    }
-                                    MyRecordingsScreen(
-                                        prefs = prefs,
-                                        strings = strings,
-                                        recordings = appState.visibleRecordingsFor(UserRole.TEACHER, false),
-                                        playbackState = playbackState,
-                                        onPlayRecording = { rec -> viewModel.playAudioFile("rec_${rec.id}", rec.filePath) },
                                         onStopAudio = { viewModel.stopAudio() },
-                                        onDeleteRecording = { viewModel.deleteRecording(it) },
-                                        availableRaags = raagOptions,
-                                        onUploadAudio = { title, raag, compType, visibility, uri ->
-                                            viewModel.saveUploadedLibraryAudio(title, raag, compType, visibility, uri)
+                                        onOpenContentStudio = { mode ->
+                                            teacherContentStudioMode = mode
+                                            activeTeacherTab = TeacherTab.CONTENT
                                         },
-                                        onCreatePracticePlan = { activeTeacherTab = TeacherTab.RIYAAZ },
-                                        onCreateHomework = { activeTeacherTab = TeacherTab.HOMEWORK }
+                                        onShowBanner = { msg -> viewModel.showStatusBanner(msg) }
                                     )
                                 }
                                 TeacherTab.SETTINGS -> {

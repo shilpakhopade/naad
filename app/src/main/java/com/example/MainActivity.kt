@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -29,10 +30,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Mandatory: Initialize Firebase App Check with intent BEFORE UI / ViewModel Firebase usage
         configureAppCheck(this, intent)
+        naadViewModel.consumeIncomingInviteUri(intent?.dataString)
         enableEdgeToEdge()
         setContent {
             val appState by naadViewModel.appState.collectAsStateWithLifecycle()
             val authState by naadViewModel.authSessionState.collectAsStateWithLifecycle()
+            val pendingInvite by naadViewModel.pendingInvite.collectAsStateWithLifecycle()
             val palette = appState.prefs.themePalette
             val isDarkCanvas = palette == NaadThemePalette.ROYAL_PURPLE_GOLD ||
                 palette == NaadThemePalette.ARCHIVAL_SINDOOR
@@ -65,8 +68,17 @@ class MainActivity : ComponentActivity() {
                                 state = session,
                                 levels = appState.levels,
                                 initialLanguage = appState.prefs.language,
-                                onCompleteSignUp = { name, role, levelOrder, lang ->
-                                    naadViewModel.completeSignUpOnboarding(name, role, levelOrder, lang)
+                                pendingInvite = pendingInvite,
+                                onConsumePendingInvite = { naadViewModel.clearPendingInvite() },
+                                onCompleteSignUp = { name, role, levelOrder, lang, teacherEmail, teacherName ->
+                                    naadViewModel.completeSignUpOnboarding(
+                                        displayName = name,
+                                        role = role,
+                                        approvedLevelOrder = levelOrder,
+                                        language = lang,
+                                        invitedTeacherEmail = teacherEmail,
+                                        invitedTeacherName = teacherName
+                                    )
                                 },
                                 onBeforeSignOut = { naadViewModel.prepareForSignOut() }
                             )
@@ -91,5 +103,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        naadViewModel.consumeIncomingInviteUri(intent.dataString)
     }
 }

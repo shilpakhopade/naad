@@ -35,8 +35,8 @@ data class NaadUserPreferences(
     val showRomanTransliteration: Boolean = false,
     val saTonic: SaTonic = SaTonic.G_SHARP,
     val notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
-    val activeStudentId: String = "stu_ananya",
-    val activeParentChildId: String = "stu_ananya",
+    val activeStudentId: String = "stu_shilpa",
+    val activeParentChildId: String = "stu_aarna",
     val lastBackupEpochMs: Long = 0L,
     val selectedLevelFilter: Int? = null,
     val displayName: String = "",
@@ -63,7 +63,7 @@ class NaadPreferencesStore(private val context: Context) {
         val SERVER_ACTIVE_EXAM_TERM = stringPreferencesKey("server_active_exam_term")
         val SERVER_DEFAULT_SA_TONIC = stringPreferencesKey("server_default_sa_tonic")
         val SERVER_LAST_SYNC_MS = longPreferencesKey("server_last_sync_ms")
-        val MIGRATED_ANANYA_VISHARAD_POORNA = booleanPreferencesKey("migrated_ananya_visharad_poorna")
+        val MIGRATED_KHOPADE_ROSTER_V1 = booleanPreferencesKey("migrated_khopade_roster_v1")
     }
 
     val preferences: Flow<NaadUserPreferences> = context.naadDataStore.data.map { prefs ->
@@ -80,8 +80,8 @@ class NaadPreferencesStore(private val context: Context) {
             showRomanTransliteration = prefs[Keys.SHOW_ROMAN] ?: false,
             saTonic = SaTonic.fromName(prefs[Keys.SA_TONIC] ?: SaTonic.G_SHARP.name),
             notationSystem = NotationSystem.fromName(prefs[Keys.NOTATION_SYSTEM]),
-            activeStudentId = prefs[Keys.ACTIVE_STUDENT_ID] ?: "stu_ananya",
-            activeParentChildId = prefs[Keys.ACTIVE_PARENT_CHILD_ID] ?: "stu_ananya",
+            activeStudentId = prefs[Keys.ACTIVE_STUDENT_ID] ?: "stu_shilpa",
+            activeParentChildId = prefs[Keys.ACTIVE_PARENT_CHILD_ID] ?: "stu_aarna",
             lastBackupEpochMs = prefs[Keys.LAST_BACKUP_MS] ?: 0L,
             selectedLevelFilter = prefs[Keys.SELECTED_LEVEL_FILTER]?.takeIf { it > 0 },
             displayName = prefs[Keys.DISPLAY_NAME].orEmpty(),
@@ -175,10 +175,10 @@ class NaadPreferencesStore(private val context: Context) {
         context.naadDataStore.edit { it[Keys.SERVER_LAST_SYNC_MS] = epochMs }
     }
 
-    suspend fun hasMigratedAnanyaToVisharadPoorna(): Boolean =
-        context.naadDataStore.data.first()[Keys.MIGRATED_ANANYA_VISHARAD_POORNA] ?: false
+    suspend fun hasMigratedKhopadeRosterV1(): Boolean =
+        context.naadDataStore.data.first()[Keys.MIGRATED_KHOPADE_ROSTER_V1] ?: false
 
-    suspend fun markMigratedAnanyaToVisharadPoorna() {
-        context.naadDataStore.edit { it[Keys.MIGRATED_ANANYA_VISHARAD_POORNA] = true }
+    suspend fun markMigratedKhopadeRosterV1() {
+        context.naadDataStore.edit { it[Keys.MIGRATED_KHOPADE_ROSTER_V1] = true }
     }
 }

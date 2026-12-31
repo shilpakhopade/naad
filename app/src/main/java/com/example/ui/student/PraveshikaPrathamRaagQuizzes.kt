@@ -62,23 +62,23 @@ object PraveshikaPrathamRaagQuizzes {
             q(
                 id = "pp_ts_2",
                 isMr = isMr,
-                promptEn = "Which pair of raags studied up to Praveshika Pratham both belong to Kalyan Thaat?",
-                promptMr = "प्रवेशिका प्रथमपर्यंतच्या अभ्यासक्रमात कोणते दोन राग कल्याण थाटाचे आहेत?",
+                promptEn = "Which pair of raags studied up to Praveshika Pratham both belong to Bilawal Thaat?",
+                promptMr = "प्रवेशिका प्रथमपर्यंतच्या अभ्यासक्रमात कोणते दोन राग बिलावल थाटाचे आहेत?",
                 optionsEn = listOf(
-                    "Yaman and Bhupali",
-                    "Yaman and Desh",
                     "Durga and Bhupali",
+                    "Yaman and Desh",
+                    "Yaman and Bhupali",
                     "Kafi and Khamaj"
                 ),
                 optionsMr = listOf(
-                    "यमन आणि भूपाली",
-                    "यमन आणि देश",
                     "दुर्गा आणि भूपाली",
+                    "यमन आणि देश",
+                    "यमन आणि भूपाली",
                     "काफी आणि खमाज"
                 ),
                 correctIndex = 0,
-                explanationEn = "Both Yaman and Bhupali belong to Kalyan Thaat (though Bhupali omits Ma completely).",
-                explanationMr = "यमन आणि भूपाली हे दोन्ही कल्याण थाटाचे राग आहेत (भूपालीत म व नि वर्ज्य असतात)."
+                explanationEn = "Both Durga and Bhupali belong to Bilawal Thaat (all Shuddha swaras), whereas Yaman belongs to Kalyan Thaat.",
+                explanationMr = "दुर्गा आणि भूपाली हे दोन्ही बिलावल थाटाचे (सर्व शुद्ध स्वर) राग आहेत, तर यमन कल्याण थाटाचा आहे."
             ),
             q(
                 id = "pp_ts_3",
@@ -379,8 +379,8 @@ object PraveshikaPrathamRaagQuizzes {
                     "बागेश्री आणि खमाज"
                 ),
                 correctIndex = 0,
-                explanationEn = "Both Yaman and Bhupali (Kalyan Thaat) are 1st Prahar evening raags.",
-                explanationMr = "यमन आणि भूपाली हे दोन्ही कल्याण थाटाचे राग संध्याकाळी (पहिल्या प्रहरात) गायले जातात."
+                explanationEn = "Both Yaman (Kalyan Thaat) and Bhupali (Bilawal Thaat) are 1st Prahar evening raags.",
+                explanationMr = "यमन (कल्याण थाट) आणि भूपाली (बिलावल थाट) हे दोन्ही संध्याकाळी (पहिल्या प्रहरात) गायले जातात."
             ),
             q(
                 id = "pp_jt_5",

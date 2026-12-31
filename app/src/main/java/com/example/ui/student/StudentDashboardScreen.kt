@@ -84,18 +84,23 @@ fun StudentDashboardScreen(
     modifier: Modifier = Modifier,
     isGuest: Boolean = false,
     onPromptSignIn: (String?) -> Unit = {},
-    onSelectLevelFilter: (Int?) -> Unit = {}
+    onSelectLevelFilter: (Int?) -> Unit = {},
+    useFullCatalog: Boolean = false
 ) {
     val ext = NaadTheme.colors
     val isMr = state.prefs.language == NaadLanguage.MR
     val student = state.currentStudent
-    val studentId = student?.id ?: "stu_ananya"
+    val studentId = student?.id ?: "stu_shilpa"
     val studentGroup = student?.groupName ?: ""
-    val curriculum = if (isGuest) state.guestPreviewCatalog else state.studentApprovedCurriculum
+    val curriculum = when {
+        isGuest -> state.guestPreviewCatalog
+        useFullCatalog -> state.teacherLibraryCatalog
+        else -> state.studentApprovedCurriculum
+    }
     val orderedLevels = remember(state.studentActiveLevels) {
         state.studentActiveLevels.sortedBy { it.levelOrder }
     }
-    val selectedLevel = state.prefs.selectedLevelFilter
+    val selectedLevel = if (isGuest) 1 else state.prefs.selectedLevelFilter
     var showLevelSheet by remember { mutableStateOf(false) }
     val filteredCurriculum = remember(curriculum, selectedLevel, isGuest) {
         if (isGuest || selectedLevel == null) curriculum
@@ -116,7 +121,13 @@ fun StudentDashboardScreen(
     val taalCount = filteredCurriculum.count { it.pillar == "TAALS" }
     val taalL1Count = curriculum.count { it.pillar == "TAALS" && it.levelOrder <= 1 }
     val pendingHwCount = state.homework.count { it.studentId == studentId && it.status == "ASSIGNED" }
-    val effectiveRoutine = resolveEffectiveRoutine(state.routines, studentId, studentGroup, dayOfWeek = 5)
+    val effectiveRoutine = resolveEffectiveRoutine(
+        state.routines,
+        studentId,
+        studentGroup,
+        dayOfWeek = 5,
+        levelOrder = selectedLevel ?: student?.approvedLevelOrder ?: 1
+    )
     val riyaazMinutes = effectiveRoutine?.targetMinutes ?: 30
     val staticAndRaagQuizzes = remember(isMr) {
         PrarambhikRaagQuizzes.buildQuizzes(isMr) +
@@ -295,32 +306,30 @@ fun StudentDashboardScreen(
                     }
                 }
             }
-            if (!isGuest && orderedLevels.isNotEmpty()) {
+            if (orderedLevels.isNotEmpty()) {
+                val isFiltered = !isGuest && selectedLevel != null
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (selectedLevel != null) {
-                            if (isMr) "स्तरानुसार अभ्यासक्रम" else "Filtered by level"
-                        } else {
-                            if (isMr) "अभ्यासक्रम स्तर" else "Syllabus level"
-                        },
+                        text = if (isMr) "स्तर" else "Level",
                         style = MaterialTheme.typography.labelLarge,
                         color = ext.onCanvasMuted
                     )
                     Surface(
+                        onClick = { showLevelSheet = true },
+                        enabled = !isGuest,
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .clickable { showLevelSheet = true }
+                            .alpha(if (isGuest) 0.72f else 1f)
                             .testTag("home_level_picker_button"),
                         shape = RoundedCornerShape(50),
-                        color = if (selectedLevel != null) MaterialTheme.colorScheme.primaryContainer else ext.card,
+                        color = if (isFiltered) MaterialTheme.colorScheme.primaryContainer else ext.card,
                         border = BorderStroke(
                             width = 1.dp,
-                            color = if (selectedLevel != null) MaterialTheme.colorScheme.primary else ext.cardBorder
+                            color = if (isFiltered) MaterialTheme.colorScheme.primary else ext.cardBorder
                         )
                     ) {
                         Row(
@@ -329,25 +338,31 @@ fun StudentDashboardScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.FilterList,
+                                imageVector = if (isGuest) Icons.Filled.Lock else Icons.Filled.FilterList,
                                 contentDescription = null,
-                                tint = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
+                                tint = if (isFiltered) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
                                 modifier = Modifier.size(16.dp)
                             )
                             Text(
                                 text = activeLevelLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Medium,
-                                color = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.ink,
+                                color = when {
+                                    isGuest -> ext.secondaryInk
+                                    isFiltered -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> ext.ink
+                                },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Icon(
-                                imageVector = Icons.Filled.KeyboardArrowDown,
-                                contentDescription = if (isMr) "स्तर निवडा" else "Choose level",
-                                tint = if (selectedLevel != null) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            if (!isGuest) {
+                                Icon(
+                                    imageVector = Icons.Filled.KeyboardArrowDown,
+                                    contentDescription = if (isMr) "स्तर निवडा" else "Choose level",
+                                    tint = if (isFiltered) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -369,7 +384,7 @@ fun StudentDashboardScreen(
         }
     }
 
-    if (showLevelSheet) {
+    if (showLevelSheet && !isGuest) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showLevelSheet = false },
@@ -384,7 +399,7 @@ fun StudentDashboardScreen(
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
-                    text = if (isMr) "अॅपसाठी स्तर निवडा" else "App-Wide Level Filter",
+                    text = if (isMr) "स्तर" else "Level",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = ext.ink
@@ -531,10 +546,12 @@ fun resolveEffectiveRoutine(
     routines: List<RiyaazRoutineEntity>,
     studentId: String,
     groupName: String,
-    dayOfWeek: Int
+    dayOfWeek: Int,
+    levelOrder: Int = 0
 ): RiyaazRoutineEntity? {
     val active = routines.filter { !it.isDraft && it.dayOfWeek == dayOfWeek }
     return active.firstOrNull { it.scope == "STUDENT" && it.targetId == studentId }
         ?: active.firstOrNull { it.scope == "GROUP" && it.targetId == groupName }
+        ?: active.firstOrNull { it.scope == "LEVEL" && levelOrder > 0 && it.targetId == "level_$levelOrder" }
         ?: active.firstOrNull { it.scope == "DEFAULT" }
 }

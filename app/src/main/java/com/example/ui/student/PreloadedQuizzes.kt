@@ -388,3 +388,86 @@ object PreloadedQuizzesCatalog {
         )
     }
 }
+
+data class TeacherQuizPayload(
+    val category: PreloadedQuizCategory = PreloadedQuizCategory.RAAG_TAAL_INFO,
+    val difficulty: PreloadedQuizDifficulty = PreloadedQuizDifficulty.FOUNDATION,
+    val questions: List<PreloadedQuizQuestion> = emptyList()
+)
+
+object TeacherQuizJsonCodec {
+    fun encode(payload: TeacherQuizPayload): String {
+        val root = org.json.JSONObject().apply {
+            put("category", payload.category.id)
+            put("difficulty", payload.difficulty.id)
+            val arr = org.json.JSONArray()
+            payload.questions.forEachIndexed { idx, q ->
+                arr.put(
+                    org.json.JSONObject().apply {
+                        put("id", q.id.ifBlank { "tq_${idx + 1}" })
+                        put("prompt", q.prompt.trim())
+                        put("options", org.json.JSONArray(q.options.map { it.trim() }))
+                        put("correctIndex", q.correctIndex.coerceIn(0, (q.options.size - 1).coerceAtLeast(0)))
+                        put("explanation", q.explanation.trim())
+                    }
+                )
+            }
+            put("questions", arr)
+        }
+        return root.toString()
+    }
+
+    fun decode(rawJson: String): TeacherQuizPayload {
+        if (rawJson.isBlank()) return TeacherQuizPayload()
+        return runCatching {
+            val root = org.json.JSONObject(rawJson)
+            val catId = root.optString("category", PreloadedQuizCategory.RAAG_TAAL_INFO.id)
+            val diffId = root.optString("difficulty", PreloadedQuizDifficulty.FOUNDATION.id)
+            val category = PreloadedQuizCategory.entries.firstOrNull { it.id == catId }
+                ?: PreloadedQuizCategory.RAAG_TAAL_INFO
+            val difficulty = PreloadedQuizDifficulty.entries.firstOrNull { it.id == diffId }
+                ?: PreloadedQuizDifficulty.FOUNDATION
+            val arr = root.optJSONArray("questions") ?: org.json.JSONArray()
+            val questions = buildList {
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val prompt = obj.optString("prompt").trim()
+                    val optArr = obj.optJSONArray("options") ?: continue
+                    val options = (0 until optArr.length()).map { idx -> optArr.optString(idx).trim() }
+                        .filter { it.isNotBlank() }
+                    if (prompt.isBlank() || options.size < 2) continue
+                    val correctIdx = obj.optInt("correctIndex", 0).coerceIn(0, options.lastIndex)
+                    add(
+                        PreloadedQuizQuestion(
+                            id = obj.optString("id").ifBlank { "tq_${i + 1}" },
+                            category = category,
+                            difficulty = difficulty,
+                            prompt = prompt,
+                            options = options,
+                            correctIndex = correctIdx,
+                            explanation = obj.optString("explanation").trim()
+                        )
+                    )
+                }
+            }
+            TeacherQuizPayload(category = category, difficulty = difficulty, questions = questions)
+        }.getOrDefault(TeacherQuizPayload())
+    }
+}
+
+fun com.example.data.local.CurriculumItemEntity.toPreloadedQuiz(): PreloadedQuiz? {
+    if (pillar != "QUIZZES" || subType != "TEACHER_QUIZ" || contentStatus != "ACTIVE") return null
+    val payload = TeacherQuizJsonCodec.decode(compositionsJson)
+    if (payload.questions.isEmpty()) return null
+    return PreloadedQuiz(
+        id = id,
+        title = titleEn.ifBlank { raagOrTopic },
+        titleMr = titleMr.ifBlank { titleEn.ifBlank { raagOrTopic } },
+        category = payload.category,
+        difficulty = payload.difficulty,
+        questions = payload.questions,
+        isGuestFree = sharingTier == "PUBLIC_APPROVED",
+        levelOrder = levelOrder.coerceIn(1, 7)
+    )
+}
+

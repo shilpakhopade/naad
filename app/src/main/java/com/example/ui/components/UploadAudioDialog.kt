@@ -55,6 +55,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.teacher.ContentPhotoPickerCard
 import com.example.ui.theme.NaadTheme
 
 val COMPOSITION_TYPES = listOf(
@@ -98,7 +99,8 @@ fun UploadAudioDialog(
     availableRaags: List<String>,
     isMr: Boolean,
     onDismiss: () -> Unit,
-    onUpload: (title: String, raag: String, compositionType: String, visibility: String, uriString: String) -> Unit
+    onUpload: (title: String, raag: String, compositionType: String, visibility: String, uriString: String) -> Unit = { _, _, _, _, _ -> },
+    onUploadWithPhoto: ((title: String, raag: String, compositionType: String, visibility: String, uriString: String, photoUri: String) -> Unit)? = null
 ) {
     val ext = NaadTheme.colors
     val context = LocalContext.current
@@ -110,6 +112,7 @@ fun UploadAudioDialog(
 
     var pickedUri by remember { mutableStateOf<String?>(null) }
     var pickedFileName by remember { mutableStateOf<String?>(null) }
+    var pickedPhotoUri by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var selectedRaag by remember { mutableStateOf(raagOptions.firstOrNull() ?: "Other / General") }
     var selectedComposition by remember { mutableStateOf(COMPOSITION_TYPES[1]) } // Chhota Khayal
@@ -377,6 +380,16 @@ fun UploadAudioDialog(
                         testTag = "upload_audio_visibility_public"
                     )
                 }
+
+                if (onUploadWithPhoto != null) {
+                    ContentPhotoPickerCard(
+                        photoUri = pickedPhotoUri,
+                        isMr = isMr,
+                        onPhotoSelected = { pickedPhotoUri = it },
+                        onRemovePhoto = { pickedPhotoUri = "" },
+                        testTagPrefix = "upload_dialog_photo"
+                    )
+                }
             }
         },
         confirmButton = {
@@ -384,13 +397,24 @@ fun UploadAudioDialog(
                 onClick = {
                     val uri = pickedUri ?: return@Button
                     val cleanRaag = if (selectedRaag == "Other / General") "" else selectedRaag
-                    onUpload(
-                        title.trim(),
-                        cleanRaag,
-                        selectedComposition,
-                        visibility,
-                        uri
-                    )
+                    if (onUploadWithPhoto != null) {
+                        onUploadWithPhoto(
+                            title.trim(),
+                            cleanRaag,
+                            selectedComposition,
+                            visibility,
+                            uri,
+                            pickedPhotoUri
+                        )
+                    } else {
+                        onUpload(
+                            title.trim(),
+                            cleanRaag,
+                            selectedComposition,
+                            visibility,
+                            uri
+                        )
+                    }
                 },
                 enabled = pickedUri != null && title.trim().isNotEmpty(),
                 modifier = Modifier

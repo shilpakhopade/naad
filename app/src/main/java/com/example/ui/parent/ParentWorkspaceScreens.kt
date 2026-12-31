@@ -62,12 +62,12 @@ fun ParentReadOnlyWorkspaceScreen(
 
     // Verified linked children for parent account
     val linkedChildren = remember(state.students) {
-        state.students.filter { it.id == "stu_ananya" || it.id == "stu_aarav" }
+        state.students.filter { it.id == "stu_aarna" || it.id == "stu_saanvi" }
             .ifEmpty { state.students.take(2) }
     }
     val activeChild = linkedChildren.firstOrNull { it.id == state.prefs.activeParentChildId }
         ?: linkedChildren.firstOrNull()
-    val childId = activeChild?.id ?: "stu_ananya"
+    val childId = activeChild?.id ?: "stu_aarna"
 
     val childHw = remember(state.homework, childId) {
         state.homework.filter { it.studentId == childId }

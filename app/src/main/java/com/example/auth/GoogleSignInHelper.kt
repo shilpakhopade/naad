@@ -11,6 +11,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
+import com.example.model.UserRole
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -30,13 +31,54 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 
+const val NAAD_GURU_EMAIL = "naadaguru@gmail.com"
+const val NAAD_GURU_DISPLAY_NAME = "Naad Guru"
+const val SHILPA_EMAIL = "shilpa.a.khopade@gmail.com"
+const val AARNA_EMAIL = "aarna.khopade@gmail.com"
+const val SAANVI_EMAIL = "saanvi.khopade@gmail.com"
+
 val NAAD_ADMIN_EMAILS = setOf(
-    "naadaguru@gmail.com"
+    NAAD_GURU_EMAIL
 )
+
+fun isGuruAdminEmail(email: String): Boolean =
+    email.trim().lowercase() in NAAD_ADMIN_EMAILS
 
 fun FirebaseUser?.isVerifiedNaadAdmin(): Boolean =
     this != null && isEmailVerified &&
         NAAD_ADMIN_EMAILS.any { it.equals(email, ignoreCase = true) }
+
+fun allowedRolesForEmail(email: String, isVerifiedAdmin: Boolean): List<UserRole> {
+    val normalized = email.trim().lowercase()
+    return when {
+        isVerifiedAdmin -> listOf(UserRole.TEACHER, UserRole.ADMIN)
+        normalized in NAAD_ADMIN_EMAILS -> listOf(UserRole.TEACHER)
+        normalized == SHILPA_EMAIL -> listOf(UserRole.STUDENT, UserRole.PARENT)
+        normalized == AARNA_EMAIL || normalized == SAANVI_EMAIL -> listOf(UserRole.STUDENT)
+        else -> listOf(UserRole.STUDENT, UserRole.TEACHER, UserRole.PARENT)
+    }
+}
+
+fun defaultRoleForEmail(
+    email: String,
+    currentRole: UserRole,
+    isVerifiedAdmin: Boolean
+): UserRole {
+    val allowed = allowedRolesForEmail(email, isVerifiedAdmin)
+    return if (currentRole in allowed) currentRole else allowed.first()
+}
+
+fun defaultDisplayNameForEmail(email: String, rawName: String): String {
+    val clean = rawName.trim()
+    return if (
+        isGuruAdminEmail(email) &&
+        (clean.isBlank() || clean.contains("ananya", ignoreCase = true))
+    ) {
+        NAAD_GURU_DISPLAY_NAME
+    } else {
+        clean
+    }
+}
 
 fun FirebaseAuth.authStateFlow(): Flow<FirebaseUser?> = callbackFlow {
     val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->

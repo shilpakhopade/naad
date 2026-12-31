@@ -21,7 +21,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RoleDraftEntity::class,
         PublicSubmissionEntity::class
     ],
-    version = 6,
+    version = 8,
     exportSchema = false
 )
 abstract class NaadDatabase : RoomDatabase() {
@@ -68,6 +68,22 @@ abstract class NaadDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE curriculum_items ADD COLUMN photoUri TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE student_profiles ADD COLUMN email TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE student_profiles ADD COLUMN teacherEmail TEXT NOT NULL DEFAULT 'naadaguru@gmail.com'")
+                db.execSQL("ALTER TABLE audio_recordings ADD COLUMN photoUri TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE student_profiles ADD COLUMN driveFolderId TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE student_profiles ADD COLUMN driveFolderName TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): NaadDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -75,7 +91,15 @@ abstract class NaadDatabase : RoomDatabase() {
                     NaadDatabase::class.java,
                     "naad_gurukul.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(
+                        MIGRATION_1_2,
+                        MIGRATION_2_3,
+                        MIGRATION_3_4,
+                        MIGRATION_4_5,
+                        MIGRATION_5_6,
+                        MIGRATION_6_7,
+                        MIGRATION_7_8
+                    )
                     .build()
                     .also { INSTANCE = it }
             }

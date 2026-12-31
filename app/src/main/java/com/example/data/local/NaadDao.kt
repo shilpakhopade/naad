@@ -47,11 +47,17 @@ interface NaadDao {
     @Query("SELECT * FROM student_profiles WHERE id = :id")
     suspend fun getStudentById(id: String): StudentProfileEntity?
 
+    @Query("SELECT * FROM student_profiles WHERE LOWER(email) = LOWER(:email) LIMIT 1")
+    suspend fun getStudentByEmail(email: String): StudentProfileEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertStudents(students: List<StudentProfileEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertStudent(student: StudentProfileEntity)
+
+    @Query("DELETE FROM student_profiles WHERE id IN (:ids)")
+    suspend fun deleteStudentsByIds(ids: List<String>)
 
     @Query("SELECT * FROM riyaaz_routines ORDER BY dayOfWeek ASC")
     fun observeAllRoutines(): Flow<List<RiyaazRoutineEntity>>
@@ -77,6 +83,9 @@ interface NaadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertRiyaazLog(log: RiyaazLogEntity)
 
+    @Query("DELETE FROM riyaaz_logs WHERE id IN (:ids)")
+    suspend fun deleteRiyaazLogsByIds(ids: List<String>)
+
     @Query("SELECT * FROM homework_items ORDER BY createdAtMs DESC")
     fun observeAllHomework(): Flow<List<HomeworkEntity>>
 
@@ -89,6 +98,9 @@ interface NaadDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertHomework(item: HomeworkEntity)
 
+    @Query("DELETE FROM homework_items WHERE id IN (:ids)")
+    suspend fun deleteHomeworkByIds(ids: List<String>)
+
     @Query("SELECT * FROM assessments ORDER BY dateIso DESC")
     fun observeAllAssessments(): Flow<List<AssessmentEntity>>
 
@@ -100,6 +112,9 @@ interface NaadDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAssessment(item: AssessmentEntity)
+
+    @Query("DELETE FROM assessments WHERE id IN (:ids)")
+    suspend fun deleteAssessmentsByIds(ids: List<String>)
 
     @Query("DELETE FROM assessments WHERE origin = 'OFFICIAL_ABGMV_RECORD'")
     suspend fun deleteOfficialAbgmvAssessments()
@@ -148,4 +163,7 @@ interface NaadDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertPublicSubmission(item: PublicSubmissionEntity)
+
+    @Query("DELETE FROM public_submissions WHERE id IN (:ids)")
+    suspend fun deletePublicSubmissionsByIds(ids: List<String>)
 }

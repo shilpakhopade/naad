@@ -109,6 +109,7 @@ import com.example.ui.components.localizedBody
 import com.example.ui.components.localizedName
 import com.example.ui.components.localizedTitle
 import com.example.ui.localization.NaadStrings
+import com.example.ui.teacher.ContentPhotoPreviewBanner
 import com.example.ui.theme.NaadScriptStyles
 import com.example.ui.theme.NaadTheme
 
@@ -330,7 +331,7 @@ fun StudentRaagJourney(
                 isGuest = isGuest,
                 onPromptSignIn = onPromptSignIn,
                 onBackToHome = onBackToHome,
-                selectedLevel = selectedLevelFilter,
+                selectedLevel = if (isGuest) 1 else selectedLevelFilter,
                 onSelectLevel = onSelectLevelFilter,
                 onOpenRaag = { item ->
                     if (isGuest && item.levelOrder > 1) {
@@ -541,22 +542,23 @@ private fun RaagDirectoryScreen(
                             }
                         }
                     }
+                    val isFiltered = !isGuest && selectedLevel != null
                     Surface(
+                        onClick = { showLevelSheet = true },
+                        enabled = !isGuest,
                         modifier = Modifier
-                            .widthIn(max = 114.dp)
+                            .widthIn(max = 126.dp)
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(50))
-                            .clickable { showLevelSheet = true }
                             .testTag("raag_level_picker_button"),
                         shape = RoundedCornerShape(50),
-                        color = if (selectedLevel != null) {
+                        color = if (isFiltered) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
                             ext.tint
                         },
                         border = BorderStroke(
                             width = 1.dp,
-                            color = if (selectedLevel != null) {
+                            color = if (isFiltered) {
                                 MaterialTheme.colorScheme.primary
                             } else {
                                 ext.hairline
@@ -572,23 +574,27 @@ private fun RaagDirectoryScreen(
                                 text = pickerLabel,
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Medium,
-                                color = if (selectedLevel != null) {
-                                    MaterialTheme.colorScheme.onPrimaryContainer
-                                } else {
-                                    ext.ink
+                                color = when {
+                                    isGuest -> ext.secondaryInk
+                                    isFiltered -> MaterialTheme.colorScheme.onPrimaryContainer
+                                    else -> ext.ink
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Icon(
-                                imageVector = Icons.Filled.KeyboardArrowDown,
-                                contentDescription = if (isMr) "स्तर निवडा" else "Choose level",
-                                tint = if (selectedLevel != null) {
+                                imageVector = if (isGuest) Icons.Filled.Lock else Icons.Filled.KeyboardArrowDown,
+                                contentDescription = if (isGuest) {
+                                    if (isMr) "कुलूपबंद" else "Locked"
+                                } else {
+                                    if (isMr) "स्तर निवडा" else "Choose level"
+                                },
+                                tint = if (isFiltered) {
                                     MaterialTheme.colorScheme.onPrimaryContainer
                                 } else {
                                     ext.secondaryInk
                                 },
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(if (isGuest) 14.dp else 18.dp)
                             )
                         }
                     }
@@ -644,7 +650,7 @@ private fun RaagDirectoryScreen(
         }
     }
 
-    if (showLevelSheet) {
+    if (showLevelSheet && !isGuest) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ModalBottomSheet(
             onDismissRequest = { showLevelSheet = false },
@@ -659,7 +665,7 @@ private fun RaagDirectoryScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = if (isMr) "स्तर निवडा" else "Select Level",
+                    text = if (isMr) "स्तर" else "Level",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     color = ext.ink,
@@ -1492,7 +1498,10 @@ private fun RaagCompositionItemContent(
     val isFullPlaying = playbackState.isPlaying && playbackState.activeStreamId == compStreamId
     val activeCellIdx = if (isAnyBandishStreamActive) playbackState.activeMatraIndex else -1
     val hasNotation = bandish.sections.isNotEmpty() &&
-        (showNotation || category == CompositionCategory.SARGAMGEET)
+        (showNotation ||
+            category == CompositionCategory.SARGAMGEET ||
+            category == CompositionCategory.ALAAP ||
+            category == CompositionCategory.TAAN)
     val fullTokens = remember(bandish, selectedBpm) {
         buildPlaybackTokensForBandish(bandish, bpm = selectedBpm, includeTablaCue = true)
     }
@@ -1634,6 +1643,12 @@ private fun RaagCompositionItemContent(
                         .padding(horizontal = 18.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+            if (bandish.photoUri.isNotBlank()) {
+                ContentPhotoPreviewBanner(
+                    photoUri = bandish.photoUri,
+                    isMr = isMr
+                )
+            }
             if (hasNotation) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

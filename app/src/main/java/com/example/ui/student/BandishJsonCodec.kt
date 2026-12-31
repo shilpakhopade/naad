@@ -25,6 +25,7 @@ object BandishJsonCodec {
                 put("startNoteMr", b.startNoteMr)
                 put("lyricsDevanagari", b.lyricsDevanagari)
                 put("lyricsRoman", b.lyricsRoman)
+                if (b.photoUri.isNotEmpty()) put("photoUri", b.photoUri)
                 val secArr = JSONArray()
                 b.sections.forEach { sec ->
                     val secObj = JSONObject().apply {
@@ -158,7 +159,8 @@ object BandishJsonCodec {
                             sections = sections,
                             lyricsDevanagari = obj.optString("lyricsDevanagari", ""),
                             lyricsRoman = obj.optString("lyricsRoman", ""),
-                            titleMr = obj.optString("titleMr", "")
+                            titleMr = obj.optString("titleMr", ""),
+                            photoUri = obj.optString("photoUri", "")
                         )
                     )
                 }

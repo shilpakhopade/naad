@@ -150,10 +150,15 @@ fun StudentStudyHubScreen(
     isGuest: Boolean = false,
     showNotation: Boolean = false,
     onPromptSignIn: (String?) -> Unit = {},
-    onSelectLevelFilter: (Int?) -> Unit = {}
+    onSelectLevelFilter: (Int?) -> Unit = {},
+    useFullCatalog: Boolean = false
 ) {
     val ext = NaadTheme.colors
-    val curriculum = if (isGuest) state.guestPreviewCatalog else state.studentApprovedCurriculum
+    val curriculum = when {
+        isGuest -> state.guestPreviewCatalog
+        useFullCatalog -> state.teacherLibraryCatalog
+        else -> state.studentApprovedCurriculum
+    }
     val lang = state.prefs.language
 
     BoxWithConstraints(
@@ -202,7 +207,7 @@ fun StudentStudyHubScreen(
                     isGuest = isGuest,
                     showNotation = showNotation,
                     onPromptSignIn = onPromptSignIn,
-                    selectedLevelFilter = state.prefs.selectedLevelFilter,
+                    selectedLevelFilter = if (isGuest) 1 else state.prefs.selectedLevelFilter,
                     onSelectLevelFilter = onSelectLevelFilter
                 )
             } else if (activePillar == StudyPillar.TAALS) {
@@ -217,7 +222,7 @@ fun StudentStudyHubScreen(
                     onSelectNotation = onSelectNotation,
                     isGuest = isGuest,
                     onPromptSignIn = onPromptSignIn,
-                    selectedLevelFilter = state.prefs.selectedLevelFilter,
+                    selectedLevelFilter = if (isGuest) 1 else state.prefs.selectedLevelFilter,
                     onSelectLevelFilter = onSelectLevelFilter
                 )
             } else if (activePillar == StudyPillar.THEORY) {
@@ -232,7 +237,7 @@ fun StudentStudyHubScreen(
                     onSelectNotation = onSelectNotation,
                     isGuest = isGuest,
                     onPromptSignIn = onPromptSignIn,
-                    selectedLevelFilter = state.prefs.selectedLevelFilter,
+                    selectedLevelFilter = if (isGuest) 1 else state.prefs.selectedLevelFilter,
                     onSelectLevelFilter = onSelectLevelFilter
                 )
             } else {
@@ -307,7 +312,7 @@ fun StudentStudyHubScreen(
                                     saTonic = state.prefs.saTonic,
                                     playbackState = playbackState,
                                     attempts = state.quizAttempts.filter {
-                                        it.studentId == (state.currentStudent?.id ?: "stu_ananya")
+                                        it.studentId == (state.currentStudent?.id ?: "stu_shilpa")
                                     },
                                     strings = strings,
                                     language = lang,

@@ -124,7 +124,8 @@ data class BandishComposition(
     val lyricsRoman: String = "",
     val playTokens: List<SwaraToken> = emptyList(),
     val notationSystem: NotationSystem = NotationSystem.BHATKHANDE,
-    val titleMr: String = ""
+    val titleMr: String = "",
+    val photoUri: String = ""
 ) {
     fun localizedTitle(language: NaadLanguage): String =
         if (language == NaadLanguage.MR && titleMr.isNotBlank()) titleMr else title
@@ -234,7 +235,9 @@ enum class CompositionCategory(
     DHRUT_KHYAL("Dhrut Khyal", "द्रुत ख्याल", 120),
     DHRUPAD("Dhrupad", "ध्रुपद", 60),
     DHAMAR("Dhamar", "धमार", 60),
-    TARANA("Tarana", "तराणा", 175);
+    TARANA("Tarana", "तराणा", 175),
+    ALAAP("Alaap", "आलाप", 75),
+    TAAN("Taan", "तान", 160);
 
     fun localizedLabel(language: NaadLanguage): String =
         if (language == NaadLanguage.MR) labelMr else labelEn
@@ -246,6 +249,8 @@ fun beatMsForBpm(bpm: Int): Int =
 fun BandishComposition.compositionCategory(): CompositionCategory {
     val form = formEn.lowercase()
     return when {
+        form.contains("alaap") || form.contains("alap") -> CompositionCategory.ALAAP
+        form.contains("taan") -> CompositionCategory.TAAN
         form.contains("sargam") -> CompositionCategory.SARGAMGEET
         form.contains("lakshan") -> CompositionCategory.LAKSHANGEET
         form.contains("dhrupad") -> CompositionCategory.DHRUPAD
@@ -260,6 +265,8 @@ fun BandishComposition.compositionCategory(): CompositionCategory {
 private fun inferCompositionCategoryFromText(text: String, taalText: String): CompositionCategory {
     val combined = "$text $taalText".lowercase()
     return when {
+        combined.contains("alaap") || combined.contains("alap") -> CompositionCategory.ALAAP
+        combined.contains("taan") -> CompositionCategory.TAAN
         combined.contains("sargam") -> CompositionCategory.SARGAMGEET
         combined.contains("lakshan") -> CompositionCategory.LAKSHANGEET
         combined.contains("dhrupad") -> CompositionCategory.DHRUPAD
@@ -913,142 +920,8 @@ object BhatkhandeBandishCatalog {
         )
     )
 
-    private fun bhupaliBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
-        BandishComposition(
-            id = "bhupali_b1",
-            title = "Bhupali Gunijan Gaavat",
-            titleMr = "भूपाली गुनिजन गावत",
-            formEn = "Lakshangeet",
-            formMr = "लक्षणगीत",
-            taal = "Teental (16 Matras)",
-            laya = "Madhya",
-            sections = listOf(
-                BhatkhandeSection(
-                    labelEn = "Sthayi",
-                    labelMr = "स्थायी",
-                    avartans = listOf(
-                        BhatkhandeAvartan(
-                            listOf(
-                                listOf(
-                                    cell(1, "G", "भू", "Bhu", "×"),
-                                    cell(2, "G", "पा", "paa"),
-                                    cell(3, "R", "ली", "li"),
-                                    cell(4, "S", "ऽ", "ऽ")
-                                ),
-                                listOf(
-                                    cell(5, "D.", "गु", "gu", "२"),
-                                    cell(6, "S", "नि", "ni"),
-                                    cell(7, "R", "ज", "ja"),
-                                    cell(8, "G", "न", "na")
-                                ),
-                                listOf(
-                                    cell(9, "P", "गा", "gaa", "०"),
-                                    cell(10, "G", "व", "va"),
-                                    cell(11, "R", "त", "ta"),
-                                    cell(12, "S", "ऽ", "ऽ")
-                                ),
-                                listOf(
-                                    cell(13, "R", "व", "va", "३"),
-                                    cell(14, "G", "र्जि", "rji"),
-                                    cell(15, "P", "त", "ta"),
-                                    cell(16, "D", "म", "Ma")
-                                )
-                            )
-                        )
-                    )
-                ),
-                BhatkhandeSection(
-                    labelEn = "Antara",
-                    labelMr = "अंतरा",
-                    avartans = listOf(
-                        BhatkhandeAvartan(
-                            listOf(
-                                listOf(
-                                    cell(1, "G", "ग", "Ga", "×"),
-                                    cell(2, "P", "ध", "Dha"),
-                                    cell(3, "D", "वा", "vaa"),
-                                    cell(4, "S'", "दी", "di")
-                                ),
-                                listOf(
-                                    cell(5, "S'", "सं", "sam", "२"),
-                                    cell(6, "D", "वा", "vaa"),
-                                    cell(7, "P", "दी", "di"),
-                                    cell(8, "-", "ऽ", "ऽ")
-                                ),
-                                listOf(
-                                    cell(9, "G", "क", "Ka", "०"),
-                                    cell(10, "P", "ल्या", "lyaa"),
-                                    cell(11, "G", "ण", "na"),
-                                    cell(12, "R", "था", "thaa")
-                                ),
-                                listOf(
-                                    cell(13, "S", "ट", "ta", "३"),
-                                    cell(14, "D.", "आ", "aa"),
-                                    cell(15, "S", "व", "va"),
-                                    cell(16, "R", "त", "ta")
-                                )
-                            )
-                        )
-                    )
-                )
-            ),
-            lyricsDevanagari = "स्थायी: भूपाली गुनिजन गावत, वर्जित म नि सुहावत।\nअंतरा: ग ध वादी संवादी, कल्याण थाट से आवत।",
-            lyricsRoman = "Sthayi: Bhupali gunijan gaavat, varjit Ma Ni suhavat.\nAntara: Ga Dha vadi samvadi, Kalyan thaat se aavat.",
-            playTokens = NotationParser.parseSwaraTokens(
-                "ग|G|4|380;ग|G|4|360;रे|R|2|360;सा|S|0|420;ध़|D.|-3|380;सा|S|0|380;रे|R|2|380;ग|G|4|420;प|P|7|420;ग|G|4|380;रे|R|2|380;सा|S|0|560"
-            ).ifEmpty { fallbackPlay }
-        ),
-        BandishComposition(
-            id = "bhupali_b2",
-            title = "Jab Se Tero Naam",
-            titleMr = "जब से तेरो नाम",
-            formEn = "Chhota Khayal",
-            formMr = "छोटा ख्याल",
-            taal = "Teental (16 Matras)",
-            laya = "Drut",
-            sections = listOf(
-                BhatkhandeSection(
-                    labelEn = "Sthayi",
-                    labelMr = "स्थायी",
-                    avartans = listOf(
-                        BhatkhandeAvartan(
-                            listOf(
-                                listOf(
-                                    cell(1, "G", "ज", "Ja", "×"),
-                                    cell(2, "R", "ब", "ba"),
-                                    cell(3, "S", "से", "se"),
-                                    cell(4, "D.", "ते", "te")
-                                ),
-                                listOf(
-                                    cell(5, "S", "रो", "ro", "२"),
-                                    cell(6, "R", "ना", "naa"),
-                                    cell(7, "G", "म", "ma"),
-                                    cell(8, "-", "ऽ", "ऽ")
-                                ),
-                                listOf(
-                                    cell(9, "P", "सु", "su", "०"),
-                                    cell(10, "G", "मि", "mi"),
-                                    cell(11, "P", "र", "ra"),
-                                    cell(12, "D", "न", "na")
-                                ),
-                                listOf(
-                                    cell(13, "P", "की", "kee", "३"),
-                                    cell(14, "G", "नो", "no"),
-                                    cell(15, "R", "ऽ", "ऽ"),
-                                    cell(16, "S", "ऽ", "ऽ")
-                                )
-                            )
-                        )
-                    )
-                )
-            ),
-            lyricsDevanagari = "स्थायी: जब से तेरो नाम सुमिरन कीनो, मन पायो विश्राम।",
-            lyricsRoman = "Sthayi: Jab se tero naam sumiran keeno, man paayo vishraam.",
-            playTokens = NotationParser.parseSwaraTokens(
-                "ग|G|4|320;रे|R|2|320;सा|S|0|340;ध़|D.|-3|340;सा|S|0|320;रे|R|2|320;ग|G|4|420;प|P|7|340;ग|G|4|320;रे|R|2|320;सा|S|0|540"
-            ).ifEmpty { fallbackPlay }
-        )
-    ) + BhatkhandeUserCatalog.bhupaliCompositions(fallbackPlay)
+    private fun bhupaliBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> =
+        BhatkhandeUserCatalog.bhupaliCompositions(fallbackPlay)
 
     private fun durgaBandishes(fallbackPlay: List<SwaraToken>): List<BandishComposition> = listOf(
         BandishComposition(
@@ -1370,14 +1243,12 @@ fun buildBandishesForRaag(
     }
     val curated = BhatkhandeBandishCatalog.curatedForRaag(raag.id, fallbackPlay)
 
-    if (savedFromJson.isNotEmpty() &&
-        (extraBandishItems.isEmpty() || raag.sharingTier == "PUBLIC_APPROVED")
-    ) {
+    val hasExplicitVerifiedReplacement = raag.sharingTier == "TO_BE_VERIFIED" &&
+        extraBandishItems.any { it.sharingTier == "PUBLIC_APPROVED" }
+
+    if (savedFromJson.isNotEmpty()) {
         result.addAll(savedFromJson)
-    } else if (extraBandishItems.isEmpty() &&
-        curated.isNotEmpty() &&
-        raag.contentSource == "SEED"
-    ) {
+    } else if (curated.isNotEmpty() && !hasExplicitVerifiedReplacement) {
         result.addAll(curated)
     } else if (raag.bandishTitle.isNotBlank() &&
         (extraBandishItems.isEmpty() || raag.sharingTier == "PUBLIC_APPROVED")
@@ -1412,25 +1283,34 @@ fun buildBandishesForRaag(
     }
 
     extraBandishItems.forEach { item ->
-        val extraPlay = NotationParser.parseSwaraTokens(item.arohTokens).ifEmpty { fallbackPlay }
-        val rawTitle = item.bandishTitle.ifBlank { item.titleEn }
-        val rawTitleMr = item.titleMr.ifBlank { item.bandishTitle }
-        val category = inferCompositionCategoryFromText("${item.bandishTitle} ${item.titleEn}", item.bandishTaal)
-        result.add(
-            BandishComposition(
-                id = item.id,
-                title = rawTitle,
-                titleMr = rawTitleMr,
-                formEn = category.labelEn,
-                formMr = category.labelMr,
-                taal = item.bandishTaal,
-                laya = if (category == CompositionCategory.VILAMBIT_KHYAL) "Vilambit" else "Madhya",
-                layaTag = if (category == CompositionCategory.VILAMBIT_KHYAL) BandishLaya.VILAMBIT else BandishLaya.MADHYA,
-                lyricsDevanagari = item.bandishLyricsDevanagari.ifBlank { item.bodyMr },
-                lyricsRoman = item.bandishLyricsRoman.ifBlank { item.bodyEn },
-                playTokens = extraPlay
+        val decodedExtra = if (item.compositionsJson.isNotBlank()) {
+            BandishJsonCodec.decode(item.compositionsJson)
+        } else {
+            emptyList()
+        }
+        if (decodedExtra.isNotEmpty()) {
+            result.addAll(decodedExtra)
+        } else {
+            val extraPlay = NotationParser.parseSwaraTokens(item.arohTokens).ifEmpty { fallbackPlay }
+            val rawTitle = item.bandishTitle.ifBlank { item.titleEn }
+            val rawTitleMr = item.titleMr.ifBlank { item.bandishTitle }
+            val category = inferCompositionCategoryFromText("${item.bandishTitle} ${item.titleEn}", item.bandishTaal)
+            result.add(
+                BandishComposition(
+                    id = item.id,
+                    title = rawTitle,
+                    titleMr = rawTitleMr,
+                    formEn = category.labelEn,
+                    formMr = category.labelMr,
+                    taal = item.bandishTaal,
+                    laya = if (category == CompositionCategory.VILAMBIT_KHYAL) "Vilambit" else "Madhya",
+                    layaTag = if (category == CompositionCategory.VILAMBIT_KHYAL) BandishLaya.VILAMBIT else BandishLaya.MADHYA,
+                    lyricsDevanagari = item.bandishLyricsDevanagari.ifBlank { item.bodyMr },
+                    lyricsRoman = item.bandishLyricsRoman.ifBlank { item.bodyEn },
+                    playTokens = extraPlay
+                )
             )
-        )
+        }
     }
 
     return result

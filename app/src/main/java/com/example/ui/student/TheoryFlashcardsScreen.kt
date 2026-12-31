@@ -132,7 +132,8 @@ internal fun TheoryFlashcardsScreen(
             pickerLabel = pickerLabel,
             hasLevelFilter = selectedLevel != null,
             onBack = onBackToHub,
-            onOpenLevelPicker = { showLevelSheet = true }
+            onOpenLevelPicker = { showLevelSheet = true },
+            levelPickerEnabled = !isGuest
         )
 
         Column(
@@ -430,7 +431,7 @@ internal fun TheoryFlashcardsScreen(
         }
     }
 
-    if (showLevelSheet) {
+    if (showLevelSheet && !isGuest) {
         TheoryLevelBottomSheet(
             allItems = allItems,
             orderedLevels = orderedLevels,

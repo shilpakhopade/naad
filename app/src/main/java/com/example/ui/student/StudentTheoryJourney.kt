@@ -355,7 +355,7 @@ fun StudentTheoryJourney(
     onSelectLevelFilter: (Int?) -> Unit = {}
 ) {
     var selectedItemId by rememberSaveable { mutableStateOf<String?>(null) }
-    val selectedLevel = selectedLevelFilter
+    val selectedLevel = if (isGuest) 1 else selectedLevelFilter
     var selectedCategoryName by rememberSaveable { mutableStateOf<String?>(null) }
 
     val activeCategory = remember(selectedCategoryName) {
@@ -480,7 +480,8 @@ internal fun TheoryHeaderBar(
     pickerLabel: String,
     hasLevelFilter: Boolean,
     onBack: () -> Unit,
-    onOpenLevelPicker: () -> Unit
+    onOpenLevelPicker: () -> Unit,
+    levelPickerEnabled: Boolean = true
 ) {
     val ext = NaadTheme.colors
     Surface(color = ext.card, modifier = Modifier.fillMaxWidth()) {
@@ -516,17 +517,18 @@ internal fun TheoryHeaderBar(
                     )
                 }
 
+                val activeFilterHighlight = levelPickerEnabled && hasLevelFilter
                 Surface(
+                    onClick = onOpenLevelPicker,
+                    enabled = levelPickerEnabled,
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(50))
-                        .clickable(onClick = onOpenLevelPicker)
                         .testTag("theory_level_picker_button"),
                     shape = RoundedCornerShape(50),
-                    color = if (hasLevelFilter) MaterialTheme.colorScheme.primaryContainer else ext.tint,
+                    color = if (activeFilterHighlight) MaterialTheme.colorScheme.primaryContainer else ext.tint,
                     border = BorderStroke(
                         width = 1.dp,
-                        color = if (hasLevelFilter) MaterialTheme.colorScheme.primary else ext.hairline
+                        color = if (activeFilterHighlight) MaterialTheme.colorScheme.primary else ext.hairline
                     )
                 ) {
                     Row(
@@ -538,15 +540,19 @@ internal fun TheoryHeaderBar(
                             text = pickerLabel,
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Medium,
-                            color = if (hasLevelFilter) MaterialTheme.colorScheme.onPrimaryContainer else ext.ink,
+                            color = when {
+                                !levelPickerEnabled -> ext.secondaryInk
+                                activeFilterHighlight -> MaterialTheme.colorScheme.onPrimaryContainer
+                                else -> ext.ink
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Icon(
-                            imageVector = Icons.Filled.KeyboardArrowDown,
+                            imageVector = if (levelPickerEnabled) Icons.Filled.KeyboardArrowDown else Icons.Filled.Lock,
                             contentDescription = null,
-                            tint = if (hasLevelFilter) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
-                            modifier = Modifier.size(18.dp)
+                            tint = if (activeFilterHighlight) MaterialTheme.colorScheme.onPrimaryContainer else ext.secondaryInk,
+                            modifier = Modifier.size(if (levelPickerEnabled) 18.dp else 14.dp)
                         )
                     }
                 }
@@ -583,7 +589,7 @@ internal fun TheoryLevelBottomSheet(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = if (isMr) "स्तर निवडा" else "Filter by Level",
+                text = if (isMr) "स्तर" else "Level",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = ext.ink,
@@ -677,7 +683,8 @@ private fun TheoryCategoryHubScreen(
             pickerLabel = pickerLabel,
             hasLevelFilter = selectedLevel != null,
             onBack = onBackToHome,
-            onOpenLevelPicker = { showLevelSheet = true }
+            onOpenLevelPicker = { showLevelSheet = true },
+            levelPickerEnabled = !isGuest
         )
 
         LazyColumn(
@@ -762,7 +769,7 @@ private fun TheoryCategoryHubScreen(
         }
     }
 
-    if (showLevelSheet) {
+    if (showLevelSheet && !isGuest) {
         TheoryLevelBottomSheet(
             allItems = allItems,
             orderedLevels = orderedLevels,
@@ -1022,7 +1029,8 @@ private fun TheoryDirectoryScreen(
             pickerLabel = pickerLabel,
             hasLevelFilter = selectedLevel != null,
             onBack = onBackToHub,
-            onOpenLevelPicker = { showLevelSheet = true }
+            onOpenLevelPicker = { showLevelSheet = true },
+            levelPickerEnabled = !isGuest
         )
 
         LazyColumn(
@@ -1191,7 +1199,7 @@ private fun TheoryDirectoryScreen(
         }
     }
 
-    if (showLevelSheet) {
+    if (showLevelSheet && !isGuest) {
         TheoryLevelBottomSheet(
             allItems = allItems,
             orderedLevels = orderedLevels,

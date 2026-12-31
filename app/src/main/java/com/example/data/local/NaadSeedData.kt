@@ -285,205 +285,122 @@ object NaadSeedData {
 
     val students = listOf(
         StudentProfileEntity(
-            id = "stu_ananya",
-            name = "Ananya Sharma",
-            groupName = "Visharad Poorna Batch",
-            approvedLevelOrder = 7,
+            id = "stu_shilpa",
+            name = "Shilpa Khopade",
+            groupName = "",
+            approvedLevelOrder = 1,
             requestedLevelOrder = null,
             levelRequestStatus = "NONE",
-            parentName = "Smt. Kavita Sharma",
-            avatarInitials = "AS",
-            teacherNote = "Preparing Visharad Poorna concert repertoire and full ABGMV syllabus revision."
+            parentName = "",
+            avatarInitials = "SK",
+            teacherNote = "Enrolled under Guru naadaguru@gmail.com.",
+            email = "shilpa.a.khopade@gmail.com",
+            teacherEmail = "naadaguru@gmail.com"
         ),
         StudentProfileEntity(
-            id = "stu_aarav",
-            name = "Aarav Kulkarni",
-            groupName = "Praveshika Morning Batch",
-            approvedLevelOrder = 2,
+            id = "stu_aarna",
+            name = "Aarna Khopade",
+            groupName = "",
+            approvedLevelOrder = 1,
             requestedLevelOrder = null,
             levelRequestStatus = "NONE",
-            parentName = "Smt. Kavita Sharma",
+            parentName = "Shilpa Khopade",
             avatarInitials = "AK",
-            teacherNote = "Steady pitch on Bhupali; encourage daily kharaj aakar before alankars."
+            teacherNote = "Enrolled under Guru naadaguru@gmail.com.",
+            email = "aarna.khopade@gmail.com",
+            teacherEmail = "naadaguru@gmail.com"
         ),
         StudentProfileEntity(
-            id = "stu_meera",
-            name = "Meera Joshi",
-            groupName = "Madhyama Senior Batch",
-            approvedLevelOrder = 5,
+            id = "stu_saanvi",
+            name = "Saanvi Khopade",
+            groupName = "",
+            approvedLevelOrder = 1,
             requestedLevelOrder = null,
             levelRequestStatus = "NONE",
-            parentName = "Shri Rajesh Joshi",
-            avatarInitials = "MJ",
-            teacherNote = "Preparing Malkauns Tarana and Dhamaar bol-bant."
+            parentName = "Shilpa Khopade",
+            avatarInitials = "SK",
+            teacherNote = "Enrolled under Guru naadaguru@gmail.com.",
+            email = "saanvi.khopade@gmail.com",
+            teacherEmail = "naadaguru@gmail.com"
         )
     )
 
-    val routines = listOf(
-        // Default template (Mon-Sun)
-        RiyaazRoutineEntity("rt_def_1", "DEFAULT", "default", 1, "Kharaj & Shuddha Alankars", "10m Mandra Sa–Pa, 15m Yaman Palte", 25, false, false, "Breathe steadily before ascending to Taar Sa."),
+    private val defaultRoutines = listOf(
+        RiyaazRoutineEntity("rt_def_1", "DEFAULT", "default", 1, "Kharaj & Shuddha Alankars", "10m Mandra Sa–Pa, 15m Shuddha Alankars", 25, false, false, "Breathe steadily before ascending to Taar Sa."),
         RiyaazRoutineEntity("rt_def_2", "DEFAULT", "default", 2, "Raag Vistar & Pakad", "15m Aroh/Avroh/Pakad, 15m Bandish", 30, false, false, "Focus on Vadi swara resting duration."),
         RiyaazRoutineEntity("rt_def_3", "DEFAULT", "default", 3, "Taal & Bol Recitation", "15m Padhant on hand claps, 15m Bandish in Taal", 30, false, false, "Keep Sam precise without rushing."),
         RiyaazRoutineEntity("rt_def_4", "DEFAULT", "default", 4, "Alankar Speed & Clarity", "20m Palte in Dugun & Chaugun", 25, false, false, "Keep jaw relaxed during faster patterns."),
         RiyaazRoutineEntity("rt_def_5", "DEFAULT", "default", 5, "Theory & Swaralipi Revision", "15m Thaat/Definitions, 15m Singing from notation", 30, false, false, "Review Vadi-Samvadi intervals."),
-        RiyaazRoutineEntity("rt_def_6", "DEFAULT", "default", 6, "Recorded Self-Review", "20m Bandish recording + listen-back", 30, false, false, "Listen for komal swara intonation."),
-        RiyaazRoutineEntity("rt_def_7", "DEFAULT", "default", 7, "Mindful Listening & Light Revision", "15m Gentle humming of favorite Bandish", 20, false, false, "Gentle rest & listening day."),
-        // Group override for Praveshika Evening Batch (precedence: Group > Default)
-        RiyaazRoutineEntity("rt_grp_2", "GROUP", "Praveshika Evening Batch", 2, "Ektal & Bhimpalasi Vistar", "15m Bhimpalasi Pakad, 20m Ektal Bandish", 35, false, false, "Group focus for upcoming Praveshika Poorna practical."),
-        // Student-specific override for Ananya (precedence: Student > Group > Default)
-        RiyaazRoutineEntity("rt_stu_5", "STUDENT", "stu_ananya", 5, "Bhairav Andolan & Ektal", "15m Komal Re/Dha Andolan, 20m Jago Mohan Pyare", 35, true, false, "Temporary weekly override assigned by Guru ji.")
+        RiyaazRoutineEntity("rt_def_6", "DEFAULT", "default", 6, "Recorded Self-Review", "20m Bandish recording + listen-back", 30, false, false, "Listen for clean swara intonation."),
+        RiyaazRoutineEntity("rt_def_7", "DEFAULT", "default", 7, "Mindful Listening & Revision", "15m Gentle humming of favorite Bandish", 20, false, false, "Gentle rest & listening day.")
     )
 
-    fun buildSeedLogs(nowMs: Long): List<RiyaazLogEntity> = listOf(
-        RiyaazLogEntity(
-            id = "log_1",
-            studentId = "stu_ananya",
-            dateIso = "2026-12-16",
-            dayOfWeek = 3,
-            routineTitle = "Taal & Bol Recitation (Ektal)",
-            loggedSeconds = 1920,
-            targetMinutes = 30,
-            recordingId = null,
-            notes = "Practiced Ektal padhant at medium tempo; Sam landed cleanly.",
-            flaggedForAttention = false,
-            teacherFeedback = "Very steady lay on the 3rd vibhag!",
-            createdAtMs = nowMs - 2 * 86_400_000L
-        ),
-        RiyaazLogEntity(
-            id = "log_2",
-            studentId = "stu_ananya",
-            dateIso = "2026-12-17",
-            dayOfWeek = 4,
-            routineTitle = "Raag Bhimpalasi Alankars",
-            loggedSeconds = 1560,
-            targetMinutes = 25,
-            recordingId = null,
-            notes = "Worked on Komal Ga–Ma meend.",
-            flaggedForAttention = true,
-            teacherFeedback = "",
-            createdAtMs = nowMs - 86_400_000L
-        ),
-        RiyaazLogEntity(
-            id = "log_3",
-            studentId = "stu_aarav",
-            dateIso = "2026-12-17",
-            dayOfWeek = 4,
-            routineTitle = "Raag Bhupali Lakshangeet",
-            loggedSeconds = 1200,
-            targetMinutes = 25,
-            recordingId = null,
-            notes = "Practiced Audav scale ascending & descending.",
-            flaggedForAttention = false,
-            teacherFeedback = "Good breath support.",
-            createdAtMs = nowMs - 86_400_000L
-        )
+    private val levelPreloadedRoutines: List<RiyaazRoutineEntity> = listOf(
+        // Level 1: Prarambhik
+        RiyaazRoutineEntity("rt_lvl_1_1", "LEVEL", "level_1", 1, "L1 · Kharaj & Shuddha Saptak", "10m Steady Sa–Pa, 10m Bilawal Palte 1–3", 20, false, false, "Keep tanpura resonance centered on Sa."),
+        RiyaazRoutineEntity("rt_lvl_1_2", "LEVEL", "level_1", 2, "L1 · Bilawal & Yaman Aroh/Avroh", "10m Bilawal, 10m Yaman Teevra Ma check", 20, false, false, "Hear the brightness of Teevra Ma gently."),
+        RiyaazRoutineEntity("rt_lvl_1_3", "LEVEL", "level_1", 3, "L1 · Teental 16-Matra Claps", "10m Padhant, 10m Sargamgeet on Sam", 20, false, false, "Count 4-4-4-4 vibhags cleanly."),
+        RiyaazRoutineEntity("rt_lvl_1_4", "LEVEL", "level_1", 4, "L1 · Alankar Precision", "15m Palte 4–6 in Thah & Dugun", 20, false, false, "Articulate every vowel cleanly."),
+        RiyaazRoutineEntity("rt_lvl_1_5", "LEVEL", "level_1", 5, "L1 · Yaman Bandish Sthayi", "15m 'Eri Aali Piya Bin' Sthayi in Teental", 25, false, false, "Enter cleanly on Khaali Matra 9."),
+        RiyaazRoutineEntity("rt_lvl_1_6", "LEVEL", "level_1", 6, "L1 · Dadra & Swaralipi Reading", "10m Dadra theka, 10m Sing from notation", 20, false, false, "Check Mandra Ni. clarity."),
+        RiyaazRoutineEntity("rt_lvl_1_7", "LEVEL", "level_1", 7, "L1 · Listening & Light Revision", "15m Warm vocal humming of week's Sargam", 15, false, false, "Light voice rest day."),
+        // Level 2: Praveshika Pratham
+        RiyaazRoutineEntity("rt_lvl_2_1", "LEVEL", "level_2", 1, "L2 · Audav Scales (Bhupali & Durga)", "15m Bhupali & Durga Aroh/Avroh/Pakad", 25, false, false, "Feel the difference between Ga and Ma prominence."),
+        RiyaazRoutineEntity("rt_lvl_2_2", "LEVEL", "level_2", 2, "L2 · Bhupali Bandish & Sargam", "15m 'Jabse Tero Naam' / Lakshangeet", 25, false, false, "Keep Ga resting sweet and unhurried."),
+        RiyaazRoutineEntity("rt_lvl_2_3", "LEVEL", "level_2", 3, "L2 · Kafi Thaat & Komal Ga/Ni", "15m Komal Ga–Ni pitch stability", 25, false, false, "Verify Komal swaras with tanpura."),
+        RiyaazRoutineEntity("rt_lvl_2_4", "LEVEL", "level_2", 4, "L2 · Dugun & Chaugun Palte", "20m Rhythm-locked alankars", 25, false, false, "Subdivide each beat evenly."),
+        RiyaazRoutineEntity("rt_lvl_2_5", "LEVEL", "level_2", 5, "L2 · Durga & Kafi Bandish", "20m Sthayi & Antara practice", 30, false, false, "Distinguish Taar Sa approach cleanly."),
+        RiyaazRoutineEntity("rt_lvl_2_6", "LEVEL", "level_2", 6, "L2 · Teental & Ektaal Taali/Khaali", "15m Hand-clap theka recitation", 25, false, false, "Mark Sam, Taali, and Khaali visibly."),
+        RiyaazRoutineEntity("rt_lvl_2_7", "LEVEL", "level_2", 7, "L2 · Thaat & Swara Revision", "15m Theory flashcards + light humming", 20, false, false, "Review 10 Thaat swara sets."),
+        // Level 3: Praveshika Poorna
+        RiyaazRoutineEntity("rt_lvl_3_1", "LEVEL", "level_3", 1, "L3 · Bhairav Komal Re/Dha Andolan", "15m Slow oscillation on Re & Dha", 30, false, false, "Avoid sharpness on Komal Re."),
+        RiyaazRoutineEntity("rt_lvl_3_2", "LEVEL", "level_3", 2, "L3 · Bhimpalasi Vistar & Bandish", "20m 'Ja Ja Re Apne Mandirva' in Teental", 30, false, false, "Bring out Madhyam–Gandhar sweetness."),
+        RiyaazRoutineEntity("rt_lvl_3_3", "LEVEL", "level_3", 3, "L3 · Jhaptal (10) & Ektaal (12) Padhant", "15m Uneven vibhag claps + Bandish", 30, false, false, "Lock 2-3-2-3 division in Jhaptal."),
+        RiyaazRoutineEntity("rt_lvl_3_4", "LEVEL", "level_3", 4, "L3 · Vrindavani Sarang & Kafi", "15m Aroh Ni Shuddha vs Avroh Ni Komal", 25, false, false, "Highlight both Nishad shades cleanly."),
+        RiyaazRoutineEntity("rt_lvl_3_5", "LEVEL", "level_3", 5, "L3 · Alaap & 8-Beat Taans", "20m Simple sapaat taans back to Sam", 30, false, false, "Land every taan firmly on Sam."),
+        RiyaazRoutineEntity("rt_lvl_3_6", "LEVEL", "level_3", 6, "L3 · Recorded Practical Run", "20m Timed 10-min Raag presentation", 30, false, false, "Review pitch and mukhda precision."),
+        RiyaazRoutineEntity("rt_lvl_3_7", "LEVEL", "level_3", 7, "L3 · Definitions & Listening", "15m Sangeet terminology + guided listening", 20, false, false, "Listen for meend & kan-swara."),
+        // Level 4: Madhyama Pratham
+        RiyaazRoutineEntity("rt_lvl_4_1", "LEVEL", "level_4", 1, "L4 · Bageshri Vadi Madhyam Focus", "20m Slow Alaap around Ma & Komal Dha/Ni", 35, false, false, "Keep Pancham restrained in Bageshri."),
+        RiyaazRoutineEntity("rt_lvl_4_2", "LEVEL", "level_4", 2, "L4 · Khamaj & Des Comparative Practice", "20m Contrast Shuddha Ni in Aroh vs Komal Ni in Avroh", 30, false, false, "Clarify Vakra turns in Des."),
+        RiyaazRoutineEntity("rt_lvl_4_3", "LEVEL", "level_4", 3, "L4 · Rupak (7) & Tilwada (16) Taals", "20m Khaali on Sam feeling in Rupak", 30, false, false, "Relax into Vilambit-style spacing."),
+        RiyaazRoutineEntity("rt_lvl_4_4", "LEVEL", "level_4", 4, "L4 · Bol-Alaap & Bol-Taan", "20m Lyric phrasing inside Teental vibhags", 35, false, false, "Preserve word meaning on long vowels."),
+        RiyaazRoutineEntity("rt_lvl_4_5", "LEVEL", "level_4", 5, "L4 · Kedar Meend & Teevra Ma", "20m Ma–Pa–Ga–Ma glide + Bandish", 30, false, false, "Keep Shuddha Ma and Teevra Ma distinct."),
+        RiyaazRoutineEntity("rt_lvl_4_6", "LEVEL", "level_4", 6, "L4 · Full Exam Mock (L4)", "25m Alaap, Bandish, 4 Taans, Padhant", 35, false, false, "Maintain steady laya throughout."),
+        RiyaazRoutineEntity("rt_lvl_4_7", "LEVEL", "level_4", 7, "L4 · Bhatkhande Swaralipi Reading", "20m Sight-sing unfamiliar notation", 20, false, false, "Practice reading without instrument first."),
+        // Level 5: Madhyama Poorna
+        RiyaazRoutineEntity("rt_lvl_5_1", "LEVEL", "level_5", 1, "L5 · Malkauns Gambhir Vistara", "20m Komal Ga–Dha–Ni in Mandra & Madhya", 40, false, false, "Omit Re & Pa completely."),
+        RiyaazRoutineEntity("rt_lvl_5_2", "LEVEL", "level_5", 2, "L5 · Jaunpuri & Asavari Asymmetry", "20m Aroh vs Avroh Komal Re usage", 35, false, false, "Hold Pancham cleanly."),
+        RiyaazRoutineEntity("rt_lvl_5_3", "LEVEL", "level_5", 3, "L5 · Dhrupad & Chautal Layakari", "20m Dugun, Tigun, Chaugun of Bandish", 35, false, false, "Count matra subdivisions mentally."),
+        RiyaazRoutineEntity("rt_lvl_5_4", "LEVEL", "level_5", 4, "L5 · Drut Tarana & Sargam Taans", "20m Crisp tarana bols & fast gamak prep", 35, false, false, "Keep tongue agile on dirdir bols."),
+        RiyaazRoutineEntity("rt_lvl_5_5", "LEVEL", "level_5", 5, "L5 · Vilambit Khayal Mukhda", "25m Ektaal Vilambit phrasing", 40, false, false, "Do not hurry between matras."),
+        RiyaazRoutineEntity("rt_lvl_5_6", "LEVEL", "level_5", 6, "L5 · Self-Critique Recording", "25m Record 2 contrasting Raags", 35, false, false, "Compare Vadi-Samvadi weight."),
+        RiyaazRoutineEntity("rt_lvl_5_7", "LEVEL", "level_5", 7, "L5 · Gharana History & Active Listening", "20m Analyze Ustad recordings", 20, false, false, "Note style of Badhat."),
+        // Level 6: Visharad Pratham
+        RiyaazRoutineEntity("rt_lvl_6_1", "LEVEL", "level_6", 1, "L6 · Puriya Dhanashree & Poorvi", "25m Komal Re + Teevra Ma + Komal Dha balance", 45, false, false, "Keep Pancham strong in Puriya Dhanashree."),
+        RiyaazRoutineEntity("rt_lvl_6_2", "LEVEL", "level_6", 2, "L6 · Bada Khayal Badhat (Jhoomra / Ektaal)", "25m Stepwise swara expansion to Taar Sa", 45, false, false, "Build tension calmly before Sam."),
+        RiyaazRoutineEntity("rt_lvl_6_3", "LEVEL", "level_6", 3, "L6 · Dhamar (14) & Ada Chautal", "20m Layakari & bol-bant variations", 40, false, false, "Master 5-2-3-4 vibhags in Dhamar."),
+        RiyaazRoutineEntity("rt_lvl_6_4", "LEVEL", "level_6", 4, "L6 · Choot, Koot & Alankar Taans", "25m Complex tana patterns at madhya-drut", 40, false, false, "Keep breath low and shoulders relaxed."),
+        RiyaazRoutineEntity("rt_lvl_6_5", "LEVEL", "level_6", 5, "L6 · Shankara & Kamod Vakra Turns", "20m Audav-Shadav phrasing clarity", 40, false, false, "Respect subtle Ni & Re pauses."),
+        RiyaazRoutineEntity("rt_lvl_6_6", "LEVEL", "level_6", 6, "L6 · Concert Sequence Practice", "30m 15-min Vilambit + Drut + Tarana", 45, false, false, "Smoothly double tempo into Drut."),
+        RiyaazRoutineEntity("rt_lvl_6_7", "LEVEL", "level_6", 7, "L6 · Granth & Shastra Review", "20m 22 Shruti & Raga-Time theory", 25, false, false, "Relate theory directly to your singing."),
+        // Level 7: Visharad Poorna
+        RiyaazRoutineEntity("rt_lvl_7_1", "LEVEL", "level_7", 1, "L7 · Miyan Todi Komal Swara Sadhana", "25m Komal Re-Ga-Dha microtonal balance", 50, false, false, "Let Komal Ga resonate softly against Teevra Ma."),
+        RiyaazRoutineEntity("rt_lvl_7_2", "LEVEL", "level_7", 2, "L7 · Darbari Kanada Ati-Komal Andolan", "25m Mandra Dha–Ni–Pa–Ga–Ma–Re–Sa gravitas", 50, false, false, "Keep Gandhar oscillating gently."),
+        RiyaazRoutineEntity("rt_lvl_7_3", "LEVEL", "level_7", 3, "L7 · Nom-Tom Alaap & Upaj", "25m Jod–Jhala progression in Dhrupad", 45, false, false, "Maintain steady pulse without tabla."),
+        RiyaazRoutineEntity("rt_lvl_7_4", "LEVEL", "level_7", 4, "L7 · Gamak & Sargam Taans Mastery", "25m Crisp abdominal gamak across 2 octaves", 45, false, false, "Avoid throat tension during high-speed gamaks."),
+        RiyaazRoutineEntity("rt_lvl_7_5", "LEVEL", "level_7", 5, "L7 · Miyan Malhar / Bahar Monsoon Suite", "25m Both Nishad transitions with Kan-swara", 45, false, false, "Bring out the signature M R P–g M R S curve."),
+        RiyaazRoutineEntity("rt_lvl_7_6", "LEVEL", "level_7", 6, "L7 · Visharad Stage Manch Rehearsal", "35m Full concert cycle + Thumri/Bhajan finale", 50, false, false, "Pace vocal stamina for the full set."),
+        RiyaazRoutineEntity("rt_lvl_7_7", "LEVEL", "level_7", 7, "L7 · Analytical Reflection & Notation", "20m Notate original Bandish / Alaap phrase", 25, false, false, "Document insights cleanly in My Content.")
     )
 
-    fun buildSeedHomework(nowMs: Long): List<HomeworkEntity> = listOf(
-        HomeworkEntity(
-            id = "hw_1",
-            studentId = "stu_ananya",
-            title = "Raag Bhimpalasi — Aroh, Avroh & Bandish Sthayi",
-            instructions = "Sing Aroh, Avroh, Pakad and 2 cycles of 'Ja Ja Re Apne Mandirva' in your comfortable Sa tonic. Attach a clear mic recording before submitting.",
-            dueDateIso = "2026-12-21",
-            status = "ASSIGNED",
-            draftRecordingPath = null,
-            draftRecordingTitle = null,
-            submittedRecordingPath = null,
-            submittedRecordingTitle = null,
-            studentNote = "",
-            teacherFeedback = "",
-            sharingTier = "GROUP",
-            createdAtMs = nowMs - 2 * 86_400_000L
-        ),
-        HomeworkEntity(
-            id = "hw_2",
-            studentId = "stu_ananya",
-            title = "Ektal 12-Matra Padhant with Taali & Khaali",
-            instructions = "Recite Ektal theka clearly twice while showing Sam, Taali, and Khaali.",
-            dueDateIso = "2026-12-19",
-            status = "SUBMITTED",
-            draftRecordingPath = null,
-            draftRecordingTitle = null,
-            submittedRecordingPath = null,
-            submittedRecordingTitle = "Ektal_Padhant_Take2.m4a",
-            studentNote = "Submitted at madhya laya (~72 BPM).",
-            teacherFeedback = "",
-            sharingTier = "GROUP",
-            createdAtMs = nowMs - 3 * 86_400_000L
-        ),
-        HomeworkEntity(
-            id = "hw_3",
-            studentId = "stu_ananya",
-            title = "Raag Yaman — Madhyalaya Bandish 'Eri Aali Piya Bin'",
-            instructions = "Perform Sthayi and Antara with 4 short taans.",
-            dueDateIso = "2026-12-12",
-            status = "REVIEWED",
-            draftRecordingPath = null,
-            draftRecordingTitle = null,
-            submittedRecordingPath = null,
-            submittedRecordingTitle = "Yaman_Bandish_Final.m4a",
-            studentNote = "Focused on Teevra Ma approach from Pa.",
-            teacherFeedback = "Beautiful Ni–Re–Ga–Ma'–Pa phrasing! Watch breath recovery before the Antara.",
-            sharingTier = "GROUP",
-            createdAtMs = nowMs - 7 * 86_400_000L
-        ),
-        HomeworkEntity(
-            id = "hw_4",
-            studentId = "stu_aarav",
-            title = "Raag Bhupali Lakshangeet Recording",
-            instructions = "Record Sthayi & Antara cleanly.",
-            dueDateIso = "2026-12-20",
-            status = "SUBMITTED",
-            draftRecordingPath = null,
-            draftRecordingTitle = null,
-            submittedRecordingPath = null,
-            submittedRecordingTitle = "Bhupali_Lakshangeet.m4a",
-            studentNote = "Practiced at D tonic.",
-            teacherFeedback = "",
-            sharingTier = "GROUP",
-            createdAtMs = nowMs - 86_400_000L
-        )
-    )
+    val routines = defaultRoutines + levelPreloadedRoutines
 
-    val assessments = listOf(
-        AssessmentEntity(
-            id = "asmt_3",
-            studentId = "stu_ananya",
-            title = "10-Thaat Classification Self-Practice",
-            origin = "PRACTICE_QUIZ",
-            score = 5,
-            maxScore = 5,
-            levelOrder = 3,
-            remarks = "Self-practice quiz (formal marks unaffected).",
-            dateIso = "2026-12-15"
-        )
-    )
+    fun buildSeedLogs(@Suppress("UNUSED_PARAMETER") nowMs: Long): List<RiyaazLogEntity> = emptyList()
 
-    fun buildSeedPublicSubmissions(nowMs: Long): List<PublicSubmissionEntity> = listOf(
-        PublicSubmissionEntity(
-            id = "pub_1",
-            teacherName = "Pt. Arvind Deshmukh",
-            title = "Raag Bhimpalasi — Sanchari Alankars (Level 3)",
-            pillar = "RAAG",
-            levelOrder = 3,
-            contentSummary = "Six progressive Kafi-thaat palte emphasizing Ni.–Sa–Ga–Ma glide for Praveshika Poorna students.",
-            sourceCitation = "ABGMV-L3-R01",
-            status = "PENDING",
-            reviewerNote = "",
-            createdAtMs = nowMs - 86_400_000L
-        ),
-        PublicSubmissionEntity(
-            id = "pub_2",
-            teacherName = "Vidushi Sunanda Kulkarni",
-            title = "Ektal vs. Chautal Comparative Matra Chart",
-            pillar = "CHARTS",
-            levelOrder = 3,
-            contentSummary = "Side-by-side 12-matra breakdown comparing Khayal Ektal bols with Dhrupad Chautal theka.",
-            sourceCitation = "ABGMV-L3-TL01",
-            status = "PENDING",
-            reviewerNote = "",
-            createdAtMs = nowMs - 2 * 86_400_000L
-        )
-    )
+    fun buildSeedHomework(@Suppress("UNUSED_PARAMETER") nowMs: Long): List<HomeworkEntity> = emptyList()
+
+    val assessments: List<AssessmentEntity> = emptyList()
+
+    fun buildSeedPublicSubmissions(@Suppress("UNUSED_PARAMETER") nowMs: Long): List<PublicSubmissionEntity> = emptyList()
 }
